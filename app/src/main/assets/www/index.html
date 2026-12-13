@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タブレットサーバー</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; }
+  body { font-family: sans-serif; }
+
+  /* ===== desktop ===== */
+  #desktop {
+    position:fixed; inset:0 0 48px 0;
+    background: linear-gradient(160deg,#BBDEFB 0%,#E3F2FD 55%,#ECEFF1 100%);
+  }
+
+  /* desktop icons */
+  #icons { position:absolute; top:14px; left:14px; display:flex; flex-direction:column; flex-wrap:wrap; gap:10px; max-height:90%; }
+  .dicon { width:92px; text-align:center; cursor:pointer; user-select:none; }
+  .dicon .img { font-size:34px; line-height:1; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.4)); }
+  .dicon .lbl { font-size:12px; color:#212121; text-shadow:1px 1px 1px #fff; margin-top:3px;
+                overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dicon:active .lbl { background:#0078D7; color:#fff; }
+
+  /* ===== windows ===== */
+  .win {
+    position:absolute; display:none; flex-direction:column;
+    background:#fff; border:1px solid #999; border-radius:6px;
+    box-shadow:0 6px 24px rgba(0,0,0,.35);
+    min-width:280px; min-height:160px;
+  }
+  .win.open { display:flex; }
+  .win.max { left:8px !important; top:8px !important; right:8px; bottom:8px;
+             width:auto !important; height:auto !important; }
+  .titlebar {
+    height:32px; flex:none; display:flex; align-items:center; gap:8px;
+    background:#0078D7; color:#fff; border-radius:5px 5px 0 0;
+    padding:0 6px 0 10px; cursor:move; user-select:none;
+  }
+  .titlebar .t { flex:1; font-weight:600; font-size:13px; overflow:hidden;
+                 text-overflow:ellipsis; white-space:nowrap; }
+  .titlebar .btns { display:flex; gap:4px; }
+  .titlebar .wbtn {
+    width:26px; height:22px; border:0; border-radius:3px; background:transparent;
+    color:#fff; font-size:13px; cursor:pointer; line-height:1;
+  }
+  .titlebar .wbtn:hover { background:rgba(255,255,255,.25); }
+  .win-body { flex:1; overflow:auto; padding:10px; position:relative; }
+
+  /* ===== taskbar ===== */
+  #taskbar {
+    position:fixed; left:0; right:0; bottom:0; height:48px; z-index:500;
+    background:#ECEFF1; border-top:1px solid #b0bec5;
+    display:flex; align-items:center; gap:6px; padding:0 8px;
+  }
+  #taskbar .tb-btn {
+    height:34px; padding:0 12px; border:1px solid transparent; border-radius:4px;
+    background:transparent; color:#212121; font-size:12px; cursor:pointer;
+    display:flex; align-items:center; gap:6px; white-space:nowrap;
+  }
+  #taskbar .tb-btn:hover { background:#d7dee3; }
+  #taskbar .tb-btn.active { background:#cfd8dc; border-color:#90a4ae; }
+  #taskbar .sep { width:1px; height:26px; background:#b0bec5; margin:0 4px; }
+  #sysInfo { margin-left:auto; font-size:11px; color:#455a64; white-space:nowrap;
+             overflow:hidden; text-overflow:ellipsis; max-width:40vw; }
+  #clock { font-size:12px; color:#212121; font-weight:600; min-width:80px; text-align:right; }
+
+  /* ===== shared controls ===== */
+  button.act {
+    background:#0078D7; color:#fff; border:0; border-radius:3px;
+    padding:5px 12px; cursor:pointer; font-size:12px;
+  }
+  button.act:hover { background:#106ebe; }
+  button.ghost {
+    background:#eceff1; color:#212121; border:1px solid #b0bec5; border-radius:3px;
+    padding:5px 12px; cursor:pointer; font-size:12px;
+  }
+  button.ghost:hover { background:#d7dee3; }
+  a { color:#1565c0; }
+  .meta { color:#78909c; font-size:11px; }
+  input[type=text], textarea {
+    background:#fff; color:#212121; border:1px solid #90a4ae; border-radius:3px;
+    font-family:inherit; font-size:13px; padding:6px 8px;
+  }
+  input[type=checkbox] { accent-color:#0078D7; }
+
+  /* files window */
+  #pathBar { font-family:monospace; color:#1565C0; font-size:12px; margin-bottom:8px; word-break:break-all; }
+  #fileList { width:100%; border-collapse:collapse; font-size:13px; }
+  #fileList td, #fileList th { padding:5px 6px; border-bottom:1px solid #eceff1; text-align:left; }
+  #fileList tr:hover { background:#eceff1; }
+  .dir { color:#1565c0; cursor:pointer; font-weight:600; }
+  .file { color:#37474f; }
+
+  /* editor window */
+  #editName { flex:1; font-weight:600; color:#37474f; overflow:hidden;
+              text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+  #editBar { display:flex; gap:6px; align-items:center; margin-bottom:8px; flex:none; }
+  #editText {
+    flex:1; width:100%; background:#fafafa; color:#1b5e20; border:1px solid #90a4ae;
+    font-family:monospace; font-size:13px; padding:8px; resize:none;
+  }
+
+  /* clipboard window */
+  #clipText {
+    width:100%; height:140px; background:#fafafa; color:#37474f;
+    border:1px solid #90a4ae; font-family:inherit; font-size:13px; padding:8px;
+    resize:vertical;
+  }
+  #clipText.synced { border-color:#43a047; }
+  #clipStatus { font-size:11px; color:#78909c; margin-top:4px; }
+
+  /* terminal window */
+  #termBar { display:flex; gap:10px; align-items:center; margin-bottom:8px; flex:none; flex-wrap:wrap; }
+  #termOut {
+    flex:1; overflow:auto; background:#fafafa; color:#1b5e20; border:1px solid #90a4ae;
+    font-family:monospace; font-size:12px; padding:8px; margin:0;
+    white-space:pre-wrap; word-break:break-all; min-height:120px;
+  }
+  #termRow { display:flex; gap:6px; margin-top:8px; flex:none; }
+  #termIn {
+    flex:1; background:#fff; color:#212121; border:1px solid #90a4ae;
+    border-radius:3px; padding:6px 8px; font-family:monospace; font-size:13px;
+  }
+
+  /* linux console window */
+  #conOut {
+    flex:1; overflow:auto; background:#000; color:#c6c6c6;
+    font-family:"Lucida Console",Consolas,monospace; font-size:13px;
+    padding:10px 12px; margin:0; white-space:pre-wrap; word-break:break-all; min-height:120px;
+  }
+  #conRow {
+    display:flex; gap:8px; align-items:center; background:#000;
+    padding:8px 12px; flex:none; border-top:1px solid #1a1a1a;
+  }
+  #conRow .con-prompt { color:#7fff9f; font-family:monospace; font-size:13px; white-space:nowrap; }
+  #conIn {
+    flex:1; background:transparent; border:none; outline:none; color:#eee;
+    font-family:monospace; font-size:13px; caret-color:#7fff9f;
+  }
+
+  /* upload progress */
+  #upFillWrap { position:fixed; left:0; right:0; bottom:48px; height:6px; background:#eceff1; z-index:600; }
+  #upFill { height:100%; width:0%; background:#0078D7; transition:width .15s; }
+  #upLabel { position:fixed; left:10px; bottom:58px; background:#263238; color:#ffd54f;
+             font-size:12px; padding:4px 10px; border-radius:4px; z-index:600; display:none;
+             font-family:monospace; }
+
+  /* overlays */
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:800;
+             display:none; align-items:center; justify-content:center; }
+  .overlay.open { display:flex; }
+  .overlay .box { background:#fff; border-radius:8px; box-shadow:0 10px 40px rgba(0,0,0,.4);
+                  padding:14px; max-width:92vw; max-height:92vh;
+                  display:flex; flex-direction:column; }
+  .overlay iframe { flex:1; width:80vw; height:78vh; background:#fff; border:0; }
+  .overlay img.qr { width:260px; height:260px; image-rendering:pixelated; background:#fff; padding:8px; }
+  .overlay .ttl { color:#37474f; font-weight:600; margin-bottom:8px; }
+
+  /* bookmarks */
+  #bmBar { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; align-items:center; }
+  .bm { display:inline-flex; align-items:center; background:#eceff1; border:1px solid #b0bec5;
+        border-radius:10px; padding:2px 4px 2px 10px; font-size:11px; color:#37474f; }
+  .bm a { color:#1565c0; text-decoration:none; cursor:pointer; max-width:140px;
+          overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bm .x { cursor:pointer; color:#90a4ae; font-style:normal; margin-left:4px; padding:0 3px; }
+  .bm .x:hover { color:#c62828; }
+  .bm-add { border:1px dashed #90a4ae; background:none; color:#546e7a; border-radius:10px;
+            padding:2px 10px; font-size:11px; cursor:pointer; }
+  .bm-add:hover { background:#eceff1; }
+
+  /* task manager */
+  #procList { width:100%; border-collapse:collapse; font-size:12px; }
+  #procList td, #procList th { padding:4px 6px; border-bottom:1px solid #eceff1; text-align:left; }
+  #procList tr:hover { background:#eceff1; }
+  #procList td.nm { font-family:monospace; }
+  button.mini { padding:2px 8px; font-size:11px; background:#eceff1; color:#37474f;
+                border:1px solid #b0bec5; border-radius:3px; cursor:pointer; }
+  button.mini.danger { color:#c62828; }
+  button.mini.danger:hover { background:#ffebee; }
+
+  /* ===== smartphone (portrait / narrow) ===== */
+  body.compact #desktop { bottom:56px; }
+  body.compact #taskbar { height:56px; gap:2px; padding:0 4px; overflow-x:auto; }
+  body.compact #taskbar .tb-btn { font-size:10px; padding:0 7px; height:30px; flex:none; }
+  body.compact #sysInfo { display:none; }
+  body.compact #clock { font-size:11px; min-width:0; }
+  body.compact #icons { gap:6px; }
+  body.compact .dicon { width:64px; }
+  body.compact .dicon .img { font-size:24px; }
+  body.compact .dicon .lbl { font-size:10px; }
+  /* ウィンドウはほぼ全画面化（インラインstyleより優先） */
+  body.compact .win {
+    left:4px !important; top:4px !important;
+    width:calc(100vw - 8px) !important;
+    height:calc(100vh - 64px) !important;
+  }
+  body.compact .titlebar { height:36px; }
+  body.compact .win-body { padding:8px; }
+  body.compact #fileList { font-size:12px; }
+  body.compact #fileList td, body.compact #fileList th { padding:4px 3px; }
+  body.compact #termBar { gap:6px; }
+  body.compact #appList .act, body.compact button.act { padding:4px 8px; font-size:11px; }
+</style>
+</head>
+<body>
+<div id="desktop">
+  <div id="icons">
+    <div class="dicon" onclick="openWin('winFiles')"><div class="img">▣</div><div class="lbl">ファイル</div></div>
+    <div class="dicon" onclick="openWin('winClip')"><div class="img">✎</div><div class="lbl">共有メモ</div></div>
+    <div class="dicon" onclick="openWin('winTerm')"><div class="img">>_</div><div class="lbl">ターミナル</div></div>
+    <div class="dicon" onclick="openLinux()"><div class="img" style="font-size:20px">LX</div><div class="lbl">Linux</div></div>
+    <div class="dicon" onclick="showQr()"><div class="img">QR</div><div class="lbl">QRコード</div></div>
+    <div class="dicon" onclick="openWin('winApps');loadApps()"><div class="img" style="font-size:20px">AP</div><div class="lbl">アプリ</div></div>
+    <div class="dicon" onclick="openWin('winScreen');startScreen()"><div class="img" style="font-size:20px">SCR</div><div class="lbl">画面</div></div>
+    <div class="dicon" onclick="openVnc()"><div class="img" style="font-size:20px">VNC</div><div class="lbl">VNC</div></div>
+    <div class="dicon" onclick="openWin('winTask');loadProcs()"><div class="img" style="font-size:20px">TM</div><div class="lbl">タスク</div></div>
+    <div class="dicon" onclick="openBrowser('')"><div class="img" style="font-size:20px">WEB</div><div class="lbl">ブラウザ</div></div>
+    <div class="dicon" onclick="openWin('winSettings');loadSettings()"><div class="img" style="font-size:20px">SET</div><div class="lbl">設定</div></div>
+    <div class="dicon" onclick="openPy()"><div class="img" style="font-size:20px">PY</div><div class="lbl">Python</div></div>
+    <div class="dicon" onclick="openConsole()"><div class="img" style="font-size:20px">CON</div><div class="lbl">コンソール</div></div>
+    <span id="scIcons" style="display:contents"></span>
+  </div>
+
+  <!-- ファイルエクスプローラー -->
+  <div class="win" id="winFiles" style="left:30px;top:30px;width:62%;height:74%">
+    <div class="titlebar"><span class="t">▣ ファイル エクスプローラー</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winFiles')">□</button><button class="wbtn" onclick="closeWin('winFiles')">×</button></div>
+    </div>
+    <div class="win-body">
+      <div id="pathBar"></div>
+      <table>
+        <thead><tr><th>名前</th><th>サイズ</th><th>更新日時</th><th></th></tr></thead>
+        <tbody id="fileList"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- テキストエディタ -->
+  <div class="win" id="winEdit" style="left:120px;top:90px;width:60%;height:70%">
+    <div class="titlebar"><span class="t" id="editName">エディタ</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winEdit')">□</button><button class="wbtn" onclick="closeWin('winEdit')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column">
+      <div id="editBar">
+        <button class="act" onclick="saveFile()">保存</button>
+        <span id="editStatus" class="meta"></span>
+      </div>
+      <textarea id="editText" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <!-- 共有メモ -->
+  <div class="win" id="winClip" style="left:200px;top:140px;width:340px;height:300px">
+    <div class="titlebar"><span class="t">✎ 共有メモ</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winClip')">□</button><button class="wbtn" onclick="closeWin('winClip')">×</button></div>
+    </div>
+    <div class="win-body">
+      <textarea id="clipText" placeholder="URL・コマンド・テキストをここに入力"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="act" onclick="saveClip()">保存</button>
+        <button class="ghost" onclick="copyClip()">コピー</button>
+        <button class="ghost" onclick="loadClip(true)">再読込</button>
+      </div>
+      <div id="clipStatus"></div>
+      <div class="meta" style="margin-top:6px">※ 保存するとタブレット側にも反映（数秒で自動同期）</div>
+    </div>
+  </div>
+
+  <!-- アプリ一覧 -->
+  <div class="win" id="winApps" style="left:260px;top:80px;width:420px;height:480px">
+    <div class="titlebar"><span class="t">▣ アプリ</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winApps')">□</button><button class="wbtn" onclick="closeWin('winApps')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column">
+      <input type="text" id="appFilter" placeholder="アプリ名で絞り込み" oninput="renderApps()"
+             style="margin-bottom:8px">
+      <div id="appList" style="flex:1;overflow:auto"></div>
+    </div>
+  </div>
+
+  <!-- 画面共有 -->
+  <div class="win" id="winScreen" style="left:340px;top:50px;width:66%;height:72%">
+    <div class="titlebar"><span class="t">SCR 画面（リモート）</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winScreen')">□</button><button class="wbtn" onclick="closeWin('winScreen')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button class="ghost" onclick="sendKey('KEYCODE_HOME')">ホーム</button>
+        <button class="ghost" onclick="sendKey('KEYCODE_BACK')">戻る</button>
+        <button class="ghost" onclick="sendKey('KEYCODE_APP_SWITCH')">最近</button>
+        <button class="ghost" onclick="sendKey('KEYCODE_POWER')">電源</button>
+        <input type="text" id="keyText" placeholder="テキスト入力" style="flex:1;min-width:120px">
+        <button class="act" onclick="sendText()">送信</button>
+      </div>
+      <div id="screenWrap" style="flex:1;overflow:auto;background:#000;display:flex;justify-content:center">
+        <img id="screenImg" style="max-width:100%;cursor:crosshair;user-select:none" alt="screen"
+             onclick="screenTap(event)" oncontextmenu="return false">
+      </div>
+      <div class="meta">クリックでタップ / su権限が必要です / WebSocket接続時は約2.5fpsで低遅延配信（未接続時は1.5秒ポーリング）</div>
+    </div>
+  </div>
+
+  <!-- VNC (noVNC) -->
+  <div class="win" id="winVnc" style="left:420px;top:40px;width:70%;height:76%">
+    <div class="titlebar"><span class="t">VNC リモートデスクトップ</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winVnc')">□</button><button class="wbtn" onclick="closeWin('winVnc')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:0;display:flex;flex-direction:column">
+      <iframe id="vncFrame" style="flex:1;width:100%;border:0;background:#000"></iframe>
+    </div>
+  </div>
+
+  <!-- X11 (noVNC -> x11vnc) -->
+  <div class="win" id="winX11" style="left:460px;top:60px;width:70%;height:76%">
+    <div class="titlebar"><span class="t">X11 Linux GUI (tkinter等)</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winX11')">□</button><button class="wbtn" onclick="closeWin('winX11')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:0;display:flex;flex-direction:column">
+      <iframe id="x11Frame" style="flex:1;width:100%;border:0;background:#000"></iframe>
+    </div>
+  </div>
+
+  <!-- タスクマネージャー -->
+  <div class="win" id="winTask" style="left:500px;top:120px;width:520px;height:460px">
+    <div class="titlebar"><span class="t">TM タスク マネージャー</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winTask')">□</button><button class="wbtn" onclick="closeWin('winTask')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <button class="ghost" onclick="loadProcs()">更新</button>
+        <span class="meta">5秒ごと自動更新 / 「終了」はバックグラウンド強制終了＋su kill</span>
+      </div>
+      <table style="flex:none">
+        <thead><tr><th>プロセス</th><th>PID</th><th>メモリ</th><th>重要度</th><th></th></tr></thead>
+        <tbody id="procList"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ブラウザ -->
+  <div class="win" id="winBrowser" style="left:180px;top:70px;width:72%;height:74%">
+    <div class="titlebar"><span class="t">WEB ブラウザ</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winBrowser')">□</button><button class="wbtn" onclick="closeWin('winBrowser')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column;padding:8px">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input type="text" id="browserUrl" placeholder="https://..." style="flex:1"
+               onkeydown="if(event.key==='Enter')navBrowser()">
+        <button class="act" onclick="navBrowser()">移動</button>
+        <button class="ghost" onclick="openOnTablet()">端末で開く</button>
+        <button class="ghost" onclick="document.getElementById('browserFrame').src='about:blank'">✕</button>
+      </div>
+      <div id="bmBar"></div>
+      <iframe id="browserFrame" style="flex:1;width:100%;border:1px solid #90a4ae;background:#fff"></iframe>
+      <div class="meta" style="margin-top:4px">※ X-Frame-Options/CSPで埋め込みを拒否するサイトは表示できません</div>
+    </div>
+  </div>
+
+  <!-- 設定 -->
+  <div class="win" id="winSettings" style="left:300px;top:60px;width:480px;height:560px">
+    <div class="titlebar"><span class="t">⚙ 設定</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winSettings')">□</button><button class="wbtn" onclick="closeWin('winSettings')">×</button></div>
+    </div>
+    <div class="win-body">
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">ブラウザ</div>
+        <label class="meta">起動時に開くページ (URL)</label><br>
+        <input type="text" id="setStartUrl" placeholder="https://..." style="width:100%;margin-top:4px">
+        <div class="meta" style="margin-top:4px">空欄の場合は about:blank。保存はこのブラウザにのみ適用されます。</div>
+      </div>
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">電源</div>
+        <button class="ghost" id="powerBtn" onclick="togglePower()">省電力: 確認中...</button>
+        <div class="meta" style="margin-top:4px">ONでCPUガバナーをpowersaveに変更（発熱・消費電力を抑制。重い処理は遅くなります）</div>
+        <div id="battInfo" class="meta" style="margin-top:8px">バッテリー: 読込中...</div>
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="meta">通知する残量閾値(%)</span>
+          <input id="battThr" type="number" min="0" max="100" style="width:64px;padding:4px">
+          <button class="ghost" onclick="saveBattThr()">設定</button>
+          <span class="meta">0=通知なし。常時接続時の充電切り忘れ防止用</span>
+        </div>
+      </div>
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">地震速報</div>
+        <button class="ghost" id="quakeBtn" onclick="toggleQuake()">地震通知: 確認中...</button>
+        <div id="quakeWs" class="meta" style="margin-top:4px">WebSocket: 確認中...</div>
+        <div id="quakeLast" class="meta" style="margin-top:2px">最終検知: -</div>
+        <div style="margin-top:6px">
+          <button class="ghost" onclick="testQuake()">テスト通知を送る</button>
+        </div>
+        <div class="meta" style="margin-top:4px">P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="act" onclick="saveSettings()">保存</button>
+        <button class="ghost" onclick="closeWin('winSettings')">閉じる</button>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">デスクトップ ショートカット</div>
+        <div class="meta" style="margin-bottom:6px">Pythonスクリプト(/sdcard/python/)やAlpineコマンドをデスクトップアイコン化。コマンドはバックグラウンド推奨（末尾に & を付ける）。</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px">
+          <tbody id="scList"></tbody>
+        </table>
+        <div style="display:flex;gap:6px;margin-bottom:6px">
+          <input type="text" id="scLabel" placeholder="名前" style="width:110px">
+          <select id="scType" style="width:130px">
+            <option value="py">Python</option>
+            <option value="sh">コマンド</option>
+            <option value="quake">地震監視</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="scTarget" placeholder="python/tk_test.py または java -jar ... &" style="flex:1">
+          <button class="act" onclick="addShortcut()">追加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Python (Alpine) -->
+  <div class="win" id="winPy" style="left:400px;top:80px;width:600px;height:580px">
+    <div class="titlebar"><span class="t">PY Python Webアプリ</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winPy')">□</button><button class="wbtn" onclick="closeWin('winPy')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column">
+      <div id="pyStatus" class="meta" style="margin-bottom:6px">確認中...</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="ghost" onclick="pySetup('python3 py3-pip','apk',this)">Python3+pip導入</button>
+        <button class="ghost" onclick="pySetup('flask','pip',this)">Flask導入</button>
+        <button class="ghost" onclick="pySetup('streamlit','pip',this)">Streamlit導入</button>
+        <button class="ghost" onclick="pySetup('python3-tkinter xvfb x11vnc','apk',this)">Tkinter/X11導入</button>
+        <button class="ghost" onclick="openX11()">X11画面</button>
+        <button class="ghost" onclick="pyCheck()">状態確認</button>
+      </div>
+      <pre id="pyOut" style="flex:none;max-height:120px;overflow:auto;background:#fafafa;border:1px solid #90a4ae;font-size:11px;padding:6px;display:none"></pre>
+      <div style="display:flex;gap:6px;margin:6px 0">
+        <input type="text" id="pyName" value="app.py" style="width:140px">
+        <button class="act" onclick="pyRun()">保存して実行</button>
+        <button class="ghost" onclick="pyOpenBrowser()">ブラウザで開く</button>
+      </div>
+      <textarea id="pyCode" spellcheck="false" style="flex:1;min-height:160px;font-family:monospace;font-size:12px"></textarea>
+      <div style="margin-top:8px">
+        <div style="font-weight:600;font-size:12px;margin-bottom:4px">実行中</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <tbody id="pyList"></tbody>
+        </table>
+      </div>
+      <div class="meta" style="margin-top:6px">
+        スクリプトは /sdcard/python/ に保存。Flask等で 0.0.0.0:ポート で待ち受けたら「ブラウザで開く」で表示できます。ログは .log ファイルに出力されます。<br>
+        tkinter等のGUIアプリは「Tkinter/X11導入」後に実行するとXvfbが自動起動し、「X11画面」ボタンで操作できます。
+      </div>
+    </div>
+  </div>
+
+  <!-- ターミナル -->
+  <div class="win" id="winTerm" style="left:80px;top:60px;width:64%;height:60%">
+    <div class="titlebar"><span class="t">>_ ターミナル</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winTerm')">□</button><button class="wbtn" onclick="closeWin('winTerm')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column">
+      <div id="termBar">
+        <label class="meta"><input type="checkbox" id="rootChk"> root (su)</label>
+        <label class="meta"><input type="checkbox" id="linuxChk"> Alpine Linux</label>
+        <button class="ghost" onclick="document.getElementById('termOut').textContent=''">クリア</button>
+        <span class="meta">常駐シェル: cd等の状態が維持 / タイムアウト15秒</span>
+      </div>
+      <pre id="termOut"></pre>
+      <div id="termRow">
+        <input id="termIn" placeholder="コマンド入力 (例: ls -la, df -h, ip addr)" spellcheck="false">
+        <button class="act" onclick="runTerm()">実行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Linuxコンソール (Alpine) -->
+  <div class="win" id="winConsole" style="left:140px;top:100px;width:62%;height:64%">
+    <div class="titlebar" style="background:#111;color:#7fff9f"><span class="t">>_ Linux Console — Alpine</span>
+      <div class="btns"><button class="wbtn" style="color:#7fff9f" onclick="toggleMax('winConsole')">□</button><button class="wbtn" style="color:#7fff9f" onclick="closeWin('winConsole')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column;padding:0;background:#000">
+      <pre id="conOut"></pre>
+      <div id="conRow">
+        <span class="con-prompt">root@alpine:~#</span>
+        <input id="conIn" placeholder="コマンド入力..." spellcheck="false" autocomplete="off">
+      </div>
+    </div>
+  </div>
+
+  <div class="win" id="winQuake" style="left:200px;top:120px;width:440px;height:480px">
+    <div class="titlebar" style="background:#b71c1c;color:#fff"><span class="t">地震監視 — P2P地震情報</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winQuake')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winQuake')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px">
+      <div id="qkWs" class="meta">WebSocket: 確認中...</div>
+      <div style="margin:8px 0;display:flex;gap:8px">
+        <button class="ghost" id="qkBtn" onclick="toggleQuake()">地震通知: 確認中...</button>
+        <button class="ghost" onclick="testQuake()">テスト通知</button>
+      </div>
+      <div id="qkLast" class="meta" style="margin-bottom:8px">最終検知: -</div>
+      <div style="font-weight:600;margin-bottom:4px">地震・津波情報（全履歴・新しい順）</div>
+      <div id="qkRecent" style="max-height:260px;overflow-y:auto;font-size:12px"></div>
+      <div style="margin-top:10px"><a href="https://www.kmoni.bosai.go.jp/" target="_blank" style="color:#1565c0">強震モニタ (kmoni) を開く</a></div>
+    </div>
+  </div>
+
+  <div class="win" id="winNotif" style="left:240px;top:140px;width:480px;height:500px">
+    <div class="titlebar" style="background:#37474f;color:#fff"><span class="t">NT タブレット通知</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winNotif')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winNotif')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div id="nfStatus" class="meta">確認中...</div>
+      <div id="nfGrant" style="display:none;margin:8px 0">
+        <button class="act" onclick="openNotifAccess()">通知へのアクセスを許可する</button>
+        <div class="meta" style="margin-top:4px">タブレットに「通知へのアクセス」設定画面が開きます。「Tablet Launcher」をONにしてください</div>
+      </div>
+      <div style="display:flex;gap:8px;margin:8px 0">
+        <button class="ghost" onclick="loadNotif()">更新</button>
+        <button class="ghost" onclick="clearNotif()">全消去</button>
+        <span class="meta" id="nfCount" style="margin-left:auto;align-self:center"></span>
+      </div>
+      <div id="nfList" style="flex:1;overflow-y:auto;font-size:12px"></div>
+    </div>
+  </div>
+</div>
+
+<div id="taskbar">
+  <button class="tb-btn" onclick="openWin('winFiles')">▣ ファイル</button>
+  <button class="tb-btn" onclick="openWin('winClip')">✎ メモ</button>
+  <button class="tb-btn" id="tbTerm" onclick="openWin('winTerm')">>_ 端末</button>
+  <button class="tb-btn" onclick="openLinux()">LX Linux</button>
+  <button class="tb-btn" onclick="openConsole()">CON コンソール</button>
+  <button class="tb-btn" onclick="openWin('winApps');loadApps()">AP アプリ</button>
+  <button class="tb-btn" onclick="openWin('winScreen');startScreen()">SCR 画面</button>
+  <button class="tb-btn" onclick="openWin('winTask');loadProcs()">TM タスク</button>
+  <button class="tb-btn" onclick="openBrowser('')">WEB ブラウザ</button>
+  <button class="tb-btn" onclick="openWin('winSettings');loadSettings()">設定</button>
+  <button class="tb-btn" onclick="openPy()">PY Python</button>
+  <button class="tb-btn" onclick="openNotif()">NT 通知</button>
+  <button class="tb-btn" onclick="openVnc()">VNC</button>
+  <button class="tb-btn" onclick="showQr()">QR</button>
+  <div class="sep"></div>
+  <button class="tb-btn" onclick="openWin('winFiles');document.getElementById('upFile').click()">⬆ アップロード</button>
+  <button class="tb-btn" onclick="newFolder()">＋ フォルダ</button>
+  <span id="sysInfo"></span>
+  <span id="clock"></span>
+</div>
+<input type="file" id="upFile" multiple style="display:none" onchange="uploadFiles(this)">
+<div id="upFillWrap"><div id="upFill"></div></div>
+<div id="upLabel"></div>
+
+<div id="previewOverlay" class="overlay" onclick="if(event.target===this)closePreview()">
+  <div class="box" style="width:86vw;height:88vh">
+    <div class="ttl" id="previewName"></div>
+    <iframe id="previewFrame"></iframe>
+    <div class="row" style="margin-top:8px"><button class="ghost" onclick="closePreview()">閉じる</button></div>
+  </div>
+</div>
+
+<div id="qrOverlay" class="overlay" onclick="if(event.target===this)closeQr()">
+  <div class="box" style="align-items:center">
+    <div class="ttl">スマホからアクセス</div>
+    <img class="qr" src="/api/qrcode.png" alt="QR">
+    <div class="meta" id="qrUrl" style="margin-top:8px"></div>
+    <div class="row"><button class="ghost" onclick="closeQr()">閉じる</button></div>
+  </div>
+</div>
+
+<script>
+let currentPath = "";
+let editingPath = "";
+const TEXT_EXT = ["txt","html","htm","json","md","js","css","xml","csv","log","sh","py","kt","java","c","cpp","h"];
+
+function esc(s){return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function fmtSize(n){ if(n<1024)return n+" B"; if(n<1048576)return (n/1024).toFixed(0)+" KB";
+  if(n<1073741824)return (n/1048576).toFixed(1)+" MB"; return (n/1073741824).toFixed(1)+" GB"; }
+function fmtTime(t){ return new Date(t).toLocaleString(); }
+
+async function api(path, opts){ return fetch(path, opts); }
+
+/* ===== window manager ===== */
+let zTop = 10;
+function openWin(id){
+  const w = document.getElementById(id);
+  w.classList.add("open");
+  w.style.zIndex = ++zTop;
+  syncTaskbar();
+  if(id === "winTerm") setTimeout(()=>document.getElementById("termIn").focus(),50);
+}
+function closeWin(id){
+  document.getElementById(id).classList.remove("open");
+  document.getElementById(id).classList.remove("max");
+  syncTaskbar();
+}
+function toggleWin(id){
+  const w = document.getElementById(id);
+  if(w.classList.contains("open")) closeWin(id); else openWin(id);
+}
+function toggleMax(id){
+  document.getElementById(id).classList.toggle("max");
+}
+function syncTaskbar(){
+  document.getElementById("tbTerm").classList.toggle("active",
+    document.getElementById("winTerm").classList.contains("open"));
+}
+// drag
+document.querySelectorAll(".titlebar").forEach(tb=>{
+  tb.addEventListener("mousedown", e=>{
+    if(e.target.classList.contains("wbtn")) return;
+    const w = tb.parentElement;
+    w.style.zIndex = ++zTop;
+    const r = w.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    function mv(ev){
+      let x = ev.clientX - dx, y = ev.clientY - dy;
+      x = Math.max(-r.width+80, Math.min(x, innerWidth-60));
+      y = Math.max(0, Math.min(y, innerHeight-100));
+      w.classList.remove("max");
+      w.style.left = x+"px"; w.style.top = y+"px";
+    }
+    function up(){ document.removeEventListener("mousemove",mv); document.removeEventListener("mouseup",up); }
+    document.addEventListener("mousemove",mv);
+    document.addEventListener("mouseup",up);
+    e.preventDefault();
+  });
+  tb.addEventListener("dblclick", e=>{
+    if(!e.target.classList.contains("wbtn")) toggleMax(tb.parentElement.id);
+  });
+});
+// focus raise
+document.querySelectorAll(".win").forEach(w=>{
+  w.addEventListener("mousedown", ()=>{ w.style.zIndex = ++zTop; });
+});
+
+/* ===== files ===== */
+async function loadFiles(path){
+  currentPath = path;
+  document.getElementById("pathBar").textContent = "/sdcard/" + (path||"");
+  const r = await api("/api/files?path="+encodeURIComponent(path));
+  const data = await r.json();
+  const tb = document.getElementById("fileList");
+  tb.innerHTML = "";
+  if(path){
+    const parent = path.split("/").slice(0,-1).join("/");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="dir" onclick="loadFiles('${esc(parent)}')">.. (${esc(path.split("/").pop())})</td><td></td><td></td><td></td>`;
+    tb.appendChild(tr);
+  }
+  (data.entries||[]).forEach(e=>{
+    const tr = document.createElement("tr");
+    const name = esc(e.name);
+    const ext = e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : "";
+    const canEdit = TEXT_EXT.includes(ext);
+    let actions;
+    if(e.dir){
+      actions = `<a href="/api/zip?path=${encodeURIComponent(e.path)}">ZIP</a>` +
+        ` <a href="#" style="color:#e53935" onclick="delFile('${esc(e.path)}','${name}');return false">削除</a>`;
+    } else {
+      actions = `<a href="#" onclick="previewFile('${esc(e.path)}','${name}');return false">表示</a>` +
+        ` <a href="/api/file?path=${encodeURIComponent(e.path)}">DL</a>`;
+      if(canEdit) actions += ` <a href="#" onclick="openEditor('${esc(e.path)}');return false">編集</a>`;
+      if(ext==="py") actions += ` <a href="#" style="color:#2e7d32;font-weight:bold" onclick="pyRunFile('${esc(e.path)}');return false">▶実行</a>`;
+      actions += ` <a href="#" style="color:#e53935" onclick="delFile('${esc(e.path)}','${name}');return false">削除</a>`;
+    }
+    const cell = e.dir
+      ? `<td class="dir" onclick="loadFiles('${esc(e.path)}')">${name}/</td>`
+      : `<td class="file">${name}</td>`;
+    tr.innerHTML = `${cell}<td class="meta">${e.dir?"":fmtSize(e.size)}</td><td class="meta">${fmtTime(e.mtime)}</td><td>${actions}</td>`;
+    tb.appendChild(tr);
+  });
+  loadSys();
+}
+
+async function loadSys(){
+  try{
+    const r = await api("/api/system");
+    const s = await r.json();
+    const b = s.battery||{};
+    document.getElementById("sysInfo").textContent =
+      `RAM ${(s.availMem/1048576).toFixed(0)}MB | ストレージ ${(s.freeStorage/1073741824).toFixed(1)}GB | ${b.level}% ${b.temp}°C`;
+  }catch(e){}
+}
+
+async function delFile(path,name){
+  if(!confirm(name+" を削除しますか？")) return;
+  await api("/api/delete?path="+encodeURIComponent(path),{method:"POST"});
+  loadFiles(currentPath);
+}
+
+async function newFolder(){
+  const n = prompt("フォルダ名:");
+  if(!n) return;
+  await api("/api/mkdir?path="+encodeURIComponent(currentPath)+"&name="+encodeURIComponent(n),{method:"POST"});
+  loadFiles(currentPath);
+  openWin("winFiles");
+}
+
+function uploadFiles(input){
+  const files = Array.from(input.files);
+  input.value = "";
+  if(!files.length) return;
+  openWin("winFiles");
+  const fill = document.getElementById("upFill");
+  const label = document.getElementById("upLabel");
+  document.getElementById("upFillWrap").style.display = "block";
+  let idx = 0, doneBytes = 0;
+  const totalBytes = files.reduce((a,f)=>a+f.size,0);
+
+  function sendNext(){
+    if(idx >= files.length){
+      document.getElementById("upFillWrap").style.display = "none";
+      label.style.display = "none";
+      loadFiles(currentPath);
+      return;
+    }
+    const f = files[idx++];
+    const fd = new FormData();
+    fd.append("path", currentPath);
+    fd.append("filename", f.name);
+    fd.append("file", f, f.name);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload?path=" + encodeURIComponent(currentPath));
+    xhr.upload.onprogress = e => {
+      if(e.lengthComputable){
+        const pct = Math.round((doneBytes + e.loaded) / totalBytes * 100);
+        fill.style.width = pct + "%";
+        label.textContent = "アップロード中: " + f.name + " " + pct + "% (" +
+          fmtSize(doneBytes + e.loaded) + " / " + fmtSize(totalBytes) + ")";
+      }
+    };
+    xhr.onload = () => {
+      if(xhr.status >= 200 && xhr.status < 300){
+        doneBytes += f.size;
+        fill.style.width = Math.round(doneBytes/totalBytes*100) + "%";
+        label.textContent = f.name + " 完了 (" + (idx) + "/" + files.length + ")";
+        sendNext();
+      } else {
+        label.textContent = f.name + " 失敗 (HTTP " + xhr.status + ")";
+        sendNext();
+      }
+    };
+    xhr.onerror = () => { label.textContent = f.name + " 通信エラー"; sendNext(); };
+    label.style.display = "block";
+    xhr.send(fd);
+  }
+  sendNext();
+}
+
+async function openEditor(path){
+  editingPath = path;
+  document.getElementById("editName").textContent = "✎ " + path;
+  openWin("winEdit");
+  const r = await api("/api/file?path="+encodeURIComponent(path));
+  document.getElementById("editText").value = await r.text();
+}
+
+async function saveFile(){
+  const st = document.getElementById("editStatus");
+  st.textContent = "保存中...";
+  const r = await api("/api/file?path="+encodeURIComponent(editingPath),{
+    method:"POST", body: document.getElementById("editText").value
+  });
+  st.textContent = r.ok ? "保存しました" : "失敗";
+  setTimeout(()=>st.textContent="",2000);
+}
+
+/* ===== clipboard ===== */
+let clipDirty = false;
+const clipEl = () => document.getElementById("clipText");
+clipEl().addEventListener("input", ()=>{ clipDirty = true; });
+
+async function loadClip(force){
+  const r = await api("/api/clipboard");
+  const d = await r.json();
+  const el = clipEl();
+  const text = d.text||"";
+  if(force || (!clipDirty && document.activeElement !== el)){
+    if(el.value !== text){
+      el.value = text;
+      flashClipSync();
+    }
+  }
+  clipDirty = false;
+}
+function flashClipSync(){
+  const el = clipEl();
+  el.classList.add("synced");
+  document.getElementById("clipStatus").textContent = "同期: " + new Date().toLocaleTimeString();
+  setTimeout(()=>el.classList.remove("synced"), 1200);
+}
+async function saveClip(){
+  await api("/api/clipboard",{method:"POST",body:clipEl().value});
+  clipDirty = false;
+  document.getElementById("clipStatus").textContent = "保存しました " + new Date().toLocaleTimeString();
+  setTimeout(()=>loadClip(true), 500);
+}
+function copyClip(){
+  const t = clipEl();
+  t.select(); document.execCommand("copy");
+  navigator.clipboard?.writeText(t.value).catch(()=>{});
+}
+setInterval(()=>loadClip(false), 4000);
+
+/* ===== preview / QR ===== */
+function previewFile(path,name){
+  document.getElementById("previewName").textContent = name;
+  document.getElementById("previewFrame").src =
+    "/api/file?path=" + encodeURIComponent(path) + "&inline=1";
+  document.getElementById("previewOverlay").classList.add("open");
+}
+function closePreview(){
+  document.getElementById("previewOverlay").classList.remove("open");
+  document.getElementById("previewFrame").src = "about:blank";
+}
+function showQr(){
+  document.getElementById("qrUrl").textContent = location.origin + "/";
+  document.getElementById("qrOverlay").classList.add("open");
+}
+function closeQr(){
+  document.getElementById("qrOverlay").classList.remove("open");
+}
+
+/* ===== terminal ===== */
+function openLinux(){
+  openWin("winTerm");
+  document.getElementById("linuxChk").checked = true;
+  document.getElementById("rootChk").checked = false;
+  document.getElementById("termOut").textContent += "[Alpine Linux モード]\n";
+  document.getElementById("termIn").focus();
+}
+async function runTerm(){
+  const inp = document.getElementById("termIn");
+  const cmd = inp.value.trim();
+  if(!cmd) return;
+  const out = document.getElementById("termOut");
+  out.textContent += "$ " + cmd + "\n";
+  inp.value = "";
+  try{
+    const r = await api("/api/exec",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({cmd:cmd,
+        root:document.getElementById("rootChk").checked?"1":"0",
+        linux:document.getElementById("linuxChk").checked?"1":"0"})
+    });
+    const d = await r.json();
+    out.textContent += (d.out!==undefined?d.out:(d.error||"error")) + "\n";
+  }catch(e){
+    out.textContent += "[通信エラー] " + e + "\n";
+  }
+  out.scrollTop = out.scrollHeight;
+}
+document.getElementById("termIn").addEventListener("keydown", e=>{
+  if(e.key==="Enter") runTerm();
+});
+
+/* ===== linux console ===== */
+let conInit = false;
+function openConsole(){
+  openWin("winConsole");
+  if(!conInit){
+    conInit = true;
+    conPrint("Alpine Linux (proot) — root@alpine");
+    conPrint("Linux 4.4.22 aarch64 — Alpineのコマンドがそのまま使えます");
+    conPrint("");
+  }
+  document.getElementById("conIn").focus();
+}
+function conPrint(s){
+  const o = document.getElementById("conOut");
+  o.textContent += s + "\n";
+  o.scrollTop = o.scrollHeight;
+}
+async function runCon(){
+  const inp = document.getElementById("conIn");
+  const cmd = inp.value.trim();
+  if(!cmd) return;
+  conPrint("$ " + cmd);
+  inp.value = "";
+  try{
+    const r = await api("/api/exec", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({cmd:cmd, linux:true})});
+    const d = await r.json();
+    conPrint(d.out !== undefined ? d.out : (d.error || "error"));
+  }catch(e){
+    conPrint("[通信エラー] " + e);
+  }
+  document.getElementById("conIn").focus();
+}
+document.getElementById("conIn").addEventListener("keydown", e=>{
+  if(e.key==="Enter") runCon();
+});
+
+/* ===== apps ===== */
+let appList = [];
+async function loadApps(){
+  const r = await api("/api/apps");
+  const d = await r.json();
+  appList = d.apps || [];
+  renderApps();
+}
+function renderApps(){
+  const q = (document.getElementById("appFilter").value || "").toLowerCase();
+  const el = document.getElementById("appList");
+  el.innerHTML = "";
+  appList.filter(a => !q || a.label.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q))
+    .forEach(a=>{
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #eceff1";
+      row.innerHTML = `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.label)}</span>` +
+        `<button class="act" onclick="launchApp('${esc(a.pkg)}')">起動</button>`;
+      el.appendChild(row);
+    });
+  if(!el.children.length) el.innerHTML = '<div class="meta" style="padding:10px">アプリがありません</div>';
+}
+async function launchApp(pkg){
+  await api("/api/launch?pkg="+encodeURIComponent(pkg),{method:"POST"});
+}
+
+/* ===== screen share ===== */
+let screenTimer = null;
+let ws = null, wsMode = false, lastBlobUrl = null;
+const screenImg = () => document.getElementById("screenImg");
+
+function startScreen(){
+  if(ws || screenTimer) return;
+  connectWs();
+  screenTimer = setInterval(()=>{
+    if(!document.getElementById("winScreen").classList.contains("open")){
+      stopScreen();
+    } else if(!wsMode){
+      refreshScreen(); // WS未接続時はポーリング
+    }
+  }, wsMode ? 3000 : 1500);
+}
+function stopScreen(){
+  clearInterval(screenTimer); screenTimer = null;
+  if(ws){ try{ws.close();}catch(e){} ws = null; }
+  wsMode = false;
+}
+function connectWs(){
+  try{
+    const port = (parseInt(location.port) || 80) + 1;
+    ws = new WebSocket("ws://" + location.hostname + ":" + port + "/screen");
+    ws.binaryType = "blob";
+    ws.onopen = ()=>{ wsMode = true; };
+    ws.onmessage = e=>{
+      if(e.data instanceof Blob){
+        if(lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = URL.createObjectURL(e.data);
+        screenImg().src = lastBlobUrl;
+      }
+    };
+    ws.onclose = ()=>{ wsMode = false; ws = null; };
+    ws.onerror = ()=>{ wsMode = false; };
+  }catch(e){ ws = null; }
+}
+function sendInput(obj){
+  if(wsMode && ws && ws.readyState === 1){
+    ws.send(JSON.stringify(obj));
+    return true;
+  }
+  return false;
+}
+function refreshScreen(){
+  const img = screenImg();
+  img.style.opacity = .3;
+  img.src = "/api/screen?t=" + Date.now();
+  img.onload = ()=>{ img.style.opacity = 1; };
+}
+function screenTap(e){
+  const img = screenImg();
+  const r = img.getBoundingClientRect();
+  const x = Math.round((e.clientX - r.left) / r.width * img.naturalWidth);
+  const y = Math.round((e.clientY - r.top) / r.height * img.naturalHeight);
+  if(x < 0 || y < 0 || x >= img.naturalWidth || y >= img.naturalHeight) return;
+  const obj = {action:"tap",x:x,y:y};
+  if(!sendInput(obj)){
+    api("/api/input",{method:"POST",headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(obj)});
+    setTimeout(refreshScreen, 400);
+  } else {
+    setTimeout(refreshScreen, 400);
+  }
+}
+function sendKey(key){
+  const obj = {action:"key",key:key};
+  if(!sendInput(obj)){
+    api("/api/input",{method:"POST",headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(obj)});
+  }
+  setTimeout(refreshScreen, 400);
+}
+function sendText(){
+  const t = document.getElementById("keyText").value;
+  if(!t) return;
+  const obj = {action:"text",text:t};
+  if(!sendInput(obj)){
+    api("/api/input",{method:"POST",headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(obj)});
+  }
+  document.getElementById("keyText").value = "";
+  setTimeout(refreshScreen, 400);
+}
+
+/* ===== task manager ===== */
+const IMP = {100:"前面",200:"可視",300:"サービス",400:"背景",500:"キャッシュ"};
+let procTimer = null;
+async function loadProcs(){
+  const tb = document.getElementById("procList");
+  try{
+    const r = await api("/api/procs");
+    const j = await r.json();
+    tb.innerHTML = (j.procs || []).map(p=>{
+      const mb = (p.memKB/1024).toFixed(0);
+      const imp = p.imp >= 0 ? (IMP[p.imp] || p.imp) : "-";
+      return `<tr><td class="nm">${esc(p.name)}</td><td>${p.pid}</td><td>${mb} MB</td><td>${imp}</td>`+
+        `<td><button class="mini danger" onclick="killProc(${p.pid})">終了</button></td></tr>`;
+    }).join("") || `<tr><td colspan="5">プロセスなし</td></tr>`;
+  }catch(e){
+    tb.innerHTML = `<tr><td colspan="5">取得失敗: ${esc(e.message)}</td></tr>`;
+  }
+}
+async function killProc(pid){
+  if(!confirm("PID "+pid+" を終了しますか？")) return;
+  try{
+    await api("/api/kill?pid="+pid, {method:"POST"});
+    setTimeout(loadProcs, 800);
+  }catch(e){ alert("kill失敗: "+e.message); }
+}
+const _origOpenWin = openWin;
+openWin = function(id){
+  _origOpenWin(id);
+  if(id === "winTask"){
+    loadProcs();
+    if(!procTimer) procTimer = setInterval(()=>{
+      if(document.getElementById("winTask").style.display !== "none") loadProcs();
+    }, 5000);
+  }
+};
+
+/* ===== browser bookmarks & settings ===== */
+const BM_KEY = "tbl_bm", START_KEY = "tbl_bm_start";
+function getBms(){ try{ return JSON.parse(localStorage.getItem(BM_KEY)||"[]"); }catch(e){ return []; } }
+function setBms(a){ localStorage.setItem(BM_KEY, JSON.stringify(a)); renderBms(); }
+function renderBms(){
+  const bar = document.getElementById("bmBar");
+  const bms = getBms();
+  bar.innerHTML = bms.map((b,i)=>
+    `<span class="bm"><a onclick="navBrowser('${String(b.url).replace(/'/g,"\\'")}')">${esc(b.name)}</a>`+
+    `<i class="x" onclick="delBm(${i})">×</i></span>`).join("") +
+    `<button class="bm-add" onclick="addBm()" title="現在のページをブックマーク">＋</button>`;
+}
+function addBm(){
+  const url = document.getElementById("browserUrl").value.trim();
+  if(!url || url==="about:blank"){ alert("先にページを開いてください"); return; }
+  const name = prompt("ブックマーク名", url);
+  if(!name) return;
+  const a = getBms();
+  if(a.some(b=>b.url===url)){ alert("すでに登録されています"); return; }
+  a.push({name:name, url:url});
+  setBms(a);
+}
+function delBm(i){ const a=getBms(); a.splice(i,1); setBms(a); }
+function openSettings(){ openWin("winSettings"); loadSettings(); }
+function loadSettings(){
+  document.getElementById("setStartUrl").value = localStorage.getItem(START_KEY)||"";
+  loadScList();
+  refreshPowerBtn();
+  refreshBatt();
+  refreshQuake();
+}
+async function refreshQuake(){
+  try{
+    const j = await (await api("/api/quake")).json();
+    const b = document.getElementById("quakeBtn");
+    b.textContent = j.enabled ? "地震通知: ON（タップでOFF）" : "地震通知: OFF（タップでON）";
+    b.style.color = j.enabled ? "#c62828" : "";
+    const l = j.last;
+    const ws = j.ws ? "WebSocket接続中" : "WebSocket未接続（ポーリング監視中）";
+    document.getElementById("quakeWs").textContent = ws;
+    if (l && l.anm !== undefined) {
+      const maxi = l.maxi ? ("震度" + l.maxi) : "";
+      document.getElementById("quakeLast").textContent =
+        "最終検知: " + (l.ttl || "") + " " + maxi + " " + (l.anm || "") +
+        (l.mag ? " M" + l.mag : "") + (l.at ? " (" + l.at + ")" : "");
+    }
+  }catch(e){}
+}
+async function toggleQuake(){
+  let cur = true;
+  try{ cur = (await (await api("/api/quake")).json()).enabled; }catch(e){}
+  await api("/api/quake", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({enabled: !cur})});
+  refreshQuake();
+  loadQuake();
+}
+async function testQuake(){
+  await api("/api/quake/test", {method:"POST"});
+}
+function openQuake(){ openWin("winQuake"); loadQuake(); }
+function openNotif(){ openWin("winNotif"); loadNotif(); }
+async function loadNotif(){
+  try{
+    const j = await (await api("/api/notif")).json();
+    const en = j.enabled;
+    document.getElementById("nfStatus").textContent =
+      en ? "通知アクセス: 許可済み" : "通知アクセス: 未許可（下のボタンから設定してください）";
+    document.getElementById("nfGrant").style.display = en ? "none" : "block";
+    const list = (j.list || []).slice().reverse();
+    document.getElementById("nfCount").textContent = list.length + "件";
+    document.getElementById("nfList").innerHTML = list.map(n=>{
+      const t = n.time ? new Date(n.time).toLocaleString("ja-JP") : "";
+      const body = n.big || n.text || "";
+      return `<div style="padding:6px 0;border-bottom:1px solid #eee">`+
+        `<div><b>${esc(n.title||"(タイトルなし)")}</b> `+
+        `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" ・常駐":""}</span></div>`+
+        (body ? `<div style="margin-top:2px;white-space:pre-wrap">${esc(body)}</div>` : "")+
+        (n.sub ? `<div class="meta">${esc(n.sub)}</div>` : "")+
+        `<div class="meta" style="font-size:10px">${esc(t)}</div></div>`;
+    }).join("") || `<div class="meta">通知はまだありません</div>`;
+  }catch(e){}
+}
+async function clearNotif(){
+  await api("/api/notif/clear", {method:"POST"});
+  loadNotif();
+}
+async function openNotifAccess(){
+  await api("/api/notif/open", {method:"POST"});
+}
+async function loadQuake(){
+  try{
+    const j = await (await api("/api/quake")).json();
+    document.getElementById("qkWs").textContent =
+      j.ws ? "WebSocket: 接続中（リアルタイム監視）" : "WebSocket: 未接続（30秒ポーリング監視中）";
+    const b = document.getElementById("qkBtn");
+    b.textContent = j.enabled ? "地震通知: ON（タップでOFF）" : "地震通知: OFF（タップでON）";
+    b.style.color = j.enabled ? "#c62828" : "";
+    const l = j.last;
+    document.getElementById("qkLast").textContent =
+      (l && l.anm !== undefined)
+        ? "最終検知: " + (l.ttl||"") + " " + (l.maxi?("震度"+l.maxi):"") + " " + (l.anm||"") +
+          (l.mag ? " M"+l.mag : "") + (l.at ? " ("+l.at+")" : "")
+        : "最終検知: -";
+    let rec = (j.recent || []).slice();
+    try{
+      const hj = await (await api("/api/quake/history")).json();
+      if (hj.history && hj.history.length) rec = hj.history;
+    }catch(e){}
+    rec.reverse();
+    document.getElementById("qkRecent").innerHTML = rec.map(r=>{
+      const sh = r.maxi ? "震度"+esc(String(r.maxi)) : "";
+      const mg = (r.mag !== "" && r.mag != null) ? " M"+esc(String(r.mag)) : "";
+      return `<div style="padding:4px 0;border-bottom:1px solid #eee">`+
+        `<b>${esc(r.ttl||"")}</b> ${sh} ${esc(r.anm||"")}${mg}`+
+        `<div class="meta">${esc(r.at||"")}</div></div>`;
+    }).join("") || `<div class="meta">まだ検知なし</div>`;
+  }catch(e){}
+}
+async function refreshBatt(){
+  try{
+    const j = await (await api("/api/battery")).json();
+    document.getElementById("battThr").value = j.alertLevel || 0;
+    const v = j.voltage >= 0 ? j.voltage.toFixed(2)+"V" : "-";
+    const t = j.temp >= 0 ? j.temp.toFixed(1)+"°C" : "-";
+    document.getElementById("battInfo").textContent =
+      "バッテリー: " + (j.level >= 0 ? j.level + "%" : "-") +
+      " / " + (j.status || "-") + " / " + v + " / " + t + " / " + (j.health || "-");
+  }catch(e){}
+}
+async function saveBattThr(){
+  const v = parseInt(document.getElementById("battThr").value || "0", 10);
+  await api("/api/battery", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({level: isNaN(v) ? 0 : v})});
+  refreshBatt();
+}
+async function refreshPowerBtn(){
+  try{
+    const j = await (await api("/api/power")).json();
+    const b = document.getElementById("powerBtn");
+    b.textContent = j.saver ? "省電力: ON（タップで解除）" : "省電力: OFF（タップで有効化）";
+    b.style.color = j.saver ? "#e65100" : "";
+  }catch(e){}
+}
+async function togglePower(){
+  let cur = false;
+  try{ cur = (await (await api("/api/power")).json()).saver; }catch(e){}
+  await api("/api/power", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({mode: cur ? "normal" : "saver"})});
+  refreshPowerBtn();
+}
+function saveSettings(){
+  localStorage.setItem(START_KEY, document.getElementById("setStartUrl").value.trim());
+  alert("保存しました");
+}
+
+/* ===== browser ===== */
+function openBrowser(url){
+  openWin("winBrowser");
+  renderBms();
+  if(url){ document.getElementById("browserUrl").value = url; navBrowser(url); }
+  else {
+    const start = localStorage.getItem(START_KEY)||"";
+    const f = document.getElementById("browserFrame");
+    if(start){ document.getElementById("browserUrl").value = start; f.src = start; }
+    else { document.getElementById("browserUrl").value=""; f.src = "about:blank"; }
+  }
+}
+function navBrowser(u){
+  const inp = document.getElementById("browserUrl");
+  let url = (u || inp.value || "").trim();
+  if(!url) return;
+  if(!/^https?:\/\//i.test(url)){
+    if(/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(url)) url = "https://" + url;
+    else url = "https://www.google.com/search?q=" + encodeURIComponent(url);
+  }
+  inp.value = url;
+  document.getElementById("browserFrame").src = url;
+}
+function openOnTablet(){
+  const url = document.getElementById("browserUrl").value.trim();
+  if(!url) return;
+  api("/api/browser?url=" + encodeURIComponent(url));
+}
+
+/* ===== VNC (noVNC) ===== */
+function novncUrl(path){
+  const wsPort = (parseInt(location.port) || 80) + 1;
+  return "/novnc/vnc.html?host=" + encodeURIComponent(location.hostname) +
+    "&port=" + wsPort + "&path=" + path +
+    "&autoconnect=true&resize=scale&reconnect=true";
+}
+function openVnc(){
+  openWin("winVnc");
+  const f = document.getElementById("vncFrame");
+  if(!f.src) f.src = novncUrl("vnc");
+}
+function openX11(){
+  openWin("winX11");
+  const f = document.getElementById("x11Frame");
+  if(!f.src) f.src = novncUrl("x11");
+}
+
+/* ===== python ===== */
+const PY_SAMPLE = `from flask import Flask
+app = Flask(__name__)
+
+@app.route("/")
+def index():
+    return "<h1>Hello from Tablet Python!</h1>"
+
+app.run(host="0.0.0.0", port=5000)
+`;
+let pyTimer = null;
+function openPy(){
+  openWin("winPy");
+  if(!document.getElementById("pyCode").value) document.getElementById("pyCode").value = PY_SAMPLE;
+  pyCheck(); loadPyList();
+  if(!pyTimer) pyTimer = setInterval(()=>{
+    if(document.getElementById("winPy").style.display !== "none") loadPyList();
+  }, 5000);
+}
+function pyOut(msg, isErr){
+  const p = document.getElementById("pyOut");
+  p.style.display = "block";
+  p.textContent = msg;
+  p.style.color = isErr ? "#c62828" : "#1b5e20";
+}
+async function pyCheck(){
+  const el = document.getElementById("pyStatus");
+  try{
+    const j = await (await api("/api/py/check")).json();
+    el.textContent = j.installed
+      ? (j.ok ? "Python: " + j.version + " (" + j.linux + ")" : "Python未導入 — 「Python3+pip導入」を押してください")
+      : "Alpine Linux が未インストールです（設定→Linux環境でインストール）";
+  }catch(e){ el.textContent = "確認失敗: " + e.message; }
+}
+async function pySetup(pkg, mode, btn){
+  btn.disabled = true;
+  pyOut((mode==="pip"?"pip ":"apk ") + "実行中... " + pkg + "（数分かかることがあります）");
+  try{
+    const r = await api("/api/py/setup", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({pkg:pkg, mode:mode})});
+    const j = await r.json();
+    pyOut((j.ok?"成功\n":"失敗(code="+j.code+")\n") + (j.out||""), !j.ok);
+    pyCheck();
+  }catch(e){ pyOut("エラー: "+e.message, true); }
+  btn.disabled = false;
+}
+async function pyRun(){
+  let name = document.getElementById("pyName").value.trim();
+  if(!name.endsWith(".py")) name += ".py";
+  if(name.includes("..") || name.includes("/")){ alert("ファイル名のみ指定してください"); return; }
+  const code = document.getElementById("pyCode").value;
+  const dir = "python";
+  // ディレクトリ作成（既存ならOK）
+  await api("/api/mkdir?path=&name="+encodeURIComponent(dir), {method:"POST"}).catch(()=>{});
+  // 保存
+  const sr = await api("/api/file?path="+encodeURIComponent(dir+"/"+name),
+    {method:"POST", body:code});
+  if(!sr.ok){ alert("保存失敗"); return; }
+  // 実行
+  try{
+    const r = await api("/api/py/run", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({file: dir+"/"+name})});
+    const j = await r.json();
+    if(j.ok){ pyOut(name+" を起動しました。ログ: "+j.log+"\nブラウザで http://"+location.hostname+":ポート/ を開いてください"); loadPyList(); }
+    else if(j.running){ alert(name+" はすでに実行中です"); }
+    else { pyOut("起動失敗: "+JSON.stringify(j), true); }
+  }catch(e){ pyOut("起動エラー: "+e.message, true); }
+}
+async function loadPyList(){
+  const tb = document.getElementById("pyList");
+  try{
+    const j = await (await api("/api/py/list")).json();
+    const ps = j.procs || [];
+    tb.innerHTML = ps.map(p=>
+      `<tr><td style="font-family:monospace">${esc(p.name)}</td>`+
+      `<td>${p.alive?"稼働中":"終了"}</td>`+
+      `<td><a href="#" onclick="openEditor('${p.log}');return false">ログ</a></td>`+
+      `<td><button class="mini danger" onclick="pyStop('${p.name}')">停止</button></td></tr>`
+    ).join("") || `<tr><td class="meta">実行中のPythonはありません</td></tr>`;
+  }catch(e){ tb.innerHTML = `<tr><td>取得失敗</td></tr>`; }
+}
+async function pyRunFile(path){
+  const r = await api("/api/py/run", {method:"POST",
+    headers:{"Content-Type":"application/json"}, body: JSON.stringify({file:path})});
+  const j = await r.json();
+  if(j.error) alert(j.error);
+}
+async function pyStop(name){
+  if(!confirm(name+" を停止しますか？")) return;
+  await api("/api/py/stop", {method:"POST",
+    headers:{"Content-Type":"application/json"}, body: JSON.stringify({name:name})});
+  setTimeout(loadPyList, 800);
+}
+function pyOpenBrowser(){
+  const port = prompt("アプリが待ち受けているポート番号", "5000");
+  if(!port) return;
+  openBrowser("http://" + location.hostname + ":" + port + "/");
+}
+
+/* ===== desktop shortcuts ===== */
+let SC = [];
+async function loadShortcuts(){
+  try{
+    const j = await (await api("/api/shortcut")).json();
+    SC = j.shortcuts || [];
+    document.getElementById("scIcons").innerHTML = SC.map((s,i)=>
+      `<div class="dicon" onclick="runShortcut(${i})">`+
+      `<div class="img" style="font-size:20px">${s.type==="py"?"PY":s.type==="quake"?"地震":"SH"}</div>`+
+      `<div class="lbl">${esc(s.label)}</div></div>`
+    ).join("");
+  }catch(e){}
+}
+async function runShortcut(i){
+  const s = SC[i]; if(!s) return;
+  if(s.type==="quake"){ openQuake(); return; }
+  if(s.type==="py"){
+    await api("/api/py/run", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({file:s.target})});
+  }else{
+    await api("/api/exec", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({cmd:s.target, linux:true})});
+  }
+}
+async function loadScList(){
+  const tb = document.getElementById("scList");
+  try{
+    const j = await (await api("/api/shortcut")).json();
+    const sc = j.shortcuts || [];
+    SC = sc;
+    tb.innerHTML = sc.map((s,i)=>
+      `<tr><td>${esc(s.label)}</td>`+
+      `<td style="width:60px">${s.type==="py"?"Python":s.type==="quake"?"地震監視":"コマンド"}</td>`+
+      `<td class="meta" style="font-family:monospace;font-size:11px">${esc(s.target)}</td>`+
+      `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delShortcut(${i});return false">×</a></td></tr>`
+    ).join("") || `<tr><td class="meta">ショートカットはありません</td></tr>`;
+    document.getElementById("scIcons").innerHTML = sc.map((s,i)=>
+      `<div class="dicon" onclick="runShortcut(${i})">`+
+      `<div class="img" style="font-size:20px">${s.type==="py"?"PY":s.type==="quake"?"地震":"SH"}</div>`+
+      `<div class="lbl">${esc(s.label)}</div></div>`
+    ).join("");
+  }catch(e){ tb.innerHTML = `<tr><td>取得失敗</td></tr>`; }
+}
+async function addShortcut(){
+  const label = document.getElementById("scLabel").value.trim();
+  const type = document.getElementById("scType").value;
+  const target = document.getElementById("scTarget").value.trim();
+  if(!label || (!target && type!=="quake")){ alert("名前と対象を入力してください"); return; }
+  const r = await api("/api/shortcut", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({label:label, type:type, target:target})});
+  const j = await r.json();
+  if(j.ok){ document.getElementById("scLabel").value=""; document.getElementById("scTarget").value=""; }
+  else alert(j.error || "追加失敗");
+  loadScList();
+}
+async function delShortcut(i){
+  await api("/api/shortcut/delete", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({idx:i})});
+  loadScList();
+}
+
+/* ===== tablet window mirror ===== */
+let seenTabs = new Set();
+async function pollWindows(){
+  try{
+    const r = await api("/api/windows");
+    const j = await r.json();
+    const tabs = j.tabs || [];
+    const map = j.map || {};
+    const cur = new Set(tabs);
+    [...seenTabs].forEach(t=>{ if(!cur.has(t)) seenTabs.delete(t); });
+    tabs.forEach(t=>{
+      if(seenTabs.has(t)) return;
+      seenTabs.add(t);
+      const wid = map[t];
+      if(!wid) return;
+      if(wid==="winFiles"){ openWin("winFiles"); loadFiles(currentPath||""); }
+      else if(wid==="winBrowser"){ openBrowser(""); }
+      else if(wid==="winTerm"){ openWin("winTerm"); }
+      else if(wid==="winSettings"){ openWin("winSettings"); loadSettings(); }
+      else openWin(wid);
+    });
+  }catch(e){}
+}
+setInterval(pollWindows, 4000);
+
+/* ===== clock ===== */
+function tick(){
+  const d = new Date();
+  document.getElementById("clock").textContent =
+    d.toLocaleDateString("ja-JP") + " " + d.toLocaleTimeString("ja-JP",{hour12:false});
+}
+tick(); setInterval(tick, 1000);
+setInterval(loadSys, 5000);
+
+/* smartphone compact mode */
+function applyCompact(){
+  document.body.classList.toggle("compact", innerWidth < 720 || innerHeight < 500);
+}
+addEventListener("resize", applyCompact);
+applyCompact();
+
+/* init: ファイルウィンドウを最初に開く */
+openWin("winFiles");
+loadFiles("");
+loadClip();
+loadShortcuts();
+</script>
+</body>
+</html>

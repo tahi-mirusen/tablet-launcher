@@ -1,0 +1,17 @@
+# Gradle / Android
+.gradle/
+build/
+app/build/
+local.properties
+gradle.properties
+.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+
+# Crash logs
+hs_err_pid*.log
+
+# OS
+Thumbs.db
+Desktop.ini

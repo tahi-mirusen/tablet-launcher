@@ -1,0 +1,307 @@
+package com.example.tabletlauncher
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import org.json.JSONObject
+
+class ServerService : Service() {
+
+    companion object {
+        const val ACTION_START = "com.example.tabletlauncher.START"
+        const val ACTION_STOP = "com.example.tabletlauncher.STOP"
+        const val PORT = 8080
+        const val CHANNEL_ID = "server_channel"
+        const val NOTIFICATION_ID = 1
+
+        @Volatile
+        var running = false
+            private set
+
+        @Volatile
+        var activePort = PORT
+            private set
+    }
+
+    private var server: TabletHttpServer? = null
+    private var streamServer: ScreenStreamServer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var battThread: Thread? = null
+    @Volatile private var battAlerted = false
+    private var quakeThread: Thread? = null
+    private var p2pThread: Thread? = null
+    private val quakeSeen = HashSet<String>()
+    private val quakeDetailSent = HashSet<String>()
+    @Volatile private var quakeSeeded = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        FileOps.applyRoot(this)
+        Quake.init(this)
+        NotifStore.init(this)
+        createChannel()
+        startInForeground()
+        acquireLocks()
+        startServer()
+        startBatteryMonitor()
+        startQuakeMonitor()
+        startP2PQuake()
+    }
+
+    // P2P地震情報 WebSocket（高速検知。切断時は自動再接続）
+    private fun startP2PQuake() {
+        p2pThread = Thread {
+            while (true) {
+                try {
+                    if (Prefs.quakeEnabled(this)) {
+                        P2P.run(this)   // 切断されるまでブロック
+                    } else {
+                        Thread.sleep(10_000)
+                    }
+                } catch (e: Exception) { }
+                try { Thread.sleep(5_000) } catch (e: InterruptedException) { break }
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!running) startServer()
+        return START_STICKY
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel(
+                CHANNEL_ID, "サーバー状態", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "ローカルHTTPサーバーの状態" }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val pi = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("タブレットサーバー")
+            .setContentText("ポート ${Prefs.serverPort(this)} で稼働中 — http://${localIp}:${Prefs.serverPort(this)}")
+            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun startInForeground() {
+        val n = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, n)
+        }
+    }
+
+    private fun acquireLocks() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tabletlauncher:server")
+                .apply { setReferenceCounted(false); acquire() }
+        } catch (e: Exception) { }
+        try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            @Suppress("DEPRECATION")
+            wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "tabletlauncher:wifi")
+                .apply { setReferenceCounted(false); acquire() }
+        } catch (e: Exception) { }
+    }
+
+    private fun startServer() {
+        if (running) return
+        val port = Prefs.serverPort(this)
+        server = TabletHttpServer(this, port).also {
+            try {
+                it.start(port, false)
+                running = true
+                activePort = port
+            } catch (e: Exception) {
+                running = false
+            }
+        }
+        // 画面共有WebSocketサーバー（HTTPポート+1）
+        try {
+            streamServer = ScreenStreamServer(this, port + 1).also { it.start() }
+        } catch (e: Exception) { }
+    }
+
+    private val localIp: String
+        get() = try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            @Suppress("DEPRECATION")
+            val ip = wm.dhcpInfo.ipAddress
+            String.format(
+                "%d.%d.%d.%d",
+                ip and 0xff, ip shr 8 and 0xff, ip shr 16 and 0xff, ip shr 24 and 0xff
+            )
+        } catch (e: Exception) { "0.0.0.0" }
+
+    private fun startBatteryMonitor() {
+        battThread = Thread {
+            while (true) {
+                try {
+                    val j = Battery.read()
+                    val level = j.optInt("level", -1)
+                    val status = j.optString("status", "")
+                    val thr = Prefs.batteryAlertLevel(this)
+                    val charging = status.startsWith("Charging") || status == "Full"
+                    if (!charging || level < thr - 5 || level < 0) battAlerted = false
+                    if (thr > 0 && charging && level >= thr && !battAlerted) {
+                        battAlerted = true
+                        Battery.notify(this, level)
+                    }
+                } catch (e: Exception) { }
+                try { Thread.sleep(60_000) } catch (e: InterruptedException) { break }
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    private fun startQuakeMonitor() {
+        quakeThread = Thread {
+            while (true) {
+                try {
+                    if (!Prefs.quakeEnabled(this)) {
+                        quakeSeeded = false
+                    } else if (!P2P.connected) {
+                        // WebSocket接続中は高速側に任せ、ポーリングはフォールバックのみ
+                        pollQuake()
+                    }
+                } catch (e: Exception) { }
+                try { Thread.sleep(30_000) } catch (e: InterruptedException) { break }
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    private fun pollQuake() {
+        val arr = Quake.fetch() ?: return
+        if (!quakeSeeded) {
+            // 初回(または再有効化直後)は既存分を既読にして過去分の通知を防ぐ
+            quakeSeen.clear()
+            quakeDetailSent.clear()
+            for (i in 0 until arr.length()) {
+                val e = arr.optJSONObject(i) ?: continue
+                val eid = e.optString("eid")
+                val maxi = e.optString("maxi")
+                if (eid.isNotEmpty() && maxi.isNotEmpty()) {
+                    quakeSeen.add(eid)
+                    if (e.optString("ttl").contains("震源・震度情報")) quakeDetailSent.add(eid)
+                }
+            }
+            // 履歴が空なら気象庁の直近データでバックフィル（最大30件）
+            if (Quake.recentReports.length() == 0) {
+                var n = 0
+                for (i in 0 until arr.length()) {
+                    if (n >= 30) break
+                    val e = arr.optJSONObject(i) ?: continue
+                    val maxi = e.optString("maxi")
+                    if (maxi.isEmpty()) continue
+                    Quake.record(JSONObject()
+                        .put("at", e.optString("at")).put("anm", e.optString("anm"))
+                        .put("mag", e.optString("mag"))
+                        .put("maxi", Quake.intensityText(maxi))
+                        .put("ttl", e.optString("ttl")).put("src", "backfill"))
+                    n++
+                }
+            }
+            quakeSeeded = true
+            return
+        }
+        for (i in 0 until arr.length()) {
+            val e = arr.optJSONObject(i) ?: continue
+            val eid = e.optString("eid")
+            val maxi = e.optString("maxi")
+            if (eid.isEmpty() || maxi.isEmpty()) continue
+            val ttl = e.optString("ttl")
+            val isDetail = ttl.contains("震源・震度情報")
+            val at = e.optString("at")
+            // WebSocket側で通知済みの同一イベントはスキップ（時刻+震度で照合）
+            val lr = Quake.lastReport
+            val dup = lr != null && lr.optString("src") == "p2p" &&
+                lr.optString("at").filter { it.isDigit() }.take(12) ==
+                    at.filter { it.isDigit() }.take(12) &&
+                lr.optString("maxi") == Quake.intensityText(maxi)
+            if (dup) {
+                quakeSeen.add(eid)
+                if (isDetail) quakeDetailSent.add(eid)
+                continue
+            }
+            if (!quakeSeen.contains(eid)) {
+                quakeSeen.add(eid)
+                val shindo = "震度" + Quake.intensityText(maxi)
+                if (isDetail) {
+                    quakeDetailSent.add(eid)
+                    val anm = e.optString("anm")
+                    val mag = e.optString("mag")
+                    val text = buildString {
+                        append("${anm}  M${mag}  最大${shindo}")
+                        if (at.isNotEmpty()) append("  ($at 発生)")
+                    }
+                    Quake.record(JSONObject()
+                        .put("at", at).put("anm", anm).put("mag", mag)
+                        .put("maxi", Quake.intensityText(maxi)).put("ttl", ttl).put("src", "poll"))
+                    Quake.notify(this, "地震情報 — $shindo", text)
+                } else {
+                    Quake.record(JSONObject()
+                        .put("at", at).put("anm", "").put("mag", e.optString("mag"))
+                        .put("maxi", Quake.intensityText(maxi)).put("ttl", ttl).put("src", "poll"))
+                    Quake.notify(this, "地震速報 — $shindo",
+                        "${ttl} 最大$shindo を検知${if (at.isNotEmpty()) "（$at）" else ""}")
+                }
+            } else if (isDetail && !quakeDetailSent.contains(eid)) {
+                quakeDetailSent.add(eid)
+                val anm = e.optString("anm")
+                val mag = e.optString("mag")
+                Quake.record(JSONObject()
+                    .put("at", at).put("anm", anm).put("mag", mag)
+                    .put("maxi", Quake.intensityText(maxi)).put("ttl", ttl).put("src", "poll"))
+                Quake.notify(this, "地震情報 — 震度" + Quake.intensityText(maxi),
+                    "${anm}  M${mag}  最大震度${Quake.intensityText(maxi)}${if (at.isNotEmpty()) "  ($at 発生)" else ""}")
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        running = false
+        battThread?.interrupt()
+        battThread = null
+        quakeThread?.interrupt()
+        quakeThread = null
+        p2pThread?.interrupt()
+        p2pThread = null
+        try { server?.stop() } catch (e: Exception) { }
+        server = null
+        try { streamServer?.stop() } catch (e: Exception) { }
+        streamServer = null
+        try { wakeLock?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
+        try { wifiLock?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
+        wakeLock = null
+        wifiLock = null
+        super.onDestroy()
+    }
+}

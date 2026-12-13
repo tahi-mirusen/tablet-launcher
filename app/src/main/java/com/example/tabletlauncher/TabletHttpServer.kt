@@ -1,0 +1,1209 @@
+package com.example.tabletlauncher
+
+import android.content.Context
+import android.util.Base64
+import fi.iki.elonen.NanoHTTPD
+import fi.iki.elonen.NanoHTTPD.IHTTPSession
+import fi.iki.elonen.NanoHTTPD.Method
+import fi.iki.elonen.NanoHTTPD.Response
+import fi.iki.elonen.NanoHTTPD.Response.Status
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHTTPD(port) {
+
+    private val utf8 = StandardCharsets.UTF_8
+
+    init {
+        if (Prefs.powerSaver(ctx)) {
+            Thread { applyPowerSaver(true) }.apply { isDaemon = true }.start()
+        }
+    }
+
+    // ---------- auth ----------
+
+    private fun isLoopback(ip: String) =
+        ip == "127.0.0.1" || ip == "::1" || ip == "localhost" || ip.startsWith("127.")
+
+    private fun authorized(session: IHTTPSession): Boolean {
+        if (!Prefs.authEnabled(ctx)) return true
+        if (isLoopback(session.remoteIpAddress ?: "")) return true
+        val header = session.headers["authorization"] ?: return false
+        if (!header.startsWith("Basic ", ignoreCase = true)) return false
+        return try {
+            val decoded = String(Base64.decode(header.substring(6), Base64.DEFAULT), utf8)
+            val idx = decoded.indexOf(':')
+            if (idx < 0) return false
+            decoded.substring(0, idx) == Prefs.authUser(ctx) &&
+                decoded.substring(idx + 1) == Prefs.authPass(ctx)
+        } catch (e: Exception) { false }
+    }
+
+    private fun unauthorized(): Response {
+        val r = newFixedLengthResponse(Status.UNAUTHORIZED, "text/plain", "Authentication required")
+        r.addHeader("WWW-Authenticate", "Basic realm=\"Tablet Server\"")
+        return r
+    }
+
+    // ---------- entry ----------
+
+    override fun serve(session: IHTTPSession): Response {
+        return try {
+            if (!authorized(session)) return unauthorized()
+            route(session)
+        } catch (e: SecurityException) {
+            jsonError(Status.FORBIDDEN, "forbidden path")
+        } catch (e: Exception) {
+            android.util.Log.e("TabletHttp", "serve error", e)
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "error")
+        }
+    }
+
+    private fun route(session: IHTTPSession): Response {
+        val path = session.uri.removePrefix("/").ifEmpty { "index.html" }
+        return when {
+            path == "index.html" || path.isEmpty() -> serveIndex()
+            path == "api/files" && session.method == Method.GET -> apiList(session)
+            path == "api/file" && session.method == Method.GET -> apiDownload(session)
+            path == "api/file" && session.method == Method.POST -> apiSave(session)
+            path == "api/mkdir" && session.method == Method.POST -> apiMkdir(session)
+            path == "api/delete" && session.method == Method.POST -> apiDelete(session)
+            path == "api/rename" && session.method == Method.POST -> apiRename(session)
+            path == "api/clipboard" && session.method == Method.GET -> apiClipboardGet()
+            path == "api/clipboard" && session.method == Method.POST -> apiClipboardSet(session)
+            path == "api/upload" && session.method == Method.POST -> apiUpload(session)
+            path == "api/system" && session.method == Method.GET -> apiSystem()
+            path == "api/zip" && session.method == Method.GET -> apiZip(session)
+            path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
+            path == "api/exec" && session.method == Method.POST -> apiExec(session)
+            path == "api/apps" && session.method == Method.GET -> apiApps()
+            path == "api/launch" && session.method == Method.POST -> apiLaunch(session)
+            path == "api/screen" && session.method == Method.GET -> apiScreen()
+            path == "api/input" && session.method == Method.POST -> apiInput(session)
+            path == "api/procs" && session.method == Method.GET -> apiProcs()
+            path == "api/kill" && session.method == Method.POST -> apiKill(session)
+            path == "api/browser" && session.method == Method.GET -> apiBrowser(session)
+            path == "api/windows" && session.method == Method.GET -> apiWindows()
+            path == "api/py/check" && session.method == Method.GET -> apiPyCheck()
+            path == "api/py/setup" && session.method == Method.POST -> apiPySetup(session)
+            path == "api/py/run" && session.method == Method.POST -> apiPyRun(session)
+            path == "api/py/list" && session.method == Method.GET -> apiPyList()
+            path == "api/py/stop" && session.method == Method.POST -> apiPyStop(session)
+            path == "api/su" && session.method == Method.GET -> apiSu(session)
+            path == "api/py/x11" && session.method == Method.GET -> apiPyX11()
+            path == "api/py/x11" && session.method == Method.POST -> apiPyX11Stop(session)
+            path == "api/shortcut" && session.method == Method.GET -> apiShortcutList()
+            path == "api/shortcut" && session.method == Method.POST -> apiShortcutAdd(session)
+            path == "api/shortcut/delete" && session.method == Method.POST -> apiShortcutDelete(session)
+            path == "api/power" && session.method == Method.GET -> apiPower(null)
+            path == "api/power" && session.method == Method.POST -> apiPower(session)
+            path == "api/battery" -> apiBattery(session)
+            path == "api/quake" -> apiQuake(session)
+            path == "api/quake/history" -> apiQuakeHistory()
+            path == "api/quake/test" && session.method == Method.POST -> apiQuakeTest()
+            path == "api/notif" -> apiNotif(session)
+            path == "api/notif/clear" && session.method == Method.POST -> apiNotifClear()
+            path == "api/notif/open" && session.method == Method.POST -> apiNotifOpen()
+            path.startsWith("api/") -> jsonError(Status.NOT_FOUND, "unknown api")
+            else -> serveStatic(path)
+        }
+    }
+
+    // ---------- helpers ----------
+
+    private fun json(obj: Any): Response =
+        newFixedLengthResponse(Status.OK, "application/json", obj.toString())
+
+    private fun jsonError(status: Status, msg: String): Response =
+        newFixedLengthResponse(status, "application/json",
+            JSONObject().put("error", msg).toString())
+
+    private fun param(session: IHTTPSession, key: String): String =
+        session.parms[key] ?: ""
+
+    private fun relPath(session: IHTTPSession): String = param(session, "path")
+
+    private fun readBody(session: IHTTPSession): ByteArray {
+        val input = session.inputStream ?: return ByteArray(0)
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        // Content-Length があればその分だけ読む（EOF待ちだとKeep-Aliveでタイムアウトする）
+        val contentLength = session.headers["content-length"]?.toLongOrNull()
+        var remaining = if (contentLength != null && contentLength >= 0) {
+            if (contentLength > 50L * 1024 * 1024) throw java.io.IOException("body too large")
+            contentLength
+        } else -1L
+        while (remaining != 0L) {
+            val want = if (remaining > 0) minOf(buf.size.toLong(), remaining).toInt() else buf.size
+            val n = input.read(buf, 0, want)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (remaining > 0) remaining -= n
+            if (out.size() > 50 * 1024 * 1024) throw java.io.IOException("body too large")
+        }
+        return out.toByteArray()
+    }
+
+    private fun parseMultipartIfNeeded(session: IHTTPSession): MutableMap<String, String> {
+        val files = mutableMapOf<String, String>()
+        val ct = session.headers["content-type"] ?: ""
+        if (ct.contains("multipart/form-data")) {
+            session.parseBody(files)
+        }
+        return files
+    }
+
+    // ---------- static / index ----------
+
+    private fun serveIndex(): Response {
+        return try {
+            ctx.assets.open("www/index.html").use { input ->
+                val bytes = input.readBytes()
+                newFixedLengthResponse(Status.OK, "text/html; charset=utf-8",
+                    ByteArrayInputStream(bytes), bytes.size.toLong())
+            }
+        } catch (e: Exception) {
+            newFixedLengthResponse(Status.INTERNAL_ERROR, "text/plain", "index.html missing")
+        }
+    }
+
+    // ---------- file api ----------
+
+    private fun apiList(session: IHTTPSession): Response {
+        val entries = JSONArray()
+        FileOps.list(relPath(session), Prefs.showHidden(ctx)).forEach { e ->
+            entries.put(JSONObject()
+                .put("name", e.name)
+                .put("path", e.path)
+                .put("dir", e.isDir)
+                .put("size", e.size)
+                .put("mtime", e.mtime))
+        }
+        return json(JSONObject().put("path", relPath(session)).put("entries", entries))
+    }
+
+    // ---------- static files (assets/www) ----------
+
+    private fun serveStatic(path: String): Response {
+        // パストラバーサル防止
+        val clean = path.replace("\\", "/")
+        if (clean.contains("..") || clean.startsWith("/")) {
+            return jsonError(Status.FORBIDDEN, "forbidden")
+        }
+        return try {
+            val assetPath = "www/$clean"
+            ctx.assets.open(assetPath).use { input ->
+                val bytes = input.readBytes()
+                newFixedLengthResponse(Status.OK, mimeOf(clean),
+                    ByteArrayInputStream(bytes), bytes.size.toLong())
+            }
+        } catch (e: Exception) {
+            jsonError(Status.NOT_FOUND, "not found")
+        }
+    }
+
+    private fun mimeOf(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "html", "htm" -> "text/html; charset=utf-8"
+            "css" -> "text/css; charset=utf-8"
+            "js", "mjs" -> "application/javascript; charset=utf-8"
+            "json" -> "application/json; charset=utf-8"
+            "txt", "md" -> "text/plain; charset=utf-8"
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "gif" -> "image/gif"
+            "svg" -> "image/svg+xml"
+            "pdf" -> "application/pdf"
+            "zip" -> "application/zip"
+            "mp3" -> "audio/mpeg"
+            "mp4" -> "video/mp4"
+            else -> "application/octet-stream"
+        }
+    }
+
+    private fun apiDownload(session: IHTTPSession): Response {
+        val f = FileOps.resolve(relPath(session))
+        if (!f.exists()) return jsonError(Status.NOT_FOUND, "not found")
+        if (f.isDirectory) return jsonError(Status.BAD_REQUEST, "is directory")
+        // ストリーミングで返す（大きなファイルでOOMにならないようreadBytesは使わない）
+        val r = newFixedLengthResponse(Status.OK, mimeOf(f.name),
+            FileInputStream(f), f.length())
+        // ?inline=1 でブラウザ内表示、通常は添付ダウンロード
+        if (param(session, "inline") != "1") {
+            val safeName = f.name.replace("\"", "_")
+            r.addHeader("Content-Disposition",
+                "attachment; filename=\"$safeName\"; filename*=UTF-8''" +
+                    URLEncoder.encode(f.name, "UTF-8"))
+        }
+        return r
+    }
+
+    private fun apiSave(session: IHTTPSession): Response {
+        val f = FileOps.resolve(relPath(session))
+        if (f.isDirectory) return jsonError(Status.BAD_REQUEST, "is directory")
+        val body = readBody(session)
+        FileOutputStream(f).use { it.write(body) }
+        return json(JSONObject().put("ok", true).put("size", body.size))
+    }
+
+    private fun apiMkdir(session: IHTTPSession): Response {
+        val name = param(session, "name")
+        val f = FileOps.mkdir(relPath(session), name)
+        return json(JSONObject().put("ok", true).put("path", FileOps.relOf(f)))
+    }
+
+    private fun apiDelete(session: IHTTPSession): Response {
+        FileOps.delete(relPath(session))
+        return json(JSONObject().put("ok", true))
+    }
+
+    private fun apiRename(session: IHTTPSession): Response {
+        val name = param(session, "name")
+        val f = FileOps.rename(relPath(session), name)
+        return json(JSONObject().put("ok", true).put("path", FileOps.relOf(f)))
+    }
+
+    private fun apiUpload(session: IHTTPSession): Response {
+        val fileMap = parseMultipartIfNeeded(session)
+        val dirRel = param(session, "path")
+        val dir = FileOps.resolve(dirRel)
+        if (!dir.isDirectory) return jsonError(Status.BAD_REQUEST, "bad dir")
+        var count = 0
+        fileMap.forEach { (field, tmpPath) ->
+            val safeName = File(param(session, "filename").ifBlank { field }).name
+            val dest = File(dir, safeName)
+            FileInputStream(tmpPath).use { input ->
+                FileOutputStream(dest).use { output -> input.copyTo(output) }
+            }
+            File(tmpPath).delete()
+            count++
+        }
+        if (count == 0) {
+            // fallback: raw body upload with ?name=
+            val name = param(session, "name")
+            if (name.isNotBlank()) {
+                val dest = File(dir, File(name).name)
+                FileOutputStream(dest).use { it.write(readBody(session)) }
+                count = 1
+            }
+        }
+        return json(JSONObject().put("ok", true).put("count", count))
+    }
+
+    // ---------- clipboard ----------
+
+    private fun apiClipboardGet(): Response {
+        val text = ctx.getSharedPreferences("server_prefs", Context.MODE_PRIVATE)
+            .getString("clipboard", "") ?: ""
+        return json(JSONObject().put("text", text))
+    }
+
+    private fun apiClipboardSet(session: IHTTPSession): Response {
+        var body = param(session, "text")
+        if (body.isEmpty()) {
+            val raw = String(readBody(session), utf8)
+            body = try {
+                JSONObject(raw).optString("text", raw)
+            } catch (e: Exception) { raw }
+        }
+        ctx.getSharedPreferences("server_prefs", Context.MODE_PRIVATE)
+            .edit().putString("clipboard", body).apply()
+        return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- folder zip download ----------
+
+    private fun apiZip(session: IHTTPSession): Response {
+        val dir = try { FileOps.resolve(relPath(session)) } catch (e: Exception) {
+            return jsonError(Status.BAD_REQUEST, "bad path")
+        }
+        if (!dir.isDirectory) return jsonError(Status.BAD_REQUEST, "not a directory")
+        val tmp = File(ctx.cacheDir, "dl_${System.currentTimeMillis()}.zip")
+        return try {
+            ZipOutputStream(FileOutputStream(tmp).buffered()).use { zos ->
+                val buf = ByteArray(64 * 1024)
+                dir.walkTopDown().forEach { f ->
+                    if (f == dir) return@forEach
+                    val rel = f.relativeTo(dir).path.replace(File.separatorChar, '/')
+                    if (f.isDirectory) {
+                        zos.putNextEntry(ZipEntry("$rel/"))
+                        zos.closeEntry()
+                    } else {
+                        zos.putNextEntry(ZipEntry(rel))
+                        f.inputStream().use { input ->
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                zos.write(buf, 0, n)
+                            }
+                        }
+                        zos.closeEntry()
+                    }
+                }
+            }
+            val name = (dir.name.ifBlank { "root" }) + ".zip"
+            val r = newFixedLengthResponse(Status.OK, "application/zip",
+                FileInputStream(tmp), tmp.length())
+            r.addHeader("Content-Disposition",
+                "attachment; filename*=UTF-8''" + URLEncoder.encode(name, "UTF-8"))
+            tmp.delete() // open stream keeps data alive on Linux/Android
+            r
+        } catch (e: Exception) {
+            tmp.delete()
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "zip failed")
+        }
+    }
+
+    // ---------- QR code ----------
+
+    private fun localIp(): String = try {
+        val wm = ctx.applicationContext
+            .getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        @Suppress("DEPRECATION")
+        val ip = wm.dhcpInfo.ipAddress
+        String.format("%d.%d.%d.%d",
+            ip and 0xff, ip shr 8 and 0xff, ip shr 16 and 0xff, ip shr 24 and 0xff)
+    } catch (e: Exception) { "127.0.0.1" }
+
+    private fun apiQr(session: IHTTPSession): Response {
+        val url = "http://${localIp()}:${port}/"
+        return try {
+            val size = 400
+            val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
+                url, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
+                mapOf(com.google.zxing.EncodeHintType.MARGIN to 2)
+            )
+            val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            for (x in 0 until size) {
+                for (y in 0 until size) {
+                    bmp.setPixel(x, y, if (matrix[x, y]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+                }
+            }
+            val out = ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            val bytes = out.toByteArray()
+            newFixedLengthResponse(Status.OK, "image/png",
+                ByteArrayInputStream(bytes), bytes.size.toLong())
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, "qr failed")
+        }
+    }
+
+    // ---------- app launch ----------
+
+    private fun apiApps(): Response {
+        val pm = ctx.packageManager
+        val intent = android.content.Intent(
+            android.content.Intent.ACTION_MAIN
+        ).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        val arr = JSONArray()
+        try {
+            pm.queryIntentActivities(intent, 0)
+                .filter { it.activityInfo.packageName != ctx.packageName }
+                .sortedBy { it.loadLabel(pm).toString().lowercase() }
+                .forEach { ri ->
+                    arr.put(JSONObject()
+                        .put("pkg", ri.activityInfo.packageName)
+                        .put("label", ri.loadLabel(pm).toString()))
+                }
+        } catch (e: Exception) { }
+        return json(JSONObject().put("apps", arr))
+    }
+
+    private fun apiLaunch(session: IHTTPSession): Response {
+        val pkg = param(session, "pkg")
+        if (pkg.isEmpty()) return jsonError(Status.BAD_REQUEST, "pkg required")
+        return try {
+            val intent = ctx.packageManager.getLaunchIntentForPackage(pkg)
+                ?: return jsonError(Status.NOT_FOUND, "no launch intent")
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(intent)
+            json(JSONObject().put("ok", true))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "launch failed")
+        }
+    }
+
+    // ---------- screen share (su screencap / input) ----------
+
+    private fun suExec(cmd: String, timeoutMs: Long = 10_000): Pair<Int, ByteArray> {
+        val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+        val bytes = java.io.ByteArrayOutputStream()
+        val reader = Thread {
+            try {
+                p.inputStream.use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        bytes.write(buf, 0, n)
+                    }
+                }
+            } catch (e: Exception) { }
+        }
+        reader.isDaemon = true
+        reader.start()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (!procAlive(p)) break
+            Thread.sleep(50)
+        }
+        if (procAlive(p)) {
+            try { p.destroy() } catch (e: Exception) { }
+        }
+        reader.join(2000)
+        val code = try { p.exitValue() } catch (e: Exception) { -1 }
+        return code to bytes.toByteArray()
+    }
+
+    private fun apiScreen(): Response {
+        return try {
+            val (code, png) = suExec("screencap -p", 8000)
+            if (code == 0 && png.size > 100 && png[0] == 0x89.toByte()) {
+                newFixedLengthResponse(Status.OK, "image/png",
+                    ByteArrayInputStream(png), png.size.toLong())
+            } else {
+                jsonError(Status.FORBIDDEN,
+                    "画面取得に失敗しました（su権限が必要です）。Magiskでこのアプリにrootを許可してください。")
+            }
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR,
+                "su が利用できません: ${e.message}")
+        }
+    }
+
+    private fun apiInput(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        return try {
+            val j = JSONObject(body)
+            val action = j.optString("action")
+            val cmd = when (action) {
+                "tap" -> "input tap ${j.optInt("x")} ${j.optInt("y")}"
+                "swipe" -> "input swipe ${j.optInt("x1")} ${j.optInt("y1")} " +
+                    "${j.optInt("x2")} ${j.optInt("y2")} ${j.optInt("dur", 200)}"
+                "text" -> {
+                    val t = j.optString("text")
+                        .replace(" ", "%s").replace("'", "'\\''")
+                    "input text \"$t\""
+                }
+                "key" -> "input keyevent ${j.optString("key")}"
+                else -> return jsonError(Status.BAD_REQUEST, "bad action")
+            }
+            val (code, out) = suExec(cmd, 5000)
+            if (code == 0) json(JSONObject().put("ok", true))
+            else jsonError(Status.INTERNAL_ERROR,
+                "input failed: " + String(out).take(200))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "input failed")
+        }
+    }
+
+    // ---------- task manager ----------
+
+    private fun apiProcs(): Response {
+        // suで全プロセス取得を試行（kernel threadはRSS=0で除外）
+        try {
+            val (code, out) = suExec("ps", 8000)
+            if (code == 0) {
+                val arr = JSONArray()
+                String(out).lineSequence().forEach { line ->
+                    val t = line.trim().split(Regex("\\s+"))
+                    // USER PID PPID VSIZE RSS WCHAN PC NAME ...
+                    if (t.size >= 8 && t[0] != "USER") {
+                        val rss = t[4].toLongOrNull() ?: 0L
+                        if (rss <= 0) return@forEach
+                        // USER PID PPID VSIZE RSS WCHAN PC STAT NAME
+                        val name = t.drop(8).joinToString(" ")
+                        arr.put(JSONObject()
+                            .put("user", t[0]).put("pid", t[1].toIntOrNull() ?: 0)
+                            .put("name", name).put("memKB", rss)
+                            .put("imp", -1).put("pkg", ""))
+                    }
+                }
+                val sorted = (0 until arr.length()).map { arr.getJSONObject(it) }
+                    .sortedByDescending { it.optLong("memKB") }
+                val res = JSONArray()
+                sorted.take(100).forEach { res.put(it) }
+                return json(JSONObject().put("procs", res).put("su", true))
+            }
+        } catch (e: Exception) { }
+        // フォールバック: 自アプリのプロセスのみ
+        return try {
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE)
+                as android.app.ActivityManager
+            val procs = am.runningAppProcesses ?: emptyList()
+            val pids = procs.map { it.pid }.toIntArray()
+            val memInfo = try { am.getProcessMemoryInfo(pids) } catch (e: Exception) { null }
+            val arr = JSONArray()
+            procs.forEachIndexed { i, p ->
+                val kb = memInfo?.getOrNull(i)?.totalPss?.toLong() ?: 0L
+                arr.put(JSONObject()
+                    .put("pid", p.pid)
+                    .put("name", p.processName)
+                    .put("pkg", p.pkgList?.firstOrNull() ?: "")
+                    .put("imp", p.importance)
+                    .put("memKB", kb))
+            }
+            val sorted = (0 until arr.length()).map { arr.getJSONObject(it) }
+                .sortedByDescending { it.optLong("memKB") }
+            val out = JSONArray()
+            sorted.take(80).forEach { out.put(it) }
+            json(JSONObject().put("procs", out).put("su", false))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "proc list failed")
+        }
+    }
+
+    private fun apiKill(session: IHTTPSession): Response {
+        val pid = param(session, "pid").toIntOrNull()
+            ?: return jsonError(Status.BAD_REQUEST, "pid required")
+        // 自アプリは殺さない
+        if (pid == android.os.Process.myPid()) {
+            return jsonError(Status.FORBIDDEN, "cannot kill self")
+        }
+        return try {
+            // /proc/pid/cmdline からプロセス名→パッケージ名を取得
+            val pkg = try {
+                val (_, cb) = suExec("cat /proc/$pid/cmdline", 5000)
+                String(cb).split("\u0000").firstOrNull { it.isNotBlank() }
+                    ?.substringBefore(":")
+            } catch (e: Exception) { null }
+            if (pkg.isNullOrBlank()) {
+                return jsonError(Status.FORBIDDEN, "プロセス情報を取得できません（su必要）")
+            }
+            // インストール済みパッケージのみforce-stop許可（systemプロセスは拒否）
+            try {
+                ctx.packageManager.getPackageInfo(pkg, 0)
+            } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+                return jsonError(Status.FORBIDDEN, "$pkg はアプリではありません")
+            }
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE)
+                as android.app.ActivityManager
+            am.killBackgroundProcesses(pkg)
+            try { suExec("am force-stop $pkg", 8000) } catch (e: Exception) { }
+            json(JSONObject().put("ok", true).put("pkg", pkg))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "kill failed")
+        }
+    }
+
+    private fun apiBrowser(session: IHTTPSession): Response {
+        val url = param(session, "url")
+        if (url.isBlank() || !(url.startsWith("http://") || url.startsWith("https://"))) {
+            return jsonError(Status.BAD_REQUEST, "url (http/https) required")
+        }
+        return try {
+            val i = android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+            json(JSONObject().put("ok", true))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "no browser")
+        }
+    }
+
+    // ---------- tablet window state ----------
+
+    private fun apiWindows(): Response {
+        val tabs = try {
+            MainActivity.instance?.snapshotOpenWindows() ?: emptyList()
+        } catch (e: Exception) { emptyList() }
+        val arr = JSONArray()
+        tabs.forEach { arr.put(it) }
+        val names = JSONObject()
+        MainActivity.webWindowMap.forEach { (k, v) -> names.put(k.toString(), v) }
+        return json(JSONObject().put("tabs", arr).put("map", names))
+    }
+
+    // ---------- python (Alpine) ----------
+
+    private val pyProcs = mutableMapOf<String, Process>()
+
+    /** Alpine内でコマンドを実行し出力を返す（専用プロセス・長時間可） */
+    private fun runAlpine(cmd: String, timeoutMs: Long): Pair<Int, String> {
+        val p = LinuxManager.shellBuilder(ctx, cmd).start()
+        val out = ByteArrayOutputStream()
+        val t = Thread {
+            try { p.inputStream.copyTo(out) } catch (e: Exception) { }
+        }
+        t.isDaemon = true
+        t.start()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline && procAlive(p)) Thread.sleep(100)
+        if (procAlive(p)) { try { p.destroy() } catch (e: Exception) { } }
+        t.join(2000)
+        val code = try { p.exitValue() } catch (e: Exception) { -1 }
+        return code to out.toString()
+    }
+
+    private fun apiPyCheck(): Response {
+        if (!LinuxManager.isInstalled(ctx)) {
+            return json(JSONObject().put("installed", false))
+        }
+        return try {
+            val (code, out) = runAlpine("python3 --version 2>&1", 15_000)
+            json(JSONObject()
+                .put("installed", true)
+                .put("ok", code == 0)
+                .put("version", out.trim().take(80))
+                .put("linux", LinuxManager.version(ctx)))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "check failed")
+        }
+    }
+
+    private fun apiPySetup(session: IHTTPSession): Response {
+        if (!LinuxManager.isInstalled(ctx)) {
+            return jsonError(Status.BAD_REQUEST, "Alpine Linux が未インストールです")
+        }
+        val body = String(readBody(session), utf8)
+        val pkg = try { JSONObject(body).optString("pkg") } catch (e: Exception) { "" }
+        val mode = try { JSONObject(body).optString("mode", "apk") } catch (e: Exception) { "apk" }
+        if (!pkg.matches(Regex("^[A-Za-z0-9_.+\\- ]{1,200}$"))) {
+            return jsonError(Status.BAD_REQUEST, "bad pkg")
+        }
+        val apkCmd = if (mode == "pip")
+            "pip3 install --break-system-packages --no-cache-dir $pkg"
+        else "apk add --no-cache $pkg"
+        return try {
+            // apkはproot(fake root)下でDB書き込み/chownに失敗するため、
+            // su(実root)が使える場合はそちらで実行する
+            var code = -1
+            var out = ""
+            if (mode != "pip") {
+                val hasSu = try {
+                    suExec("id -u", 5000).first == 0
+                } catch (e: Exception) { false }
+                if (hasSu) {
+                    val args = LinuxManager.prootCommand(ctx, apkCmd)
+                    val quoted = args.joinToString(" ") {
+                        "'" + it.replace("'", "'\\''") + "'"
+                    }
+                    val env = "PROOT_TMP_DIR='${LinuxManager.tmpDir(ctx).absolutePath}' " +
+                        "HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                    val r = suExec("$env $quoted", 270_000)
+                    code = r.first
+                    out = String(r.second)
+                    // suでroot所有になったrootfsをアプリ所有に戻す
+                    // （アプリ(uid)から読めなくなるのを防ぐ）
+                    if (code == 0) {
+                        val uid = android.os.Process.myUid()
+                        val rf = LinuxManager.rootfsDir(ctx).absolutePath
+                        try {
+                            suExec("chown -R $uid:$uid '$rf'", 60_000)
+                        } catch (e: Exception) { }
+                        // suで作られたファイルはSELinuxカテゴリが欠け、
+                        // アプリ(uid)から実行/読込がPermission deniedになる。
+                        // filesDirのコンテキストをrootfs全体に再帰適用して修復
+                        try {
+                            val q = { s: String -> "'" + s.replace("'", "'\\''") + "'" }
+                            val fd = ctx.filesDir.absolutePath
+                            suExec("CTX=\$(ls -Zd ${q(fd)} | cut -d' ' -f1); " +
+                                "[ -n \"\$CTX\" ] && chcon -R \"\$CTX\" ${q(rf)}; true",
+                                180_000)
+                        } catch (e: Exception) { }
+                    }
+                }
+            }
+            if (code < 0) {
+                val r = runAlpine(apkCmd, 270_000)
+                code = r.first
+                out = r.second
+            }
+            json(JSONObject().put("ok", code == 0)
+                .put("code", code).put("out", out.takeLast(4000)))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "setup failed")
+        }
+    }
+
+    // ---------- X11 (Xvfb + x11vnc for tkinter etc.) ----------
+
+    @Volatile private var x11Proc: Process? = null
+
+    /** 127.0.0.1:5901 (x11vnc) に接続できるか。wrapper死後も残る常駐を正しく検出する */
+    private fun x11VncAlive(): Boolean = try {
+        java.net.Socket().use { s ->
+            s.connect(java.net.InetSocketAddress("127.0.0.1", 5901), 300)
+            true
+        }
+    } catch (e: Exception) { false }
+
+    private fun ensureX11() {
+        val p = x11Proc
+        if ((p != null && procAlive(p)) || x11VncAlive()) return
+        // Xvfbは/tmpにロック/ソケットを作るため実root(su)で起動する。
+        // 既に :99 のXサーバー(前回の残り等)がいればXvfbは起動せずx11vncだけ繋ぐ。
+        // -noshm: カーネルがSysV shm未対応のためMIT-SHMを無効化しないとx11vncが落ちる
+        // pidofで実際にXvfbが生きているか判定（staleなlock/ソケットだけ残るケース対策）
+        val inner = "if ! pidof Xvfb >/dev/null 2>&1; then " +
+            "rm -f /tmp/.X99-lock /tmp/.X11-unix/X99; " +
+            "Xvfb :99 -ac -screen 0 1280x800x24 >/sdcard/.xvfb.log 2>&1 & " +
+            "sleep 1; fi; " +
+            "x11vnc -localhost -display :99 -rfbport 5901 " +
+            "-forever -shared -nopw -xkb -noshm >/sdcard/.x11vnc.log 2>&1 & wait"
+        val args = LinuxManager.prootCommand(ctx, inner)
+        val quoted = args.joinToString(" ") {
+            "'" + it.replace("'", "'\\''") + "'"
+        }
+        val env = "PROOT_TMP_DIR='${LinuxManager.tmpDir(ctx).absolutePath}' " +
+            "HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        val np = try {
+            ProcessBuilder("su", "-c", "$env $quoted")
+                .redirectErrorStream(true).start()
+        } catch (e: Exception) { return }
+        x11Proc = np
+        Thread {
+            try { np.inputStream.copyTo(ByteArrayOutputStream()) } catch (e: Exception) { }
+        }.apply { isDaemon = true }.start()
+        // Xvfb+x11vncの準備完了を待つ（最大15秒）。
+        // x11vncが5901でLISTENし始めた= Xディスプレイ接続済み、が確実な準備完了判定
+        val sock = java.io.File(LinuxManager.rootfsDir(ctx), "tmp/.X11-unix/X99")
+        val dl = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < dl && !x11VncAlive() && procAlive(np)) {
+            Thread.sleep(200)
+        }
+        // x11vncが間に合わなくてもXvfbソケットがあれば続行（X11アプリは動く）
+        val dl2 = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < dl2 && !sock.exists() && procAlive(np)) {
+            Thread.sleep(200)
+        }
+    }
+
+    private fun apiPyX11(): Response {
+        val p = x11Proc
+        return json(JSONObject().put("running", x11VncAlive() || (p != null && procAlive(p)))
+            .put("display", ":99").put("vncPort", 5901))
+    }
+
+    private fun apiPyX11Stop(session: IHTTPSession): Response {
+        val p = x11Proc
+        x11Proc = null
+        if (p != null) { try { p.destroy() } catch (e: Exception) { } }
+        // proot/su終了後も残る可能性のあるXvfb/x11vncを掃除
+        try {
+            suExec("pkill -f 'Xvfb :99'; pkill x11vnc; true", 5000)
+        } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- desktop shortcuts ----------
+
+    private fun shortcutJson(): JSONArray = try {
+        JSONArray(Prefs.shortcuts(ctx))
+    } catch (e: Exception) { JSONArray() }
+
+    private fun apiShortcutList(): Response {
+        return json(JSONObject().put("shortcuts", shortcutJson()))
+    }
+
+    private fun apiShortcutAdd(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val label = try { JSONObject(body).optString("label") } catch (e: Exception) { "" }
+        val type = try { JSONObject(body).optString("type") } catch (e: Exception) { "" }
+        val target = try { JSONObject(body).optString("target") } catch (e: Exception) { "" }
+        val cleanLabel = label.trim().take(40)
+        if (cleanLabel.isEmpty()) return jsonError(Status.BAD_REQUEST, "label required")
+        if (type != "py" && type != "sh" && type != "quake") {
+            return jsonError(Status.BAD_REQUEST, "type must be py, sh or quake")
+        }
+        val cleanTarget = target.trim()
+        if (cleanTarget.isNotEmpty() && (cleanTarget.length > 500 ||
+            cleanTarget.contains('\n') || cleanTarget.contains('\r'))) {
+            return jsonError(Status.BAD_REQUEST, "bad target")
+        }
+        if (type != "quake" && cleanTarget.isEmpty()) {
+            return jsonError(Status.BAD_REQUEST, "bad target")
+        }
+        if (type == "py" &&
+            (!cleanTarget.matches(Regex("^[A-Za-z0-9_./\\-]+\\.py$")) || cleanTarget.contains(".."))) {
+            return jsonError(Status.BAD_REQUEST, "py target must be /sdcard内の.py")
+        }
+        val arr = shortcutJson()
+        if (arr.length() >= 30) return jsonError(Status.BAD_REQUEST, "too many shortcuts")
+        arr.put(JSONObject().put("label", cleanLabel).put("type", type).put("target", cleanTarget))
+        Prefs.setShortcuts(ctx, arr.toString())
+        return json(JSONObject().put("ok", true).put("index", arr.length() - 1))
+    }
+
+    private fun apiShortcutDelete(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val idx = try { JSONObject(body).optInt("idx", -1) } catch (e: Exception) { -1 }
+        val arr = shortcutJson()
+        if (idx < 0 || idx >= arr.length()) {
+            return jsonError(Status.BAD_REQUEST, "bad idx")
+        }
+        val next = JSONArray()
+        for (i in 0 until arr.length()) if (i != idx) next.put(arr.get(i))
+        Prefs.setShortcuts(ctx, next.toString())
+        return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- power saving (CPU governor via su) ----------
+
+    private fun applyPowerSaver(enabled: Boolean) {
+        val gov = if (enabled) "powersave" else "interactive"
+        try {
+            suExec("for c in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; " +
+                "do echo $gov > \$c 2>/dev/null; done; true", 10_000)
+        } catch (e: Exception) { }
+    }
+
+    private fun apiPower(session: IHTTPSession?): Response {
+        if (session == null) {
+            return json(JSONObject().put("saver", Prefs.powerSaver(ctx)))
+        }
+        val body = String(readBody(session), utf8)
+        val mode = try { JSONObject(body).optString("mode") } catch (e: Exception) { "" }
+        if (mode != "saver" && mode != "normal") {
+            return jsonError(Status.BAD_REQUEST, "mode must be saver or normal")
+        }
+        val enabled = mode == "saver"
+        Prefs.setPowerSaver(ctx, enabled)
+        applyPowerSaver(enabled)
+        return json(JSONObject().put("ok", true).put("saver", enabled))
+    }
+
+    // ---------- battery ----------
+
+    private fun apiBattery(session: IHTTPSession?): Response {
+        if (session == null || session.method == Method.GET) {
+            val j = Battery.read()
+            j.put("alertLevel", Prefs.batteryAlertLevel(ctx))
+            return json(j)
+        }
+        val body = String(readBody(session), utf8)
+        val level = try { JSONObject(body).optInt("level", -1) } catch (e: Exception) { -1 }
+        if (level !in 0..100) return jsonError(Status.BAD_REQUEST, "level must be 0-100 (0=off)")
+        Prefs.setBatteryAlertLevel(ctx, level)
+        return json(JSONObject().put("ok", true).put("alertLevel", level))
+    }
+
+    // ---------- earthquake ----------
+
+    private fun apiQuake(session: IHTTPSession?): Response {
+        if (session == null || session.method == Method.GET) {
+            val j = JSONObject()
+                .put("enabled", Prefs.quakeEnabled(ctx))
+                .put("ws", P2P.connected)
+                .put("last", Quake.lastReport ?: JSONObject.NULL)
+                .put("recent", Quake.recentReports)
+            return json(j)
+        }
+        val body = String(readBody(session), utf8)
+        val enabled = try { JSONObject(body).optBoolean("enabled", true) } catch (e: Exception) { true }
+        Prefs.setQuakeEnabled(ctx, enabled)
+        return json(JSONObject().put("ok", true).put("enabled", enabled))
+    }
+
+    private fun apiQuakeHistory(): Response {
+        return json(JSONObject().put("history", Quake.history()))
+    }
+
+    private fun apiQuakeTest(): Response {
+        Quake.notify(ctx, "地震速報テスト",
+            "震度1以上の地震を検知するとこのように通知されます（テスト）")
+        return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- notifications ----------
+
+    private fun apiNotif(session: IHTTPSession?): Response {
+        val j = JSONObject()
+            .put("enabled", NotifStore.enabled(ctx))
+            .put("list", NotifStore.list())
+        return json(j)
+    }
+
+    private fun apiNotifClear(): Response {
+        NotifStore.clear()
+        return json(JSONObject().put("ok", true))
+    }
+
+    private fun apiNotifOpen(): Response {
+        try {
+            suExec("am start -a android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", 8000)
+        } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true))
+    }
+
+    /** /sdcard 上の .py を python3 で常駐実行。戻り値は {ok,name,log} */
+    private fun apiPyRun(session: IHTTPSession): Response {
+        if (!LinuxManager.isInstalled(ctx)) {
+            return jsonError(Status.BAD_REQUEST, "Alpine Linux が未インストールです")
+        }
+        val body = String(readBody(session), utf8)
+        val rel = try { JSONObject(body).optString("file") } catch (e: Exception) { "" }
+        if (!rel.matches(Regex("^[A-Za-z0-9_./\\-]+\\.py$")) || rel.contains("..")) {
+            return jsonError(Status.BAD_REQUEST, "bad file (sdcard内の.pyを指定)")
+        }
+        val base = android.os.Environment.getExternalStorageDirectory().canonicalFile
+        val f = File(base, rel.replace('\\', '/')).canonicalFile
+        if (!f.path.startsWith(base.path + File.separator) || !f.isFile || !f.name.endsWith(".py")) {
+            return jsonError(Status.BAD_REQUEST, "file not found")
+        }
+        val relNorm = f.relativeTo(base).path.replace('\\', '/')
+        synchronized(pyProcs) {
+            val old = pyProcs[relNorm]
+            if (old != null && procAlive(old)) {
+                return json(JSONObject().put("ok", false).put("running", true)
+                    .put("name", relNorm))
+            }
+        }
+        val guest = "/sdcard/$relNorm"
+        val guestLog = guest.removeSuffix(".py") + ".log"
+        val cmd = "exec python3 -u \"$guest\" >>\"$guestLog\" 2>&1"
+        return try {
+            // tkinter等のX11アプリ用にXvfb+x11vncを自動起動しDISPLAYを設定
+            ensureX11()
+            val pb = LinuxManager.shellBuilder(ctx, cmd)
+            pb.environment()["DISPLAY"] = ":99"
+            val p = pb.start()
+            // 出力はゲスト側でログファイルにリダイレクト済み
+            Thread {
+                try { p.inputStream.copyTo(ByteArrayOutputStream()) } catch (e: Exception) { }
+            }.apply { isDaemon = true }.start()
+            synchronized(pyProcs) { pyProcs[relNorm] = p }
+            json(JSONObject().put("ok", true).put("name", relNorm)
+                .put("log", relNorm.removeSuffix(".py") + ".log"))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "run failed")
+        }
+    }
+
+    private fun apiPyList(): Response {
+        val arr = JSONArray()
+        synchronized(pyProcs) {
+            pyProcs.forEach { (name, p) ->
+                arr.put(JSONObject().put("name", name).put("alive", procAlive(p))
+                    .put("log", name.removeSuffix(".py") + ".log"))
+            }
+        }
+        return json(JSONObject().put("procs", arr))
+    }
+
+    private fun apiPyStop(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val name = try { JSONObject(body).optString("name") } catch (e: Exception) { "" }
+        val p: Process?
+        synchronized(pyProcs) { p = pyProcs.remove(name) }
+        if (p == null) return jsonError(Status.NOT_FOUND, "not running")
+        // ゲスト内pythonを確実にkill（proot孤児化防止）→ prootも終了する
+        try {
+            val guest = "/sdcard/$name"
+            suExec("for f in /proc/[0-9]*/cmdline; do " +
+                "if grep -q '$guest' \"\$f\" 2>/dev/null; then " +
+                "kill -9 \$(basename \$(dirname \$f)) 2>/dev/null; fi; done", 8000)
+        } catch (e: Exception) { }
+        try { p.destroy() } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true))
+    }
+
+    /** rootワンショット実行（Magisk su） */
+    private fun apiSu(session: IHTTPSession): Response {
+        val cmd = param(session, "cmd")
+        if (cmd.isBlank() || cmd.length > 4000) {
+            return jsonError(Status.BAD_REQUEST, "cmd required")
+        }
+        return try {
+            val (code, out) = suExec(cmd, 60_000)
+            json(JSONObject().put("code", code).put("out", String(out).takeLast(8000)))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, "su が利用できません: ${e.message}")
+        }
+    }
+
+    // ---------- web terminal (persistent shell) ----------
+
+    private var shellProc: Process? = null
+    private var shellOut: java.io.OutputStreamWriter? = null
+    private var shellMode = -1 // 0=sh, 1=su, 2=alpine
+    private val shellText = StringBuilder()
+    private val shellLock = Any()
+
+    private fun shellAppend(s: String) {
+        synchronized(shellText) {
+            if (shellText.length > 200_000) shellText.delete(0, shellText.length / 2)
+            shellText.append(s)
+        }
+    }
+
+    private fun killShellLocked() {
+        try { shellOut?.close() } catch (e: Exception) { }
+        try { shellProc?.destroy() } catch (e: Exception) { }
+        shellProc = null
+        shellOut = null
+        shellMode = -1
+    }
+
+    private fun ensureShellLocked(mode: Int) {
+        if (shellProc != null && procAlive(shellProc!!) && shellMode == mode) return
+        killShellLocked()
+        val pb = when (mode) {
+            2 -> {
+                if (!LinuxManager.isInstalled(ctx)) {
+                    throw RuntimeException("Alpine Linux が未インストールです")
+                }
+                LinuxManager.shellBuilder(ctx)
+            }
+            1 -> ProcessBuilder("su")
+            else -> ProcessBuilder("sh")
+        }
+        if (mode != 2) pb.redirectErrorStream(true)
+        val p = pb.start()
+        shellProc = p
+        shellMode = mode
+        shellOut = java.io.OutputStreamWriter(p.outputStream)
+        synchronized(shellText) { shellText.setLength(0) }
+        Thread {
+            try {
+                p.inputStream.bufferedReader().forEachLine { shellAppend(it + "\n") }
+            } catch (e: Exception) { }
+            shellAppend("[process exited]\n")
+        }.apply { isDaemon = true }.start()
+
+        if (mode == 1) {
+            // su が使えるかプローブ確認
+            val probe = "__PROBE_${System.nanoTime()}__"
+            shellOut!!.write("echo $probe\n")
+            shellOut!!.flush()
+            val deadline = System.currentTimeMillis() + 3000
+            while (System.currentTimeMillis() < deadline) {
+                val ok = synchronized(shellText) {
+                    shellText.length > probe.length + 32 &&
+                        shellText.substring(shellText.length - probe.length - 64)
+                            .contains(probe)
+                }
+                if (ok) return
+                Thread.sleep(50)
+            }
+            killShellLocked()
+            throw RuntimeException("su が利用できません")
+        }
+    }
+
+    private fun apiExec(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        var cmd = ""
+        var root = false
+        var linux = false
+        try {
+            val j = JSONObject(body)
+            cmd = j.optString("cmd")
+            root = j.optString("root") == "1" || j.optBoolean("root")
+            linux = j.optString("linux") == "1" || j.optBoolean("linux")
+        } catch (e: Exception) {
+            cmd = body.trim()
+        }
+        if (cmd.isEmpty()) return jsonError(Status.BAD_REQUEST, "empty cmd")
+        if (cmd.length > 4000) return jsonError(Status.BAD_REQUEST, "cmd too long")
+
+        return try {
+            synchronized(shellLock) {
+                ensureShellLocked(when {
+                    linux -> 2
+                    root -> 1
+                    else -> 0
+                })
+                val marker = "__DONE_${System.nanoTime()}__"
+                val startPos = synchronized(shellText) { shellText.length }
+                shellOut!!.write("$cmd\necho $marker\n")
+                shellOut!!.flush()
+
+                var endPos = -1
+                val deadline = System.currentTimeMillis() + 15_000
+                while (System.currentTimeMillis() < deadline) {
+                    val found = synchronized(shellText) {
+                        val idx = shellText.substring(startPos).indexOf(marker)
+                        if (idx >= 0) startPos + idx else -1
+                    }
+                    if (found >= 0) { endPos = found; break }
+                    // プロセスが死んだ場合は少し待って打ち切り
+                    if (shellProc != null && !procAlive(shellProc!!)) {
+                        Thread.sleep(300)
+                        break
+                    }
+                    Thread.sleep(60)
+                }
+                val out = if (endPos >= 0) {
+                    synchronized(shellText) {
+                        shellText.substring(startPos, endPos).trimEnd()
+                    }
+                } else {
+                    // 15秒を超えたコマンド(apk等)はシェル内で実行継続する。
+                    // 誤解を招く表示は付けず、ここまでの出力だけ返す
+                    synchronized(shellText) {
+                        shellText.substring(startPos).trimEnd()
+                    }
+                }
+                json(JSONObject().put("out", out.takeLast(200_000)))
+            }
+        } catch (e: Exception) {
+            killShellQuietly()
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "exec failed")
+        }
+    }
+
+    // Process.isAlive() は API 26+ のため exitValue() で互換判定
+    private fun procAlive(p: Process): Boolean = try {
+        p.exitValue()
+        false
+    } catch (e: IllegalThreadStateException) {
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun killShellQuietly() {
+        synchronized(shellLock) { killShellLocked() }
+    }
+
+    override fun stop() {
+        killShellQuietly()
+        synchronized(pyProcs) {
+            pyProcs.values.forEach { try { it.destroy() } catch (e: Exception) { } }
+            pyProcs.clear()
+        }
+        try { x11Proc?.destroy() } catch (e: Exception) { }
+        x11Proc = null
+        super.stop()
+    }
+
+    // ---------- system ----------
+
+    private fun apiSystem(): Response {
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        val root = FileOps.root
+        val stat = android.os.StatFs(root.path)
+        val battery = try {
+            val bi = ctx.registerReceiver(null,
+                android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            val level = bi?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = bi?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val temp = bi?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+            JSONObject().put("level", if (scale > 0) level * 100 / scale else -1)
+                .put("temp", temp / 10.0)
+        } catch (e: Exception) {
+            JSONObject().put("level", -1).put("temp", -1.0)
+        }
+        return json(JSONObject()
+            .put("device", Prefs.deviceName(ctx))
+            .put("availMem", mi.availMem).put("totalMem", mi.totalMem)
+            .put("freeStorage", stat.availableBytes).put("totalStorage", stat.totalBytes)
+            .put("battery", battery)
+            .put("port", port))
+    }
+}

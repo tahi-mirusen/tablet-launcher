@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- デバイス -->
+        <TextView style="@style/SettingHeader" android:text="デバイス" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="デバイス名" android:textColor="#333333" android:textSize="13sp" />
+        <EditText android:id="@+id/et_device_name" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="例: レジTAB-01" android:textSize="14sp" />
+
+        <!-- サーバー -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="サーバー" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="ポート番号" android:textColor="#333333" android:textSize="13sp" />
+        <EditText android:id="@+id/et_port" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="8080" android:inputType="number" android:textSize="14sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="※ 変更は保存後にサーバーが自動再起動されます" android:textColor="#888888" android:textSize="11sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="6dp">
+            <TextView android:id="@+id/tv_url" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:textColor="#1565C0" android:textSize="13sp"
+                android:fontFamily="monospace" android:textIsSelectable="true" />
+            <Button android:id="@+id/btn_copy_url" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="コピー" android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- 認証 -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="HTTP認証" />
+        <ToggleButton android:id="@+id/toggle_auth" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textOff="認証: OFF" android:textOn="認証: ON" />
+        <EditText android:id="@+id/et_user" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="ユーザー名" android:textSize="14sp" />
+        <EditText android:id="@+id/et_pass" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="パスワード" android:inputType="textPassword" android:textSize="14sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="※ 127.0.0.1 / localhost からのアクセスは認証不要です" android:textColor="#888888" android:textSize="11sp" />
+
+        <!-- 壁紙 -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="壁紙" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layout_marginTop="6dp">
+            <View android:id="@+id/wall_default" style="@style/WallSwatch" android:background="#1B2A41" />
+            <View android:id="@+id/wall_blue" style="@style/WallSwatch" android:background="#1565C0" />
+            <View android:id="@+id/wall_green" style="@style/WallSwatch" android:background="#2E7D32" />
+            <View android:id="@+id/wall_purple" style="@style/WallSwatch" android:background="#4A148C" />
+            <View android:id="@+id/wall_black" style="@style/WallSwatch" android:background="#111111" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layout_marginTop="8dp">
+            <Button android:id="@+id/btn_wall_pick" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="壁紙画像を選択" android:textSize="12sp" />
+            <Button android:id="@+id/btn_wall_clear" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="画像を解除" android:textSize="12sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/tv_wall_image" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="壁紙画像: なし" android:textColor="#666666" android:textSize="11sp" android:layout_marginTop="4dp" />
+
+        <!-- ファイル -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="ファイルブラウズ" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="ルートディレクトリ" android:textColor="#333333" android:textSize="13sp" />
+        <Spinner android:id="@+id/spinner_root" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp" />
+        <EditText android:id="@+id/et_root" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="例: /sdcard/Download  (空欄=内部ストレージ)" android:textSize="13sp" />
+        <Switch android:id="@+id/sw_hidden" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="隠しファイルを表示" android:textSize="14sp" />
+
+        <!-- 動作 -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="動作" />
+        <Switch android:id="@+id/sw_screen_on" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="画面を常時ON（スリープ無効）" android:textSize="14sp" />
+        <Switch android:id="@+id/sw_autostart" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="起動時にサーバーを自動起動" android:textSize="14sp" />
+
+        <!-- Linux環境 -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="Linux環境 (Alpine)" />
+        <TextView android:id="@+id/tv_linux" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="状態: 確認中" android:textSize="13sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="※ proot + Alpine Linux をアプリ内にインストールします（約10MB）。ターミナルの「Alpine」ボタンで利用可能。apkでパッケージ導入もできます"
+            android:textColor="#888888" android:textSize="11sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button android:id="@+id/btn_linux_install" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="インストール" android:textSize="12sp" />
+            <Button android:id="@+id/btn_linux_remove" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="削除" android:textSize="12sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/tv_linux_progress" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="" android:textColor="#1565C0" android:textSize="11sp" />
+
+        <!-- バッテリー -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="バッテリー最適化" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/tv_battery" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="状態: 確認中" android:textSize="13sp" />
+            <Button android:id="@+id/btn_battery" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="設定を開く" android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- データ -->
+        <TextView style="@style/SettingHeader" android:layout_marginTop="10dp" android:text="設定の保存/復元" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button android:id="@+id/btn_export" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="エクスポート" android:textSize="12sp" />
+            <Button android:id="@+id/btn_import" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="インポート" android:textSize="12sp" />
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:text="※ Download/tablet_settings.json に保存されます"
+            android:textColor="#888888" android:textSize="11sp" />
+
+        <Button android:id="@+id/btn_save" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="20dp"
+            android:text="設定を保存" android:textSize="14sp" />
+
+        <TextView android:id="@+id/tv_version" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
+            android:layout_marginTop="12dp" android:textColor="#999999" android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

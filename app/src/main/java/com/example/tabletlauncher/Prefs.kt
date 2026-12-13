@@ -1,0 +1,154 @@
+package com.example.tabletlauncher
+
+import android.content.Context
+
+object Prefs {
+    private const val NAME = "server_prefs"
+    private const val KEY_AUTH = "auth_enabled"
+    private const val KEY_USER = "auth_user"
+    private const val KEY_PASS = "auth_pass"
+    private const val KEY_BATTERY_PROMPTED = "battery_prompted"
+    private const val KEY_LAST_TAB = "last_tab"
+    private const val KEY_DEVICE_NAME = "device_name"
+    private const val KEY_PORT = "server_port"
+    private const val KEY_WALL_COLOR = "wall_color"
+    private const val KEY_WALL_IMAGE = "wall_image"
+    private const val KEY_STORAGE_ROOT = "storage_root"
+    private const val KEY_SHOW_HIDDEN = "show_hidden"
+    private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_AUTO_START = "auto_start"
+    private const val KEY_SHORTCUTS = "shortcuts"
+    private const val KEY_POWER_SAVER = "power_saver"
+    private const val KEY_BATT_ALERT = "battery_alert_level"
+    private const val KEY_QUAKE_ENABLED = "quake_enabled"
+
+    private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    fun authEnabled(c: Context) = sp(c).getBoolean(KEY_AUTH, true)
+    fun authUser(c: Context) = sp(c).getString(KEY_USER, "admin") ?: "admin"
+    fun authPass(c: Context) = sp(c).getString(KEY_PASS, "admin") ?: "admin"
+
+    fun setAuth(c: Context, enabled: Boolean, user: String, pass: String) {
+        sp(c).edit()
+            .putBoolean(KEY_AUTH, enabled)
+            .putString(KEY_USER, user)
+            .putString(KEY_PASS, pass)
+            .apply()
+    }
+
+    fun batteryPrompted(c: Context) = sp(c).getBoolean(KEY_BATTERY_PROMPTED, false)
+    fun setBatteryPrompted(c: Context) { sp(c).edit().putBoolean(KEY_BATTERY_PROMPTED, true).apply() }
+
+    fun lastTab(c: Context) = sp(c).getInt(KEY_LAST_TAB, 0)
+    fun setLastTab(c: Context, tab: Int) { sp(c).edit().putInt(KEY_LAST_TAB, tab).apply() }
+
+    fun deviceName(c: Context) = sp(c).getString(KEY_DEVICE_NAME, "Tablet") ?: "Tablet"
+    fun serverPort(c: Context) = sp(c).getInt(KEY_PORT, 8080)
+    fun wallColor(c: Context) = sp(c).getInt(KEY_WALL_COLOR, -1)
+
+    fun saveSettings(
+        c: Context,
+        name: String,
+        port: Int,
+        authEnabled: Boolean,
+        user: String,
+        pass: String,
+        wallColor: Int
+    ) {
+        sp(c).edit()
+            .putString(KEY_DEVICE_NAME, name.ifBlank { "Tablet" })
+            .putInt(KEY_PORT, port.coerceIn(1024, 65535))
+            .putBoolean(KEY_AUTH, authEnabled)
+            .putString(KEY_USER, user.ifBlank { "admin" })
+            .putString(KEY_PASS, pass.ifBlank { "admin" })
+            .putInt(KEY_WALL_COLOR, wallColor)
+            .apply()
+    }
+
+    fun wallImage(c: Context) = sp(c).getString(KEY_WALL_IMAGE, "") ?: ""
+    fun setWallImage(c: Context, path: String) {
+        sp(c).edit().putString(KEY_WALL_IMAGE, path).apply()
+    }
+
+    fun storageRoot(c: Context) = sp(c).getString(KEY_STORAGE_ROOT, "") ?: ""
+    fun setStorageRoot(c: Context, path: String) {
+        sp(c).edit().putString(KEY_STORAGE_ROOT, path).apply()
+    }
+
+    fun showHidden(c: Context) = sp(c).getBoolean(KEY_SHOW_HIDDEN, true)
+    fun setShowHidden(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_SHOW_HIDDEN, v).apply()
+    }
+
+    fun keepScreenOn(c: Context) = sp(c).getBoolean(KEY_KEEP_SCREEN_ON, false)
+    fun setKeepScreenOn(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_KEEP_SCREEN_ON, v).apply()
+    }
+
+    fun autoStart(c: Context) = sp(c).getBoolean(KEY_AUTO_START, true)
+    fun setAutoStart(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_AUTO_START, v).apply()
+    }
+
+    // 地震速報通知（震度1以上を検知）
+    fun quakeEnabled(c: Context) = sp(c).getBoolean(KEY_QUAKE_ENABLED, true)
+    fun setQuakeEnabled(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_QUAKE_ENABLED, v).apply()
+    }
+
+    // 充電アラート閾値（残量%）。0=無効
+    fun batteryAlertLevel(c: Context) = sp(c).getInt(KEY_BATT_ALERT, 0)
+    fun setBatteryAlertLevel(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_BATT_ALERT, v).apply()
+    }
+
+    // 省電力モード（CPUガバナー powersave/interactive）
+    fun powerSaver(c: Context) = sp(c).getBoolean(KEY_POWER_SAVER, false)
+    fun setPowerSaver(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_POWER_SAVER, v).apply()
+    }
+
+    // デスクトップショートカット（Pythonスクリプト/シェルコマンド）
+    fun shortcuts(c: Context) = sp(c).getString(KEY_SHORTCUTS, "[]") ?: "[]"
+    fun setShortcuts(c: Context, json: String) {
+        sp(c).edit().putString(KEY_SHORTCUTS, json).apply()
+    }
+
+    // 設定のエクスポート/インポート用
+    fun exportJson(c: Context): String {
+        val s = sp(c)
+        return org.json.JSONObject()
+            .put("device_name", deviceName(c))
+            .put("server_port", serverPort(c))
+            .put("auth_enabled", authEnabled(c))
+            .put("auth_user", authUser(c))
+            .put("auth_pass", authPass(c))
+            .put("wall_color", wallColor(c))
+            .put("wall_image", wallImage(c))
+            .put("storage_root", storageRoot(c))
+            .put("show_hidden", showHidden(c))
+            .put("keep_screen_on", keepScreenOn(c))
+            .put("auto_start", autoStart(c))
+            .toString(2)
+    }
+
+    fun importJson(c: Context, json: String): Boolean {
+        return try {
+            val j = org.json.JSONObject(json)
+            val e = sp(c).edit()
+            if (j.has("device_name")) e.putString(KEY_DEVICE_NAME, j.getString("device_name"))
+            if (j.has("server_port")) e.putInt(KEY_PORT, j.getInt("server_port").coerceIn(1024, 65535))
+            if (j.has("auth_enabled")) e.putBoolean(KEY_AUTH, j.getBoolean("auth_enabled"))
+            if (j.has("auth_user")) e.putString(KEY_USER, j.getString("auth_user"))
+            if (j.has("auth_pass")) e.putString(KEY_PASS, j.getString("auth_pass"))
+            if (j.has("wall_color")) e.putInt(KEY_WALL_COLOR, j.getInt("wall_color"))
+            if (j.has("wall_image")) e.putString(KEY_WALL_IMAGE, j.getString("wall_image"))
+            if (j.has("storage_root")) e.putString(KEY_STORAGE_ROOT, j.getString("storage_root"))
+            if (j.has("show_hidden")) e.putBoolean(KEY_SHOW_HIDDEN, j.getBoolean("show_hidden"))
+            if (j.has("keep_screen_on")) e.putBoolean(KEY_KEEP_SCREEN_ON, j.getBoolean("keep_screen_on"))
+            if (j.has("auto_start")) e.putBoolean(KEY_AUTO_START, j.getBoolean("auto_start"))
+            e.apply()
+            true
+        } catch (ex: Exception) { false }
+    }
+}

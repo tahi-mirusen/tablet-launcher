@@ -1,0 +1,195 @@
+package com.example.tabletlauncher
+
+import android.content.Context
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+object P2P {
+
+    const val WS_URL = "wss://api.p2pquake.net/v2/ws"
+
+    @Volatile
+    var connected = false
+        private set
+
+    private var appCtx: Context? = null
+    private val quakeIds = LinkedHashSet<String>()
+    private val eewNotified = LinkedHashSet<String>()
+    private val tsunamiIds = LinkedHashSet<String>()
+
+    private fun remember(set: LinkedHashSet<String>, key: String): Boolean {
+        if (set.contains(key)) return false
+        set.add(key)
+        if (set.size > 500) set.remove(set.first())
+        return true
+    }
+
+    fun scaleText(scale: Double): String = when (scale.toInt()) {
+        10 -> "1"
+        20 -> "2"
+        30 -> "3"
+        40 -> "4"
+        45 -> "5弱"
+        50 -> "5強"
+        55 -> "6弱"
+        60 -> "6強"
+        70 -> "7"
+        else -> scale.toInt().toString()
+    }
+
+    /** WebSocketメッセージ1件を処理 */
+    fun handleMessage(ctx: Context, msg: JSONObject) {
+        when (msg.optInt("code", -1)) {
+            551 -> handleQuake(ctx, msg)
+            556 -> handleEew(ctx, msg)
+            552 -> handleTsunami(ctx, msg)
+        }
+    }
+
+    // 551: 地震情報（震度速報/震源・震度情報/各地の震度 等）
+    private fun handleQuake(ctx: Context, msg: JSONObject) {
+        val eq = msg.optJSONObject("earthquake") ?: return
+        val maxScale = eq.optDouble("maxScale", -1.0)
+        if (maxScale < 10) return
+        val id = msg.optString("id")
+        if (!remember(quakeIds, id)) return
+
+        val issue = msg.optJSONObject("issue") ?: JSONObject()
+        val type = issue.optString("type", "地震情報")
+        val hypo = eq.optJSONObject("hypocenter") ?: JSONObject()
+        val name = hypo.optString("name", "")
+        val mag = hypo.optDouble("magnitude", -1.0)
+        val shindo = "震度" + scaleText(maxScale)
+        val at = eq.optString("time", "")
+        val notifyDetail = type != "DetailScale" && type != "Foreign" && type != "Other"
+        if (!notifyDetail) return
+
+        Quake.record(JSONObject()
+            .put("at", at).put("anm", name).put("mag", if (mag >= 0) mag else "")
+            .put("maxi", scaleText(maxScale)).put("ttl", type).put("src", "p2p"))
+
+        val text = buildString {
+            append(type)
+            if (name.isNotEmpty()) append("  ").append(name)
+            if (mag >= 0) append("  M").append(mag)
+            append("  最大").append(shindo)
+            if (at.isNotEmpty()) append("  (").append(at).append(" 発生)")
+        }
+        val title = if (type.contains("速報")) "地震速報 — $shindo" else "地震情報 — $shindo"
+        Quake.notify(ctx, title, text)
+    }
+
+    // 556: 緊急地震速報（警報）
+    private fun handleEew(ctx: Context, msg: JSONObject) {
+        val issue = msg.optJSONObject("issue") ?: return
+        val eventId = issue.optString("eventId")
+        if (eventId.isEmpty()) return
+        val cancelled = msg.optBoolean("cancelled", false)
+        val key = "eew:$eventId"
+        val eq = msg.optJSONObject("earthquake")
+        val areas = msg.optJSONArray("areas")
+
+        if (cancelled) {
+            if (remember(eewNotified, key + ":cancel")) {
+                Quake.notify(ctx, "緊急地震速報 取消", "${eq?.optJSONObject("hypocenter")?.optString("name") ?: ""} のEEWが取消されました")
+            }
+            return
+        }
+        if (eq == null || areas == null || areas.length() == 0) return
+
+        var maxTo = -1.0
+        for (i in 0 until areas.length()) {
+            val a = areas.optJSONObject(i) ?: continue
+            maxTo = maxOf(maxTo, a.optDouble("scaleTo", -1.0))
+        }
+        if (maxTo < 0) return
+        if (!remember(eewNotified, key)) return
+
+        val hypo = eq.optJSONObject("hypocenter") ?: JSONObject()
+        val name = hypo.optString("name", "")
+        val mag = hypo.optDouble("magnitude", -1.0)
+        val shindo = "震度" + scaleText(maxTo)
+        Quake.record(JSONObject()
+            .put("at", eq.optString("arrivalTime", ""))
+            .put("anm", name).put("mag", if (mag >= 0) mag else "")
+            .put("maxi", scaleText(maxTo)).put("ttl", "緊急地震速報").put("src", "p2p"))
+        Quake.notify(ctx, "緊急地震速報 — $shindo",
+            "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  最大予測$shindo")
+    }
+
+    // 552: 津波予報
+    private fun handleTsunami(ctx: Context, msg: JSONObject) {
+        val id = msg.optString("id")
+        if (!remember(tsunamiIds, id)) return
+        val cancelled = msg.optBoolean("cancelled", false)
+        val areas = msg.optJSONArray("areas") ?: return
+        if (cancelled || areas.length() == 0) {
+            if (cancelled) Quake.notify(ctx, "津波予報 解除", "津波予報・注意報が解除されました")
+            return
+        }
+        val names = mutableListOf<String>()
+        var major = false
+        var any = false
+        for (i in 0 until areas.length()) {
+            val a = areas.optJSONObject(i) ?: continue
+            val grade = a.optString("grade", "")
+            val name = a.optString("name", "")
+            if (grade.contains("不明")) continue
+            any = true
+            if (name.isNotEmpty()) names.add(name)
+            if (grade.contains("大津波")) major = true
+        }
+        if (!any || names.isEmpty()) return
+        val title = if (major) "【大津波警報】" else "津波警報・注意報"
+        Quake.notify(ctx, title, names.take(5).joinToString("、") + " ほか")
+    }
+
+    /** WebSocketに接続（切断されるまでブロック） */
+    fun run(ctx: Context, wsUrl: String = WS_URL) {
+        appCtx = ctx.applicationContext
+        val client = OkHttpClient.Builder()
+            .pingInterval(20, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.SECONDS)
+            .build()
+        val latch = CountDownLatch(1)
+        val req = Request.Builder().url(wsUrl).build()
+        client.newWebSocket(req, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                connected = true
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val c = appCtx ?: return
+                    handleMessage(c, JSONObject(text))
+                } catch (e: Exception) { }
+            }
+
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) { }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                connected = false
+                latch.countDown()
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                connected = false
+                latch.countDown()
+            }
+        })
+        try { latch.await() } catch (e: InterruptedException) { }
+        connected = false
+    }
+}
