@@ -85,6 +85,12 @@
   #tbBtns::-webkit-scrollbar { display:none; }
   #sysInfo { margin-left:0; }
 
+  /* icon-only mode */
+  #taskbar .tbi { display:none; width:20px; height:20px; }
+  #taskbar.icononly .tbi { display:block; }
+  #taskbar.icononly .tb-lbl { display:none; }
+  #taskbar.icononly .tb-btn { padding:0 9px; }
+
   /* ===== start menu ===== */
   #startMenu {
     position:fixed; left:50%; transform:translateX(-50%); bottom:54px;
@@ -529,6 +535,7 @@
         <div style="font-weight:600;margin-bottom:6px">タスクバー</div>
         <div class="meta" style="margin-bottom:4px">ボタンの表示/非表示・並び替え・カスタムボタン追加（このブラウザに保存）</div>
         <table style="margin-bottom:6px"><tbody id="tbEditList"></tbody></table>
+        <label class="meta"><input type="checkbox" id="tbIconOnly" onchange="tbIconOnly(this.checked)"> アイコンのみ表示（ラベル非表示・コンパクト）</label>
         <div style="font-weight:600;margin:8px 0 4px">カスタムボタン（URLを開く）</div>
         <div style="display:flex;gap:6px">
           <input id="tbCLabel" type="text" placeholder="名前" style="width:110px;padding:4px">
@@ -1467,6 +1474,30 @@ const TB_IDS = ["tbFiles","tbMemo","tbTerm","tbLinux","tbConsole","tbApps",
   "tbScreen","tbTask","tbBrowser","tbSettings","tbPy","tbMc","tbNotif",
   "tbVnc","tbQr","tbQrSend","themeBtn","tbInbox"];
 const TB_KEY = "tbLayout";
+const TB_ICON = {tbFiles:"file",tbMemo:"memo",tbTerm:"term",tbLinux:"linux",
+  tbConsole:"console",tbApps:"apps",tbScreen:"screen",tbTask:"task",
+  tbBrowser:"browser",tbSettings:"settings",tbPy:"python",tbMc:"mc",
+  tbNotif:"notif",tbVnc:"vnc",tbQr:"qr",tbQrSend:"qr",themeBtn:"settings",
+  tbInbox:"inbox",tbUpload:"file",tbFolder:"file"};
+function prepTbButtons(){
+  document.querySelectorAll("#tbBtns .tb-btn").forEach(b=>{
+    if(b.dataset.prep) return;
+    b.dataset.prep = "1";
+    const icon = TB_ICON[b.id];
+    if(icon){
+      const img = document.createElement("img");
+      img.className = "tbi"; img.src = "icons/" + icon + ".svg"; img.alt = "";
+      b.prepend(img);
+    }
+    [...b.childNodes].forEach(n=>{
+      if(n.nodeType === 3 && n.textContent.trim()){
+        const s = document.createElement("span");
+        s.className = "tb-lbl"; s.textContent = n.textContent;
+        n.replaceWith(s);
+      }
+    });
+  });
+}
 function tbLayout(){
   try{ return JSON.parse(localStorage.getItem(TB_KEY)) || {}; }catch(e){ return {}; }
 }
@@ -1479,11 +1510,13 @@ function applyTbLayout(){
   const hidden = l.hidden || [];
   const order = (l.order && l.order.length ? l.order.slice() : TB_IDS.slice());
   TB_IDS.forEach(id=>{ if(!order.includes(id)) order.push(id); });
+  const pinned = l.pinned || TB_IDS.slice();
+  const show = new Set(order.filter(id=>pinned.includes(id) && !hidden.includes(id)));
   const frag = document.createDocumentFragment();
   order.forEach(id=>{
     const el = document.getElementById(id);
     if(!el) return;
-    el.style.display = hidden.includes(id) ? "none" : "";
+    el.style.display = show.has(id) ? "" : "none";
     frag.appendChild(el);
   });
   custom.innerHTML = (l.custom||[]).map((c,i)=>
@@ -1492,24 +1525,51 @@ function applyTbLayout(){
   ).join("");
   frag.appendChild(custom);
   sep.parentNode.insertBefore(frag, sep);
+  bar.classList.toggle("icononly", !!l.iconOnly);
 }
 function renderTbEdit(){
   const l = tbLayout();
-  const order = (l.order && l.order.length ? l.order.slice() : TB_IDS.slice())
-    .filter(id=>document.getElementById(id));
+  const pinned = l.pinned || TB_IDS.slice();
+  const order = (l.order && l.order.length ? l.order.slice() : TB_IDS.slice());
   const hidden = l.hidden || [];
-  document.getElementById("tbEditList").innerHTML = order.map((id,i)=>{
+  const sortedPinned = order.filter(id=>pinned.includes(id) && document.getElementById(id));
+  const unpinned = TB_IDS.filter(id=>!pinned.includes(id) && document.getElementById(id));
+  const row = (id,i,total)=>{
     const label = (document.getElementById(id).textContent||"").trim() || id;
-    return `<tr><td>${esc(label)}</td>`+
-      `<td style="width:34px;text-align:center"><input type="checkbox" ${hidden.includes(id)?"":"checked"} onchange="tbToggle('${id}',this.checked)"></td>`+
-      `<td style="width:70px;text-align:center">`+
-      `<button class="mini" ${i===0?"disabled":""} onclick="tbMove('${id}',-1)">↑</button>`+
-      `<button class="mini" ${i===order.length-1?"disabled":""} onclick="tbMove('${id}',1)">↓</button></td></tr>`;
-  }).join("");
+    const isPinned = pinned.includes(id);
+    let h = "<tr" + (isPinned ? "" : " style='opacity:.55'") + "><td>" +
+      (isPinned ? "\u{1F4CC}" : "\u2606") + " " + esc(label) + "</td>" +
+      "<td style='width:80px;text-align:center'>" +
+      "<button class='mini' onclick='tbPin(\"" + id + "\")'>" +
+      (isPinned ? "外す" : "ピン") + "</button>";
+    if(isPinned){
+      h += "<button class='mini'" + (i===0?" disabled":"") +
+        " onclick='tbMove(\"" + id + "\",-1)'>↑</button>";
+      h += "<button class='mini'" + (i===total-1?" disabled":"") +
+        " onclick='tbMove(\"" + id + "\",1)'>↓</button>";
+    }
+    return h + "</td></tr>";
+  };
+  document.getElementById("tbEditList").innerHTML =
+    sortedPinned.map((id,i)=>row(id,i,sortedPinned.length)).join("") +
+    unpinned.map(id=>row(id,-1,0)).join("");
+  document.getElementById("tbIconOnly").checked = !!l.iconOnly;
   document.getElementById("tbCustomList").innerHTML = (l.custom||[]).map((c,i)=>
     `<tr><td>${esc(c.label)}</td><td class="meta" style="font-size:11px">${esc(c.url)}</td>`+
     `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delTbCustom(${i});return false">×</a></td></tr>`
   ).join("") || `<tr><td class="meta">カスタムボタンはありません</td></tr>`;
+}
+function tbPin(id){
+  const l = tbLayout();
+  l.pinned = l.pinned || TB_IDS.slice();
+  const i = l.pinned.indexOf(id);
+  if(i >= 0) l.pinned.splice(i,1); else l.pinned.push(id);
+  saveTbLayout(l); applyTbLayout(); renderTbEdit();
+}
+function tbIconOnly(v){
+  const l = tbLayout();
+  l.iconOnly = v;
+  saveTbLayout(l); applyTbLayout();
 }
 function tbToggle(id, vis){
   const l = tbLayout();
@@ -2178,6 +2238,7 @@ openWin("winFiles");
 loadFiles("");
 loadClip();
 loadWallpaper();
+prepTbButtons();
 applyTbLayout();
 loadShortcuts();
 </script>
