@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#263238">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>タブレットサーバー</title>
@@ -238,7 +238,7 @@
   .toast.out { opacity:0; transition:opacity .4s; }
   @keyframes tin { from { transform:translateX(20px); opacity:0; } to { transform:none; opacity:1; } }
 
-  body.compact #desktop { bottom:56px; }
+  body.compact #desktop { bottom:calc(62px + env(safe-area-inset-bottom)); }
   body.compact #taskbar { height:56px; gap:2px; padding:0 4px; overflow-x:auto; }
   body.compact #taskbar .tb-btn { font-size:10px; padding:0 7px; height:30px; flex:none; }
   body.compact #sysInfo { display:none; }
@@ -259,6 +259,83 @@
   body.compact #fileList td, body.compact #fileList th { padding:4px 3px; }
   body.compact #termBar { gap:6px; }
   body.compact #appList .act, body.compact button.act { padding:4px 8px; font-size:11px; }
+
+  /* ===== iOS-style smartphone UI ===== */
+  body.compact {
+    font-family:-apple-system,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
+  }
+  body.compact #desktop {
+    background:linear-gradient(180deg,#5AC8FA 0%,#0A84FF 45%,#BF5AF2 100%);
+    background-size:cover; background-position:center;
+  }
+  /* desktop icons: iOS style */
+  body.compact #icons { top:18px; left:14px; gap:14px; }
+  body.compact .dicon { width:76px; }
+  body.compact .dicon img.icon { width:52px; height:52px; border-radius:12px;
+    box-shadow:0 4px 10px rgba(0,0,0,.25); }
+  body.compact .dicon .lbl { color:#fff; font-size:11px; font-weight:500;
+    text-shadow:0 1px 3px rgba(0,0,0,.45); }
+  body.compact .dicon:active .lbl { background:rgba(255,255,255,.3); color:#fff; }
+  /* windows: iOS modal sheet */
+  body.compact .win {
+    border:none; border-radius:20px; overflow:hidden;
+    box-shadow:0 12px 40px rgba(0,0,0,.45);
+  }
+  body.compact .titlebar {
+    height:48px; background:#F2F2F7; color:#1C1C1E;
+    border-bottom:1px solid #D1D1D6; padding:0 8px 0 14px;
+  }
+  body.compact .titlebar .t { font-size:15px; font-weight:600; }
+  body.compact .titlebar .wbtn {
+    width:32px; height:32px; border-radius:50%;
+    background:rgba(120,120,128,.16); color:#1C1C1E; font-size:16px;
+  }
+  body.compact .titlebar .wbtn:hover { background:rgba(120,120,128,.3); }
+  body.compact .win-body { padding:12px; }
+  /* taskbar: iOS dock-like frosted bar */
+  body.compact #taskbar {
+    height:calc(62px + env(safe-area-inset-bottom));
+    padding:6px 8px env(safe-area-inset-bottom);
+    background:rgba(248,248,248,.72);
+    -webkit-backdrop-filter:blur(20px) saturate(180%);
+    backdrop-filter:blur(20px) saturate(180%);
+    border-top:1px solid rgba(0,0,0,.08);
+    gap:4px; overflow-x:auto;
+  }
+  body.compact #taskbar .tb-btn {
+    height:48px; padding:0 10px; border-radius:12px;
+    font-size:0; gap:0; flex:none;
+  }
+  body.compact #taskbar .tb-btn .tbi { width:30px; height:30px; }
+  body.compact #taskbar .tb-lbl { display:none !important; }
+  body.compact #taskbar .tb-btn:hover,
+  body.compact #taskbar .tb-btn.active { background:rgba(0,0,0,.08); }
+  body.compact #tbBtns { justify-content:flex-start; }
+  body.compact #clock { font-size:12px; }
+  /* start menu: iOS app grid */
+  body.compact #startMenu {
+    left:10px; right:10px; width:auto; bottom:calc(72px + env(safe-area-inset-bottom));
+    max-height:76vh; border:none; border-radius:24px; padding:16px;
+    background:rgba(250,250,252,.92);
+    -webkit-backdrop-filter:blur(24px) saturate(180%);
+    backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:0 16px 50px rgba(0,0,0,.4);
+  }
+  body.compact #smSearch input {
+    border-radius:20px; background:rgba(120,120,128,.12); border:none;
+    padding:10px 16px; font-size:15px;
+  }
+  /* accent color for iOS feel */
+  body.compact a { color:#007AFF; }
+  body.compact button.act, body.compact .act {
+    background:#007AFF; color:#fff; border:none; border-radius:10px;
+  }
+  body.compact input[type=text], body.compact input[type=password],
+  body.compact input[type=number], body.compact textarea, body.compact select {
+    border-radius:10px; border:1px solid #D1D1D6; padding:9px 12px;
+    font-size:16px; /* prevent iOS zoom */
+  }
+  body.compact .dicon .img { font-size:30px; }
 </style>
 </head>
 <body>
@@ -1477,7 +1554,7 @@ const TB_KEY = "tbLayout";
 const TB_ICON = {tbFiles:"file",tbMemo:"memo",tbTerm:"term",tbLinux:"linux",
   tbConsole:"console",tbApps:"apps",tbScreen:"screen",tbTask:"task",
   tbBrowser:"browser",tbSettings:"settings",tbPy:"python",tbMc:"mc",
-  tbNotif:"notif",tbVnc:"vnc",tbQr:"qr",tbQrSend:"qr",themeBtn:"settings",
+  tbNotif:"notif",tbVnc:"vnc",tbQr:"qr",tbQrSend:"qr",themeBtn:"moon",
   tbInbox:"inbox",tbUpload:"file",tbFolder:"file"};
 function prepTbButtons(){
   document.querySelectorAll("#tbBtns .tb-btn").forEach(b=>{
@@ -1520,8 +1597,8 @@ function applyTbLayout(){
     frag.appendChild(el);
   });
   custom.innerHTML = (l.custom||[]).map((c,i)=>
-    `<button class="tb-btn" onclick="openBrowser('${String(c.url).replace(/'/g,"\\'")}')">${esc(c.label)}</button>`+
-    `<button class="tb-btn" style="padding:0 5px" title="削除" onclick="delTbCustom(${i})">×</button>`
+    `<button class="tb-btn" onclick="openBrowser('${String(c.url).replace(/'/g,"\\'")}')"><img class="tbi" src="icons/apps.svg" alt=""><span class="tb-lbl">${esc(c.label)}</span></button>`+
+    `<button class="tb-btn" style="padding:0 8px;font-size:14px" title="削除" onclick="delTbCustom(${i})">×</button>`
   ).join("");
   frag.appendChild(custom);
   sep.parentNode.insertBefore(frag, sep);
