@@ -511,7 +511,10 @@
         <button class="ghost" onclick="testQuake()">テスト通知</button>
       </div>
       <div id="qkLast" class="meta" style="margin-bottom:8px">最終検知: -</div>
-      <div style="font-weight:600;margin-bottom:4px">地震・津波情報（全履歴・新しい順）</div>
+      <div style="font-weight:600;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">
+        <span>地震・津波情報（全履歴）</span>
+        <button class="ghost" id="qkSortBtn" onclick="toggleQkSort()" style="font-size:11px;padding:2px 8px">新しい順</button>
+      </div>
       <div id="qkRecent" style="max-height:260px;overflow-y:auto;font-size:12px"></div>
       <div style="margin-top:10px"><a href="https://www.kmoni.bosai.go.jp/" target="_blank" style="color:#1565c0">強震モニタ (kmoni) を開く</a></div>
     </div>
@@ -1141,7 +1144,7 @@ async function refreshQuake(){
       const maxi = l.maxi ? ("震度" + l.maxi) : "";
       document.getElementById("quakeLast").textContent =
         "最終検知: " + (l.ttl || "") + " " + maxi + " " + (l.anm || "") +
-        (l.mag ? " M" + l.mag : "") + (l.at ? " (" + l.at + ")" : "");
+        (l.mag ? " M" + l.mag : "") + (l.at ? " (" + fmtQakeTime(l.at) + ")" : "");
     }
   }catch(e){}
 }
@@ -1202,6 +1205,13 @@ async function clearNotif(){
 async function openNotifAccess(){
   await api("/api/notif/open", {method:"POST"});
 }
+function fmtQakeTime(s){
+  if(!s) return "";
+  return String(s).replace("T"," ").replace(/Z$/,"").replace(/[+-]\d{2}:?\d{2}$/,"");
+}
+let qkAsc = false;
+function toggleQkSort(){ qkAsc = !qkAsc; loadQuake(); }
+
 async function loadQuake(){
   try{
     const j = await (await api("/api/quake")).json();
@@ -1214,20 +1224,22 @@ async function loadQuake(){
     document.getElementById("qkLast").textContent =
       (l && l.anm !== undefined)
         ? "最終検知: " + (l.ttl||"") + " " + (l.maxi?("震度"+l.maxi):"") + " " + (l.anm||"") +
-          (l.mag ? " M"+l.mag : "") + (l.at ? " ("+l.at+")" : "")
+          (l.mag ? " M"+l.mag : "") + (l.at ? " ("+fmtQakeTime(l.at)+")" : "")
         : "最終検知: -";
     let rec = (j.recent || []).slice();
     try{
       const hj = await (await api("/api/quake/history")).json();
       if (hj.history && hj.history.length) rec = hj.history;
     }catch(e){}
-    rec.reverse();
+    rec.sort((a,b)=>fmtQakeTime(a.at).localeCompare(fmtQakeTime(b.at)));
+    if(!qkAsc) rec.reverse();
+    document.getElementById("qkSortBtn").textContent = qkAsc ? "古い順" : "新しい順";
     document.getElementById("qkRecent").innerHTML = rec.map(r=>{
       const sh = r.maxi ? "震度"+esc(String(r.maxi)) : "";
       const mg = (r.mag !== "" && r.mag != null) ? " M"+esc(String(r.mag)) : "";
       return `<div style="padding:4px 0;border-bottom:1px solid #eee">`+
         `<b>${esc(r.ttl||"")}</b> ${sh} ${esc(r.anm||"")}${mg}`+
-        `<div class="meta">${esc(r.at||"")}</div></div>`;
+        `<div class="meta">${esc(fmtQakeTime(r.at))}</div></div>`;
     }).join("") || `<div class="meta">まだ検知なし</div>`;
   }catch(e){}
 }
