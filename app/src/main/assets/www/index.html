@@ -491,6 +491,18 @@
         </div>
         <div class="meta" style="margin-top:4px">Web UIのデスクトップ背景とタブレットの壁紙の両方に適用されます（最大10MB）</div>
       </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">タスクバー</div>
+        <div class="meta" style="margin-bottom:4px">ボタンの表示/非表示・並び替え・カスタムボタン追加（このブラウザに保存）</div>
+        <table style="margin-bottom:6px"><tbody id="tbEditList"></tbody></table>
+        <div style="font-weight:600;margin:8px 0 4px">カスタムボタン（URLを開く）</div>
+        <div style="display:flex;gap:6px">
+          <input id="tbCLabel" type="text" placeholder="名前" style="width:110px;padding:4px">
+          <input id="tbCUrl" type="text" placeholder="https://..." style="flex:1;padding:4px">
+          <button class="ghost" onclick="addTbCustom()">追加</button>
+        </div>
+        <table style="margin-top:6px"><tbody id="tbCustomList"></tbody></table>
+      </div>
       <div style="display:flex;gap:8px">
         <button class="act" onclick="saveSettings()">保存</button>
         <button class="ghost" onclick="closeWin('winSettings')">閉じる</button>
@@ -650,27 +662,28 @@
 </div>
 
 <div id="taskbar">
-  <button class="tb-btn" onclick="openWin('winFiles')">▣ ファイル</button>
-  <button class="tb-btn" onclick="openWin('winClip')">✎ メモ</button>
+  <button class="tb-btn" id="tbFiles" onclick="openWin('winFiles')">▣ ファイル</button>
+  <button class="tb-btn" id="tbMemo" onclick="openWin('winClip')">✎ メモ</button>
   <button class="tb-btn" id="tbTerm" onclick="openWin('winTerm')">>_ 端末</button>
-  <button class="tb-btn" onclick="openLinux()">LX Linux</button>
-  <button class="tb-btn" onclick="openConsole()">CON コンソール</button>
-  <button class="tb-btn" onclick="openWin('winApps');loadApps()">AP アプリ</button>
-  <button class="tb-btn" onclick="openWin('winScreen');startScreen()">SCR 画面</button>
-  <button class="tb-btn" onclick="openWin('winTask');loadProcs()">TM タスク</button>
-  <button class="tb-btn" onclick="openBrowser('')">WEB ブラウザ</button>
-  <button class="tb-btn" onclick="openWin('winSettings');loadSettings()">設定</button>
-  <button class="tb-btn" onclick="openPy()">PY Python</button>
-  <button class="tb-btn" onclick="openWin('winMc');mcRefresh()">MC サーバー</button>
-  <button class="tb-btn" onclick="openNotif()">NT 通知</button>
-  <button class="tb-btn" onclick="openVnc()">VNC</button>
-  <button class="tb-btn" onclick="showQr()">QR</button>
-  <button class="tb-btn" onclick="showQr('send')">QR送信</button>
+  <button class="tb-btn" id="tbLinux" onclick="openLinux()">LX Linux</button>
+  <button class="tb-btn" id="tbConsole" onclick="openConsole()">CON コンソール</button>
+  <button class="tb-btn" id="tbApps" onclick="openWin('winApps');loadApps()">AP アプリ</button>
+  <button class="tb-btn" id="tbScreen" onclick="openWin('winScreen');startScreen()">SCR 画面</button>
+  <button class="tb-btn" id="tbTask" onclick="openWin('winTask');loadProcs()">TM タスク</button>
+  <button class="tb-btn" id="tbBrowser" onclick="openBrowser('')">WEB ブラウザ</button>
+  <button class="tb-btn" id="tbSettings" onclick="openWin('winSettings');loadSettings()">設定</button>
+  <button class="tb-btn" id="tbPy" onclick="openPy()">PY Python</button>
+  <button class="tb-btn" id="tbMc" onclick="openWin('winMc');mcRefresh()">MC サーバー</button>
+  <button class="tb-btn" id="tbNotif" onclick="openNotif()">NT 通知</button>
+  <button class="tb-btn" id="tbVnc" onclick="openVnc()">VNC</button>
+  <button class="tb-btn" id="tbQr" onclick="showQr()">QR</button>
+  <button class="tb-btn" id="tbQrSend" onclick="showQr('send')">QR送信</button>
   <button class="tb-btn" id="themeBtn" onclick="toggleTheme()" title="ダークテーマ">🌙</button>
-  <button class="tb-btn" onclick="openWin('winInbox');loadInbox()">INBOX 受信</button>
+  <button class="tb-btn" id="tbInbox" onclick="openWin('winInbox');loadInbox()">INBOX 受信</button>
+  <span id="tbCustom" style="display:contents"></span>
   <div class="sep"></div>
-  <button class="tb-btn" onclick="openWin('winFiles');document.getElementById('upFile').click()">⬆ アップロード</button>
-  <button class="tb-btn" onclick="newFolder()">＋ フォルダ</button>
+  <button class="tb-btn" id="tbUpload" onclick="openWin('winFiles');document.getElementById('upFile').click()">⬆ アップロード</button>
+  <button class="tb-btn" id="tbFolder" onclick="newFolder()">＋ フォルダ</button>
   <span id="sysInfo"></span>
   <span id="clock"></span>
 </div>
@@ -1359,6 +1372,7 @@ function loadSettings(){
   loadSchedule();
   loadBackup();
   loadWallpaper();
+  renderTbEdit();
 }
 
 /* ===== wallpaper ===== */
@@ -1403,6 +1417,89 @@ async function clearWallpaper(){
   wallImgUrl = "";
   applyWallImage();
   loadWallpaper();
+}
+
+/* ===== taskbar customize ===== */
+const TB_IDS = ["tbFiles","tbMemo","tbTerm","tbLinux","tbConsole","tbApps",
+  "tbScreen","tbTask","tbBrowser","tbSettings","tbPy","tbMc","tbNotif",
+  "tbVnc","tbQr","tbQrSend","themeBtn","tbInbox"];
+const TB_KEY = "tbLayout";
+function tbLayout(){
+  try{ return JSON.parse(localStorage.getItem(TB_KEY)) || {}; }catch(e){ return {}; }
+}
+function saveTbLayout(l){ localStorage.setItem(TB_KEY, JSON.stringify(l)); }
+function applyTbLayout(){
+  const l = tbLayout();
+  const bar = document.getElementById("taskbar");
+  const sep = bar.querySelector(".sep");
+  const custom = document.getElementById("tbCustom");
+  const hidden = l.hidden || [];
+  const order = (l.order && l.order.length ? l.order.slice() : TB_IDS.slice());
+  TB_IDS.forEach(id=>{ if(!order.includes(id)) order.push(id); });
+  const frag = document.createDocumentFragment();
+  order.forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.style.display = hidden.includes(id) ? "none" : "";
+    frag.appendChild(el);
+  });
+  custom.innerHTML = (l.custom||[]).map((c,i)=>
+    `<button class="tb-btn" onclick="openBrowser('${String(c.url).replace(/'/g,"\\'")}')">${esc(c.label)}</button>`+
+    `<button class="tb-btn" style="padding:0 5px" title="削除" onclick="delTbCustom(${i})">×</button>`
+  ).join("");
+  frag.appendChild(custom);
+  bar.insertBefore(frag, sep);
+}
+function renderTbEdit(){
+  const l = tbLayout();
+  const order = (l.order && l.order.length ? l.order.slice() : TB_IDS.slice())
+    .filter(id=>document.getElementById(id));
+  const hidden = l.hidden || [];
+  document.getElementById("tbEditList").innerHTML = order.map((id,i)=>{
+    const label = (document.getElementById(id).textContent||"").trim() || id;
+    return `<tr><td>${esc(label)}</td>`+
+      `<td style="width:34px;text-align:center"><input type="checkbox" ${hidden.includes(id)?"":"checked"} onchange="tbToggle('${id}',this.checked)"></td>`+
+      `<td style="width:70px;text-align:center">`+
+      `<button class="mini" ${i===0?"disabled":""} onclick="tbMove('${id}',-1)">↑</button>`+
+      `<button class="mini" ${i===order.length-1?"disabled":""} onclick="tbMove('${id}',1)">↓</button></td></tr>`;
+  }).join("");
+  document.getElementById("tbCustomList").innerHTML = (l.custom||[]).map((c,i)=>
+    `<tr><td>${esc(c.label)}</td><td class="meta" style="font-size:11px">${esc(c.url)}</td>`+
+    `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delTbCustom(${i});return false">×</a></td></tr>`
+  ).join("") || `<tr><td class="meta">カスタムボタンはありません</td></tr>`;
+}
+function tbToggle(id, vis){
+  const l = tbLayout();
+  l.hidden = l.hidden || [];
+  if(vis) l.hidden = l.hidden.filter(x=>x!==id);
+  else if(!l.hidden.includes(id)) l.hidden.push(id);
+  saveTbLayout(l); applyTbLayout(); renderTbEdit();
+}
+function tbMove(id, dir){
+  const l = tbLayout();
+  const o = (l.order && l.order.length ? l.order.slice() : TB_IDS.slice());
+  const i = o.indexOf(id), j = i + dir;
+  if(i < 0 || j < 0 || j >= o.length) return;
+  [o[i], o[j]] = [o[j], o[i]];
+  l.order = o; saveTbLayout(l); applyTbLayout(); renderTbEdit();
+}
+function addTbCustom(){
+  const label = document.getElementById("tbCLabel").value.trim();
+  let url = document.getElementById("tbCUrl").value.trim();
+  if(!label || !url) return;
+  if(!/^https?:\/\//.test(url)) url = "https://" + url;
+  const l = tbLayout();
+  l.custom = l.custom || [];
+  l.custom.push({label: label.slice(0,20), url: url.slice(0,300)});
+  saveTbLayout(l);
+  document.getElementById("tbCLabel").value = "";
+  document.getElementById("tbCUrl").value = "";
+  applyTbLayout(); renderTbEdit();
+}
+function delTbCustom(i){
+  const l = tbLayout();
+  (l.custom||[]).splice(i,1);
+  saveTbLayout(l); applyTbLayout(); renderTbEdit();
 }
 
 /* ===== dark theme ===== */
@@ -1965,6 +2062,7 @@ openWin("winFiles");
 loadFiles("");
 loadClip();
 loadWallpaper();
+applyTbLayout();
 loadShortcuts();
 </script>
 <div id="toasts"></div>
