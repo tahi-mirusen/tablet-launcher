@@ -58,7 +58,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
 
     override fun serve(session: IHTTPSession): Response {
         return try {
-            if (!authorized(session)) return unauthorized()
+            val raw = session.uri.removePrefix("/").substringBefore("?")
+            // QR送信用ページと受信APIはトークン認証（Basic認証不要）
+            if (!authorized(session) && raw != "send" && raw != "api/inbox") {
+                return unauthorized()
+            }
             route(session)
         } catch (e: SecurityException) {
             jsonError(Status.FORBIDDEN, "forbidden path")
@@ -77,6 +81,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/file" && session.method == Method.POST -> apiSave(session)
             path == "api/mkdir" && session.method == Method.POST -> apiMkdir(session)
             path == "api/folders" -> apiFolders(session)
+            path == "api/zipmulti" && session.method == Method.POST -> apiZipMulti(session)
+            path == "api/backup" -> apiBackup(session)
+            path == "api/stats" -> apiStats()
+            path == "api/schedule" -> apiSchedule(session)
+            path == "api/wallpaper" -> apiWallpaper(session)
             path == "api/delete" && session.method == Method.POST -> apiDelete(session)
             path == "api/rename" && session.method == Method.POST -> apiRename(session)
             path == "api/clipboard" && session.method == Method.GET -> apiClipboardGet()
@@ -85,6 +94,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/system" && session.method == Method.GET -> apiSystem()
             path == "api/zip" && session.method == Method.GET -> apiZip(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
+            path == "send" -> serveSend()
+            path == "api/inbox" && session.method == Method.GET -> apiInboxGet(session)
+            path == "api/inbox" && session.method == Method.POST -> apiInboxPost(session)
             path == "api/exec" && session.method == Method.POST -> apiExec(session)
             path == "api/apps" && session.method == Method.GET -> apiApps()
             path == "api/launch" && session.method == Method.POST -> apiLaunch(session)
@@ -249,6 +261,51 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         return apiFolders(null)
     }
 
+    // ---------- backup ----------
+
+    private fun sourcesJson(): org.json.JSONArray {
+        val a = org.json.JSONArray()
+        Prefs.backupSources(ctx).forEach { a.put(it) }
+        return a
+    }
+
+    private fun apiBackup(session: IHTTPSession?): Response {
+        if (session == null || session.method == Method.GET) {
+            return json(JSONObject()
+                .put("enabled", Prefs.backupEnabled(ctx))
+                .put("intervalMin", Prefs.backupIntervalMin(ctx))
+                .put("sources", sourcesJson())
+                .put("lastMsg", Prefs.backupLastMsg(ctx))
+                .put("usb", Backup.usbRoot()?.path ?: JSONObject.NULL))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        if (j.has("enabled")) Prefs.setBackupEnabled(ctx, j.optBoolean("enabled"))
+        if (j.has("intervalMin")) {
+            Prefs.setBackupIntervalMin(ctx, j.optInt("intervalMin", 360))
+        }
+        if (j.has("sources")) {
+            val a = j.optJSONArray("sources")
+            val list = if (a != null) {
+                (0 until a.length()).map { a.optString(it) }
+            } else {
+                j.optString("sources").split(',', '、', '\n')
+            }
+            Prefs.setBackupSources(ctx, list.joinToString(","))
+        }
+        if (j.optBoolean("run")) {
+            val msg = try { Backup.run(ctx) } catch (e: Exception) {
+                "error: ${e.message}"
+            }
+            Prefs.setBackupLastRun(ctx, System.currentTimeMillis())
+            return json(JSONObject().put("ok", true).put("result", msg))
+        }
+        return json(JSONObject().put("ok", true)
+            .put("enabled", Prefs.backupEnabled(ctx))
+            .put("intervalMin", Prefs.backupIntervalMin(ctx))
+            .put("sources", sourcesJson()))
+    }
+
     // ---------- static files (assets/www) ----------
 
     private fun serveStatic(path: String): Response {
@@ -275,7 +332,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             "html", "htm" -> "text/html; charset=utf-8"
             "css" -> "text/css; charset=utf-8"
             "js", "mjs" -> "application/javascript; charset=utf-8"
-            "json" -> "application/json; charset=utf-8"
+            "json", "webmanifest" -> "application/json; charset=utf-8"
             "txt", "md" -> "text/plain; charset=utf-8"
             "png" -> "image/png"
             "jpg", "jpeg" -> "image/jpeg"
@@ -422,6 +479,295 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         }
     }
 
+    // ---------- multi-path zip download ----------
+
+    private fun apiZipMulti(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val arr = j.optJSONArray("paths") ?: return jsonError(Status.BAD_REQUEST, "paths required")
+        if (arr.length() == 0 || arr.length() > 50) {
+            return jsonError(Status.BAD_REQUEST, "paths must be 1-50")
+        }
+        val targets = mutableListOf<java.io.File>()
+        for (i in 0 until arr.length()) {
+            val p = arr.optString(i)
+            val f = try { FileOps.resolve(p) } catch (e: Exception) {
+                return jsonError(Status.BAD_REQUEST, "bad path: $p")
+            }
+            if (!f.exists()) return jsonError(Status.NOT_FOUND, "not found: $p")
+            targets.add(f)
+        }
+        val tmp = File(ctx.cacheDir, "dl_multi_${System.currentTimeMillis()}.zip")
+        return try {
+            ZipOutputStream(FileOutputStream(tmp).buffered()).use { zos ->
+                val buf = ByteArray(64 * 1024)
+                for (t in targets) {
+                    val baseName = t.name.ifBlank { "root" }
+                    if (t.isDirectory) {
+                        t.walkTopDown().forEach { f ->
+                            if (f == t) return@forEach
+                            val rel = "$baseName/" + f.relativeTo(t).path
+                                .replace(File.separatorChar, '/')
+                            if (f.isDirectory) {
+                                zos.putNextEntry(ZipEntry("$rel/"))
+                                zos.closeEntry()
+                            } else {
+                                zos.putNextEntry(ZipEntry(rel))
+                                f.inputStream().use { input ->
+                                    while (true) {
+                                        val n = input.read(buf)
+                                        if (n < 0) break
+                                        zos.write(buf, 0, n)
+                                    }
+                                }
+                                zos.closeEntry()
+                            }
+                        }
+                    } else {
+                        zos.putNextEntry(ZipEntry(baseName))
+                        t.inputStream().use { input ->
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                zos.write(buf, 0, n)
+                            }
+                        }
+                        zos.closeEntry()
+                    }
+                }
+            }
+            val name = "selected_${targets.size}.zip"
+            val r = newFixedLengthResponse(Status.OK, "application/zip",
+                FileInputStream(tmp), tmp.length())
+            r.addHeader("Content-Disposition",
+                "attachment; filename*=UTF-8''" + URLEncoder.encode(name, "UTF-8"))
+            tmp.delete()
+            r
+        } catch (e: Exception) {
+            tmp.delete()
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "zip failed")
+        }
+    }
+
+    // ---------- system stats (cpu/mem/temp/net) ----------
+
+    private var prevCpuBusy = -1L
+    private var prevCpuTotal = -1L
+    private var prevNetBytes = -1L
+    private var prevNetTime = 0L
+
+    private fun readProcStatCpu(): Pair<Long, Long>? {
+        return try {
+            val line = File("/proc/stat").readLines().firstOrNull { it.startsWith("cpu ") }
+                ?: return null
+            val v = line.trim().split(Regex("\\s+")).drop(1)
+                .mapNotNull { it.toLongOrNull() }
+            if (v.size < 8) return null
+            val idle = v[3] + v[4]
+            val busy = v[0] + v[1] + v[2] + v[5] + v[6] + v[7]
+            busy to (busy + idle)
+        } catch (e: Exception) { null }
+    }
+
+    private fun readNetBytes(): Long {
+        var sum = 0L
+        try {
+            File("/proc/net/dev").readLines().drop(2).forEach { l ->
+                val i = l.indexOf(':')
+                if (i < 0) return@forEach
+                val iface = l.substring(0, i).trim()
+                if (iface == "lo") return@forEach
+                val f = l.substring(i + 1).trim().split(Regex("\\s+"))
+                if (f.size >= 9) sum += (f[0].toLongOrNull() ?: 0) + (f[8].toLongOrNull() ?: 0)
+            }
+        } catch (e: Exception) {}
+        return sum
+    }
+
+    private fun readTempC(): Double? {
+        try {
+            var max = Double.NaN
+            File("/sys/class/thermal").listFiles()?.forEach { d ->
+                val t = File(d, "temp")
+                if (t.exists()) {
+                    val v = t.readText().trim().toDoubleOrNull() ?: return@forEach
+                    val c = if (v > 1000) v / 1000.0 else v
+                    if (c in 10.0..150.0 && (max.isNaN() || c > max)) max = c
+                }
+            }
+            return if (max.isNaN()) null else max
+        } catch (e: Exception) { return null }
+    }
+
+    private fun apiStats(): Response {
+        val now = System.currentTimeMillis()
+        val cpu = JSONObject()
+        readProcStatCpu()?.let { (busy, total) ->
+            if (prevCpuTotal >= 0 && total > prevCpuTotal) {
+                val dBusy = busy - prevCpuBusy
+                val dTotal = total - prevCpuTotal
+                cpu.put("pct", ((dBusy * 100.0) / dTotal).toInt())
+            }
+            prevCpuBusy = busy; prevCpuTotal = total
+        }
+        val mem = JSONObject()
+        try {
+            var total = 0L; var avail = 0L
+            File("/proc/meminfo").readLines().forEach { l ->
+                when {
+                    l.startsWith("MemTotal:") -> total = l.split(Regex("\\s+"))[1].toLong()
+                    l.startsWith("MemAvailable:") -> avail = l.split(Regex("\\s+"))[1].toLong()
+                }
+            }
+            if (total > 0) {
+                mem.put("totalMB", total / 1024)
+                mem.put("availMB", avail / 1024)
+                mem.put("pct", ((total - avail) * 100 / total).toInt())
+            }
+        } catch (e: Exception) {}
+        val net = JSONObject()
+        val nb = readNetBytes()
+        if (prevNetBytes >= 0 && now > prevNetTime) {
+            val dt = (now - prevNetTime) / 1000.0
+            net.put("kbps", (((nb - prevNetBytes) / 1024.0) / dt).toInt())
+        }
+        prevNetBytes = nb; prevNetTime = now
+        val temp = readTempC()
+        val o = JSONObject().put("cpu", cpu).put("mem", mem).put("net", net)
+        if (temp != null) o.put("tempC", (temp * 10).toInt() / 10.0)
+        return json(o)
+    }
+
+    // ---------- schedule power ----------
+
+    private fun apiSchedule(session: IHTTPSession?): Response {
+        if (session == null || session.method == Method.GET) {
+            return json(JSONObject()
+                .put("reboot", Prefs.schedReboot(ctx))
+                .put("dim", Prefs.schedDim(ctx)))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        if (j.has("reboot")) Prefs.setSchedReboot(ctx, j.optString("reboot"))
+        if (j.has("dim")) Prefs.setSchedDim(ctx, j.optString("dim"))
+        return json(JSONObject().put("ok", true)
+            .put("reboot", Prefs.schedReboot(ctx))
+            .put("dim", Prefs.schedDim(ctx)))
+    }
+
+    // ---------- wallpaper ----------
+
+    private fun apiWallpaper(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            if (param(session, "img") == "1") {
+                val f = File(ctx.filesDir, "wallpaper.jpg")
+                if (!f.exists()) return jsonError(Status.NOT_FOUND, "no wallpaper")
+                val head = ByteArray(4)
+                f.inputStream().use { it.read(head, 0, 4) }
+                val mime = if (head[0] == 0x89.toByte() && head[1] == 0x50.toByte())
+                    "image/png" else "image/jpeg"
+                return newFixedLengthResponse(Status.OK, mime,
+                    FileInputStream(f), f.length())
+            }
+            return json(JSONObject()
+                .put("hasImage", File(ctx.filesDir, "wallpaper.jpg").exists())
+                .put("color", Prefs.wallColor(ctx)))
+        }
+        // POST: 画像バイナリ or JSON {color|clear}
+        val ct = session.headers["content-type"] ?: ""
+        if (ct.contains("application/json")) {
+            val body = String(readBody(session), utf8)
+            val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+            if (j.optBoolean("clear")) {
+                Prefs.setWallImage(ctx, "")
+                Prefs.saveSettings(ctx, Prefs.deviceName(ctx), Prefs.serverPort(ctx),
+                    Prefs.authEnabled(ctx), Prefs.authUser(ctx), Prefs.authPass(ctx), -1)
+                File(ctx.filesDir, "wallpaper.jpg").delete()
+            } else if (j.has("color")) {
+                Prefs.setWallImage(ctx, "")
+                File(ctx.filesDir, "wallpaper.jpg").delete()
+                Prefs.saveSettings(ctx, Prefs.deviceName(ctx), Prefs.serverPort(ctx),
+                    Prefs.authEnabled(ctx), Prefs.authUser(ctx), Prefs.authPass(ctx),
+                    j.optInt("color", -1))
+            }
+            return json(JSONObject().put("ok", true))
+        }
+        // 画像アップロード（最大10MB）
+        val bytes = readBody(session)
+        if (bytes.size < 100 || bytes.size > 10 * 1024 * 1024) {
+            return jsonError(Status.BAD_REQUEST, "bad image size")
+        }
+        try {
+            val out = File(ctx.filesDir, "wallpaper.jpg")
+            FileOutputStream(out).use { it.write(bytes) }
+            Prefs.setWallImage(ctx, out.absolutePath)
+            return json(JSONObject().put("ok", true).put("size", bytes.size))
+        } catch (e: Exception) {
+            return jsonError(Status.INTERNAL_ERROR, e.message ?: "save failed")
+        }
+    }
+
+    // ---------- QR text inbox ----------
+
+    private val sendToken = java.util.UUID.randomUUID().toString()
+        .replace("-", "").take(20)
+    private val inbox = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
+
+    private fun sendUrl(): String = "http://${localIp()}:${port}/send?t=$sendToken"
+
+    private fun serveSend(): Response {
+        val html = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>テキスト送信</title>
+<style>body{font-family:sans-serif;max-width:480px;margin:24px auto;padding:0 12px}
+textarea{width:100%;height:140px;font-size:16px;padding:8px;box-sizing:border-box}
+button{font-size:18px;padding:10px 24px;margin-top:8px}</style></head><body>
+<h3>タブレットへテキスト送信</h3>
+<textarea id="t" placeholder="送信するテキスト"></textarea><br>
+<button onclick="send()">送信</button>
+<div id="r" style="margin-top:12px"></div>
+<script>
+async function send(){
+  const text=document.getElementById('t').value;
+  if(!text) return;
+  const r=await fetch('/api/inbox?t=$sendToken',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+  document.getElementById('r').textContent = r.ok ? '送信しました' : '失敗しました';
+  if(r.ok) document.getElementById('t').value='';
+}
+</script></body></html>"""
+        return newFixedLengthResponse(Status.OK, "text/html; charset=utf-8", html)
+    }
+
+    private fun apiInboxGet(session: IHTTPSession): Response {
+        val since = param(session, "since").toLongOrNull() ?: 0L
+        val arr = org.json.JSONArray()
+        inbox.filter { it.optLong("id", 0) > since }
+            .sortedBy { it.optLong("id", 0) }
+            .forEach { arr.put(it) }
+        return json(JSONObject().put("list", arr))
+    }
+
+    private fun apiInboxPost(session: IHTTPSession): Response {
+        if (param(session, "t") != sendToken) {
+            return jsonError(Status.FORBIDDEN, "bad token")
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val text = j.optString("text", "").trim()
+        if (text.isEmpty() || text.length > 10000) {
+            return jsonError(Status.BAD_REQUEST, "text required")
+        }
+        val id = System.currentTimeMillis()
+        inbox.add(JSONObject()
+            .put("id", id).put("text", text).put("at", id))
+        while (inbox.size > 100) inbox.removeAt(0)
+        try {
+            Quake.notify(ctx, "テキスト受信", text.take(80))
+        } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true).put("id", id))
+    }
+
     // ---------- QR code ----------
 
     private fun localIp(): String = try {
@@ -434,7 +780,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     } catch (e: Exception) { "127.0.0.1" }
 
     private fun apiQr(session: IHTTPSession): Response {
-        val url = "http://${localIp()}:${port}/"
+        val url = if (param(session, "what") == "send") sendUrl()
+            else "http://${localIp()}:${port}/"
         return try {
             val size = 400
             val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(

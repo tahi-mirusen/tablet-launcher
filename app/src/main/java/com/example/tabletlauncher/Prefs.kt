@@ -24,6 +24,13 @@ object Prefs {
     private const val KEY_QUAKE_ENABLED = "quake_enabled"
     private const val KEY_QUAKE_EEW_SOUND = "quake_eew_sound"
     private const val KEY_QUAKE_EEW_REGIONS = "quake_eew_regions"
+    private const val KEY_BACKUP_ENABLED = "backup_enabled"
+    private const val KEY_BACKUP_INTERVAL = "backup_interval_min"
+    private const val KEY_BACKUP_SOURCES = "backup_sources"
+    private const val KEY_BACKUP_LAST_RUN = "backup_last_run"
+    private const val KEY_BACKUP_LAST_MSG = "backup_last_msg"
+    private const val KEY_SCHED_REBOOT = "sched_reboot"
+    private const val KEY_SCHED_DIM = "sched_dim"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -123,6 +130,42 @@ object Prefs {
     fun quakeEewRegions(c: Context) = sp(c).getString(KEY_QUAKE_EEW_REGIONS, "") ?: ""
     fun setQuakeEewRegions(c: Context, v: String) {
         sp(c).edit().putString(KEY_QUAKE_EEW_REGIONS, v.take(500)).apply()
+    }
+
+    // USB自動バックアップ
+    fun backupEnabled(c: Context) = sp(c).getBoolean(KEY_BACKUP_ENABLED, false)
+    fun setBackupEnabled(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_BACKUP_ENABLED, v).apply()
+    }
+    fun backupIntervalMin(c: Context) = sp(c).getInt(KEY_BACKUP_INTERVAL, 360)
+    fun setBackupIntervalMin(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_BACKUP_INTERVAL, v.coerceIn(15, 10080)).apply()
+    }
+    fun backupSources(c: Context): List<String> {
+        val s = sp(c).getString(KEY_BACKUP_SOURCES, "") ?: ""
+        return s.split(',', '、', '\n', '\t').map { it.trim() }
+            .filter { it.startsWith("/") }
+    }
+    fun setBackupSources(c: Context, v: String) {
+        sp(c).edit().putString(KEY_BACKUP_SOURCES, v.take(2000)).apply()
+    }
+    fun backupLastRun(c: Context) = sp(c).getLong(KEY_BACKUP_LAST_RUN, 0L)
+    fun setBackupLastRun(c: Context, v: Long) {
+        sp(c).edit().putLong(KEY_BACKUP_LAST_RUN, v).apply()
+    }
+    fun backupLastMsg(c: Context) = sp(c).getString(KEY_BACKUP_LAST_MSG, "") ?: ""
+    fun setBackupLastMsg(c: Context, v: String) {
+        sp(c).edit().putString(KEY_BACKUP_LAST_MSG, v.take(500)).apply()
+    }
+
+    // スケジュール電源（自動再起動時刻 "HH:MM"、省電力時間帯 "HH:MM-HH:MM"。空=無効）
+    fun schedReboot(c: Context) = sp(c).getString(KEY_SCHED_REBOOT, "") ?: ""
+    fun setSchedReboot(c: Context, v: String) {
+        sp(c).edit().putString(KEY_SCHED_REBOOT, v.trim().take(5)).apply()
+    }
+    fun schedDim(c: Context) = sp(c).getString(KEY_SCHED_DIM, "") ?: ""
+    fun setSchedDim(c: Context, v: String) {
+        sp(c).edit().putString(KEY_SCHED_DIM, v.trim().take(11)).apply()
     }
 
     // 充電アラート閾値（残量%）。0=無効

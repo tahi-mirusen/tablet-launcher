@@ -3,16 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#263238">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>タブレットサーバー</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; overflow:hidden; }
   body { font-family: sans-serif; }
 
+  /* ===== dark theme ===== */
+  body.dark { filter: invert(0.88) hue-rotate(180deg); }
+  body.dark img, body.dark iframe, body.dark canvas, body.dark video {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
   /* ===== desktop ===== */
   #desktop {
     position:fixed; inset:0 0 48px 0;
     background: linear-gradient(160deg,#BBDEFB 0%,#E3F2FD 55%,#ECEFF1 100%);
+    background-size:cover; background-position:center;
   }
 
   /* desktop icons */
@@ -181,6 +190,13 @@
   button.mini.danger:hover { background:#ffebee; }
 
   /* ===== smartphone (portrait / narrow) ===== */
+  /* ===== toasts ===== */
+  #toasts { position:fixed; top:8px; right:8px; z-index:9999; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+  .toast { background:#263238; color:#fff; padding:8px 12px; border-radius:6px; font-size:12px; max-width:320px; box-shadow:0 2px 8px rgba(0,0,0,.4); animation:tin .25s ease; }
+  .toast b { color:#ffd54f; }
+  .toast.out { opacity:0; transition:opacity .4s; }
+  @keyframes tin { from { transform:translateX(20px); opacity:0; } to { transform:none; opacity:1; } }
+
   body.compact #desktop { bottom:56px; }
   body.compact #taskbar { height:56px; gap:2px; padding:0 4px; overflow-x:auto; }
   body.compact #taskbar .tb-btn { font-size:10px; padding:0 7px; height:30px; flex:none; }
@@ -231,8 +247,13 @@
     <div class="win-body">
       <div id="pathBar"></div>
       <div id="shareBar" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px"></div>
+      <div id="selBar" style="display:none;gap:8px;align-items:center;margin-bottom:6px;padding:4px 8px;background:#e3f2fd;border:1px solid #90caf9;border-radius:4px">
+        <span class="meta">選択: <b id="selCount">0</b>件</span>
+        <button class="act" onclick="zipSelected()">📦 選択をZIP</button>
+        <button class="ghost" onclick="clearSel()">解除</button>
+      </div>
       <table>
-        <thead><tr><th>名前</th><th>サイズ</th><th>更新日時</th><th></th></tr></thead>
+        <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th>名前</th><th>サイズ</th><th>更新日時</th><th></th></tr></thead>
         <tbody id="fileList"></tbody>
       </table>
     </div>
@@ -333,10 +354,26 @@
         <button class="ghost" onclick="loadProcs()">更新</button>
         <span class="meta">5秒ごと自動更新 / 「終了」はバックグラウンド強制終了＋su kill</span>
       </div>
+      <canvas id="statCanvas" style="width:100%;height:84px;background:#fafafa;border:1px solid #eceff1;margin-bottom:4px"></canvas>
+      <div class="meta" id="statText" style="margin-bottom:6px">CPU - | MEM - | NET - | 温度 -</div>
       <table style="flex:none">
         <thead><tr><th>プロセス</th><th>PID</th><th>メモリ</th><th>重要度</th><th></th></tr></thead>
         <tbody id="procList"></tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- テキスト受信ボックス -->
+  <div class="win" id="winInbox" style="left:240px;top:140px;width:460px;height:420px">
+    <div class="titlebar"><span class="t">INBOX テキスト受信</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winInbox')">□</button><button class="wbtn" onclick="closeWin('winInbox')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <button class="ghost" onclick="loadInbox()">更新</button>
+        <span class="meta">タスクバー「QR送信」のQRをスマホで読み取って送信できます</span>
+      </div>
+      <div id="inboxList" style="flex:1;overflow-y:auto"></div>
     </div>
   </div>
 
@@ -404,6 +441,54 @@
           <div class="meta" style="margin-top:4px">発表時にアラーム音量で約20秒鳴動。地域は地震予報区名の一部で指定（「千葉」なら千葉県全域が対象）。空欄なら全国のEEWで鳴る</div>
         </div>
         <div class="meta" style="margin-top:4px">P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知</div>
+      </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">スケジュール電源</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="meta">毎日</span>
+          <input id="schedReboot" type="time" style="padding:3px">
+          <span class="meta">に自動再起動</span>
+          <button class="ghost" onclick="clearReboot()">解除</button>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <span class="meta">省電力時間帯</span>
+          <input id="schedDimS" type="time" style="padding:3px">
+          <span class="meta">〜</span>
+          <input id="schedDimE" type="time" style="padding:3px">
+          <span class="meta">（画面輝度を下げます。日付またぎOK）</span>
+        </div>
+        <div style="margin-top:6px">
+          <button class="act" onclick="saveSchedule()">スケジュール保存</button>
+        </div>
+        <div class="meta" style="margin-top:4px">自動再起動はsu rebootを使用（要root）。省電力時間帯は画面輝度を20に下げ、終了時に元の輝度へ戻します</div>
+      </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">USB自動バックアップ</div>
+        <button class="ghost" id="backupBtn" onclick="toggleBackup()">バックアップ: 確認中...</button>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+          <span class="meta">間隔</span>
+          <input id="backupInt" type="number" min="15" max="10080" step="15" style="width:80px;padding:4px">
+          <span class="meta">分ごと（15〜10080）</span>
+        </div>
+        <div style="margin-top:6px">
+          <textarea id="backupSrc" rows="3" style="width:100%;padding:4px" placeholder="バックアップ元（1行1パス、例:&#10;/sdcard/DCIM&#10;/sdcard/Documents&#10;※USBメモリが挿さっている時だけ実行"></textarea>
+        </div>
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <button class="act" onclick="saveBackup()">保存</button>
+          <button class="ghost" onclick="runBackup()">今すぐ実行</button>
+        </div>
+        <div id="backupInfo" class="meta" style="margin-top:4px">USB: 確認中... / 最終実行: -</div>
+        <div class="meta" style="margin-top:4px">USBメモリ（/storage/XXXX-XXXX）が挿さっている時だけ動作。コピーは差分（新規・更新ファイルのみ）。フォルダ構造を維持してコピーします</div>
+      </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">壁紙</div>
+        <div class="meta" id="wallState">確認中...</div>
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <input type="file" id="wallFile" accept="image/*" onchange="uploadWallpaper(this)" style="display:none">
+          <button class="act" onclick="document.getElementById('wallFile').click()">画像を選択して設定</button>
+          <button class="ghost" onclick="clearWallpaper()">壁紙を解除</button>
+        </div>
+        <div class="meta" style="margin-top:4px">Web UIのデスクトップ背景とタブレットの壁紙の両方に適用されます（最大10MB）</div>
       </div>
       <div style="display:flex;gap:8px">
         <button class="act" onclick="saveSettings()">保存</button>
@@ -520,6 +605,29 @@
     </div>
   </div>
 
+  <!-- MCサーバー管理 -->
+  <div class="win" id="winMc" style="left:260px;top:80px;width:560px;height:540px">
+    <div class="titlebar" style="background:#33691e;color:#fff"><span class="t">MC サーバー管理</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winMc')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winMc')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column;padding:10px">
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex:none">
+        <span id="mcStatus" class="meta">状態: 確認中...</span>
+        <span style="flex:1"></span>
+        <button class="ghost" onclick="mcDo('start')">▶ 起動</button>
+        <button class="ghost" onclick="mcDo('stop')">■ 停止</button>
+        <button class="ghost" onclick="mcDo('restart')">↻ 再起動</button>
+        <button class="ghost" onclick="mcRefresh()">更新</button>
+      </div>
+      <pre id="mcLog" style="flex:1;min-height:0;background:#111;color:#9ccc65;font-family:monospace;font-size:11px;padding:8px;overflow:auto;white-space:pre-wrap;margin:0 0 8px"></pre>
+      <div style="display:flex;gap:6px;flex:none">
+        <input id="mcCmdIn" type="text" placeholder="サーバーコマンド（例: say hello, list, save-all）" style="flex:1" onkeydown="if(event.key==='Enter')mcSend()">
+        <button class="act" onclick="mcSend()">送信</button>
+      </div>
+      <div class="meta" style="margin-top:4px">/root/mcctl.sh 経由でAlpineシェルを操作。コンソール入力はFIFO経由でサーバーに届きます</div>
+    </div>
+  </div>
+
   <div class="win" id="winNotif" style="left:240px;top:140px;width:480px;height:500px">
     <div class="titlebar" style="background:#37474f;color:#fff"><span class="t">NT タブレット通知</span>
       <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winNotif')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winNotif')">×</button></div>
@@ -552,9 +660,13 @@
   <button class="tb-btn" onclick="openBrowser('')">WEB ブラウザ</button>
   <button class="tb-btn" onclick="openWin('winSettings');loadSettings()">設定</button>
   <button class="tb-btn" onclick="openPy()">PY Python</button>
+  <button class="tb-btn" onclick="openWin('winMc');mcRefresh()">MC サーバー</button>
   <button class="tb-btn" onclick="openNotif()">NT 通知</button>
   <button class="tb-btn" onclick="openVnc()">VNC</button>
   <button class="tb-btn" onclick="showQr()">QR</button>
+  <button class="tb-btn" onclick="showQr('send')">QR送信</button>
+  <button class="tb-btn" id="themeBtn" onclick="toggleTheme()" title="ダークテーマ">🌙</button>
+  <button class="tb-btn" onclick="openWin('winInbox');loadInbox()">INBOX 受信</button>
   <div class="sep"></div>
   <button class="tb-btn" onclick="openWin('winFiles');document.getElementById('upFile').click()">⬆ アップロード</button>
   <button class="tb-btn" onclick="newFolder()">＋ フォルダ</button>
@@ -575,8 +687,8 @@
 
 <div id="qrOverlay" class="overlay" onclick="if(event.target===this)closeQr()">
   <div class="box" style="align-items:center">
-    <div class="ttl">スマホからアクセス</div>
-    <img class="qr" src="/api/qrcode.png" alt="QR">
+    <div class="ttl" id="qrTitle">スマホからアクセス</div>
+    <img class="qr" id="qrImg" src="/api/qrcode.png" alt="QR">
     <div class="meta" id="qrUrl" style="margin-top:8px"></div>
     <div class="row"><button class="ghost" onclick="closeQr()">閉じる</button></div>
   </div>
@@ -660,7 +772,7 @@ async function loadFiles(path){
   tb.innerHTML = "";
   if(data.parent){
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="dir" onclick="loadFiles('${esc(data.parent)}')">.. (${esc((data.dir||"").split("/").filter(Boolean).pop()||"")})</td><td></td><td></td><td></td>`;
+    tr.innerHTML = `<td></td><td class="dir" onclick="loadFiles('${esc(data.parent)}')">.. (${esc((data.dir||"").split("/").filter(Boolean).pop()||"")})</td><td></td><td></td><td></td>`;
     tb.appendChild(tr);
   }
   (data.entries||[]).forEach(e=>{
@@ -683,11 +795,80 @@ async function loadFiles(path){
     const cell = e.dir
       ? `<td class="dir" onclick="loadFiles('${esc(e.path)}')">${name}/</td>`
       : `<td class="file">${name}</td>`;
-    tr.innerHTML = `${cell}<td class="meta">${e.dir?"":fmtSize(e.size)}</td><td class="meta">${fmtTime(e.mtime)}</td><td>${actions}</td>`;
+    tr.innerHTML = `<td><input type="checkbox" class="selc" value="${esc(e.apath)}"></td>`+
+      `${cell}<td class="meta">${e.dir?"":fmtSize(e.size)}</td><td class="meta">${fmtTime(e.mtime)}</td><td>${actions}</td>`;
     tb.appendChild(tr);
   });
+  updSel();
   loadSys();
 }
+
+/* ===== multi select ===== */
+function updSel(){
+  const boxes = document.querySelectorAll("#fileList .selc");
+  const n = document.querySelectorAll("#fileList .selc:checked").length;
+  document.getElementById("selBar").style.display = n ? "flex" : "none";
+  document.getElementById("selCount").textContent = n;
+  const all = document.getElementById("selAll");
+  all.checked = n > 0 && n === boxes.length;
+}
+function toggleSelAll(v){
+  document.querySelectorAll("#fileList .selc").forEach(c=>c.checked=v);
+  updSel();
+}
+function clearSel(){
+  document.querySelectorAll("#fileList .selc").forEach(c=>c.checked=false);
+  updSel();
+}
+async function zipSelected(){
+  const paths = [...document.querySelectorAll("#fileList .selc:checked")].map(c=>c.value);
+  if(!paths.length) return;
+  const r = await api("/api/zipmulti", {method:"POST",
+    headers:{"Content-Type":"application/json"}, body:JSON.stringify({paths})});
+  if(!r.ok){ alert("ZIP作成に失敗しました"); return; }
+  const blob = await r.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "selected_" + paths.length + ".zip";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ===== MC server ===== */
+async function mcExec(cmd){
+  try{
+    const r = await api("/api/exec", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({linux:true, cmd:cmd})});
+    const j = await r.json();
+    return j.out || "";
+  }catch(e){ return "(error)"; }
+}
+async function mcRefresh(){
+  const st = (await mcExec("sh /root/mcctl.sh status")).trim();
+  document.getElementById("mcStatus").textContent = "状態: " + (st || "?");
+  const log = await mcExec("sh /root/mcctl.sh log 100");
+  const el = document.getElementById("mcLog");
+  el.textContent = log;
+  el.scrollTop = el.scrollHeight;
+}
+async function mcDo(action){
+  document.getElementById("mcStatus").textContent = "状態: " + action + " 中...";
+  await mcExec("sh /root/mcctl.sh " + action);
+  setTimeout(mcRefresh, action === "start" ? 3000 : 800);
+}
+async function mcSend(){
+  const inp = document.getElementById("mcCmdIn");
+  const t = inp.value.trim();
+  if(!t) return;
+  inp.value = "";
+  const q = "'" + t.replace(/'/g, "'\\''") + "'";
+  await mcExec("sh /root/mcctl.sh cmd " + q);
+  setTimeout(mcRefresh, 800);
+}
+setInterval(()=>{
+  const w = document.getElementById("winMc");
+  if(w && w.classList.contains("open")) mcRefresh();
+}, 5000);
 
 /* ===== shared folders ===== */
 async function loadFolders(){
@@ -865,8 +1046,14 @@ function closePreview(){
   document.getElementById("previewOverlay").classList.remove("open");
   document.getElementById("previewFrame").src = "about:blank";
 }
-function showQr(){
-  document.getElementById("qrUrl").textContent = location.origin + "/";
+function showQr(mode){
+  const send = mode === "send";
+  document.getElementById("qrTitle").textContent =
+    send ? "スマホからテキスト送信" : "スマホからアクセス";
+  document.getElementById("qrImg").src =
+    "/api/qrcode.png" + (send ? "?what=send" : "");
+  document.getElementById("qrUrl").textContent = send ?
+    "読み取り → テキスト入力 → 送信（受信はINBOX）" : location.origin + "/";
   document.getElementById("qrOverlay").classList.add("open");
 }
 function closeQr(){
@@ -1090,8 +1277,53 @@ openWin = function(id){
     if(!procTimer) procTimer = setInterval(()=>{
       if(document.getElementById("winTask").style.display !== "none") loadProcs();
     }, 5000);
+    if(!statTimer) statTimer = setInterval(()=>{
+      if(document.getElementById("winTask").style.display !== "none") loadStats();
+    }, 2000);
+    loadStats();
   }
 };
+
+/* ===== system stats graph ===== */
+const statHist = {cpu:[], mem:[], temp:[]};
+let statTimer = null;
+async function loadStats(){
+  try{
+    const r = await api("/api/stats");
+    const j = await r.json();
+    const cpu = j.cpu?.pct ?? 0, mem = j.mem?.pct ?? 0;
+    const temp = j.tempC ?? 0;
+    statHist.cpu.push(cpu); statHist.mem.push(mem); statHist.temp.push(temp);
+    ["cpu","mem","temp"].forEach(k=>{ if(statHist[k].length>60) statHist[k].shift(); });
+    document.getElementById("statText").textContent =
+      `CPU ${cpu}% | MEM ${j.mem?.availMB??"-"}/${j.mem?.totalMB??"-"}MB空き | NET ↓${j.net?.kbps??0}KB/s | 温度 ${j.tempC??"-"}°C`;
+    drawStats();
+  }catch(e){}
+}
+function drawStats(){
+  const cv = document.getElementById("statCanvas");
+  if(!cv) return;
+  const w = cv.width = cv.clientWidth * devicePixelRatio;
+  const h = cv.height = cv.clientHeight * devicePixelRatio;
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0,0,w,h);
+  const series = [
+    {data:statHist.cpu, color:"#e53935", max:100, label:"CPU"},
+    {data:statHist.mem, color:"#1e88e5", max:100, label:"MEM"},
+    {data:statHist.temp, color:"#fb8c00", max:Math.max(60, ...(statHist.temp.length?statHist.temp:[0]))},
+  ];
+  series.forEach(s=>{
+    if(s.data.length<2) return;
+    ctx.strokeStyle = s.color; ctx.lineWidth = 1.5*devicePixelRatio;
+    ctx.beginPath();
+    s.data.forEach((v,i)=>{
+      const x = i/(59) * (w-4*devicePixelRatio) + 2*devicePixelRatio;
+      const y = h - 2*devicePixelRatio - Math.min(v/s.max,1)*(h-4*devicePixelRatio);
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  });
+}
 
 /* ===== browser bookmarks & settings ===== */
 const BM_KEY = "tbl_bm", START_KEY = "tbl_bm_start";
@@ -1123,6 +1355,127 @@ function loadSettings(){
   refreshPowerBtn();
   refreshBatt();
   refreshQuake();
+  loadSchedule();
+  loadBackup();
+  loadWallpaper();
+}
+
+/* ===== wallpaper ===== */
+let wallImgUrl = "";
+async function applyWallImage(){
+  const d = document.getElementById("desktop");
+  if(wallImgUrl){
+    d.style.backgroundImage = "url(" + wallImgUrl + ")";
+  }else{
+    d.style.backgroundImage = "";
+  }
+}
+async function loadWallpaper(){
+  try{
+    const j = await (await api("/api/wallpaper")).json();
+    document.getElementById("wallState").textContent =
+      j.hasImage ? "壁紙: 画像あり（Web＋タブレット共通）" : "壁紙: なし";
+    if(j.hasImage){
+      const r = await api("/api/wallpaper?img=1");
+      const b = await r.blob();
+      if(wallImgUrl) URL.revokeObjectURL(wallImgUrl);
+      wallImgUrl = URL.createObjectURL(b);
+      applyWallImage();
+    }
+  }catch(e){}
+}
+async function uploadWallpaper(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  input.value = "";
+  try{
+    const r = await api("/api/wallpaper", {method:"POST",
+      headers:{"Content-Type": f.type || "image/jpeg"}, body: f});
+    if(!r.ok){ alert("壁紙の設定に失敗しました"); return; }
+    await loadWallpaper();
+    alert("壁紙を設定しました（Web＋タブレット）");
+  }catch(e){ alert("壁紙の設定に失敗しました"); }
+}
+async function clearWallpaper(){
+  await api("/api/wallpaper", {method:"POST",
+    headers:{"Content-Type":"application/json"}, body:'{"clear":true}'});
+  wallImgUrl = "";
+  applyWallImage();
+  loadWallpaper();
+}
+
+/* ===== dark theme ===== */
+function applyTheme(){
+  document.body.classList.toggle("dark", localStorage.getItem("theme") === "dark");
+}
+function toggleTheme(){
+  const dark = !document.body.classList.contains("dark");
+  document.body.classList.toggle("dark", dark);
+  localStorage.setItem("theme", dark ? "dark" : "light");
+}
+applyTheme();
+
+/* ===== schedule power ===== */
+async function loadSchedule(){
+  try{
+    const j = await (await api("/api/schedule")).json();
+    document.getElementById("schedReboot").value = j.reboot || "";
+    const p = (j.dim || "").split("-");
+    document.getElementById("schedDimS").value = (p[0]||"").trim();
+    document.getElementById("schedDimE").value = (p[1]||"").trim();
+  }catch(e){}
+}
+async function saveSchedule(){
+  const rb = document.getElementById("schedReboot").value;
+  const s = document.getElementById("schedDimS").value;
+  const e = document.getElementById("schedDimE").value;
+  const dim = (s && e) ? (s + "-" + e) : "";
+  await api("/api/schedule", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({reboot: rb, dim: dim})});
+  alert("保存しました");
+}
+async function clearReboot(){
+  document.getElementById("schedReboot").value = "";
+  await api("/api/schedule", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({reboot: ""})});
+}
+
+/* ===== backup ===== */
+async function loadBackup(){
+  try{
+    const j = await (await api("/api/backup")).json();
+    const b = document.getElementById("backupBtn");
+    b.textContent = j.enabled ? "バックアップ: ON（タップでOFF）" : "バックアップ: OFF（タップでON）";
+    b.style.color = j.enabled ? "#2e7d32" : "";
+    document.getElementById("backupInt").value = j.intervalMin;
+    if (document.activeElement.id !== "backupSrc")
+      document.getElementById("backupSrc").value = (j.sources||[]).join("\n");
+    const last = j.lastMsg ? (" / 最終: " + j.lastMsg) : "";
+    document.getElementById("backupInfo").textContent =
+      "USB: " + (j.usb || "未接続") + last;
+  }catch(e){}
+}
+async function toggleBackup(){
+  let cur = false;
+  try{ cur = (await (await api("/api/backup")).json()).enabled; }catch(e){}
+  await api("/api/backup", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({enabled: !cur})});
+  loadBackup();
+}
+async function saveBackup(){
+  const intervalMin = parseInt(document.getElementById("backupInt").value)||360;
+  const sources = document.getElementById("backupSrc").value;
+  await api("/api/backup", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({intervalMin: intervalMin, sources: sources})});
+  alert("保存しました");
+  loadBackup();
+}
+async function runBackup(){
+  const r = await api("/api/backup", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({run: true})});
+  const j = await r.json();
+  alert("結果: " + (j.result || ""));
+  loadBackup();
 }
 async function refreshQuake(){
   try{
@@ -1523,6 +1876,82 @@ function tick(){
 tick(); setInterval(tick, 1000);
 setInterval(loadSys, 5000);
 
+/* ===== inbox (QR text receive) ===== */
+let inboxLast = 0;
+let inboxPrimed = false;
+async function loadInbox(){
+  try{
+    const j = await (await api("/api/inbox?since=0")).json();
+    const list = (j.list||[]).slice().reverse();
+    document.getElementById("inboxList").innerHTML = list.map(m=>
+      `<div style="border:1px solid #eceff1;border-radius:6px;padding:8px;margin-bottom:6px">`+
+      `<div class="meta">${new Date(m.at).toLocaleString()}</div>`+
+      `<div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(m.text)}</div></div>`
+    ).join("") || `<div class="meta">まだ何も届いていません</div>`;
+    list.forEach(m=>{ inboxLast = Math.max(inboxLast, m.id||0); });
+    inboxPrimed = true;
+  }catch(e){}
+}
+async function pollInbox(){
+  try{
+    const j = await (await api("/api/inbox?since="+inboxLast)).json();
+    const list = j.list||[];
+    if(!inboxPrimed){
+      list.forEach(m=>{ inboxLast = Math.max(inboxLast, m.id||0); });
+      inboxPrimed = true;
+      return;
+    }
+    list.forEach(m=>{
+      inboxLast = Math.max(inboxLast, m.id||0);
+      toast("テキスト受信", (m.text||"").slice(0,80));
+      if(document.getElementById("winInbox").style.display !== "none") loadInbox();
+    });
+  }catch(e){}
+}
+
+/* ===== web push toasts (poll notifications & quake) ===== */
+const pushSeen = {notif:0, quake:""};
+function toast(title, body){
+  const box = document.getElementById("toasts");
+  if(!box) return;
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = "<b>" + esc(title) + "</b><div>" + esc(body) + "</div>";
+  box.appendChild(t);
+  setTimeout(()=>{ t.classList.add("out"); setTimeout(()=>t.remove(), 450); }, 6000);
+}
+async function pollPush(){
+  try{
+    const n = await (await api("/api/notif")).json();
+    const l = (n.list||[])[0];
+    if(l){
+      const t = l.time || 0;
+      if(pushSeen.notif === 0){ pushSeen.notif = t; }
+      else if(t > pushSeen.notif){
+        pushSeen.notif = t;
+        toast("通知", (l.title||"") + " — " + (l.text||l.sub||"").slice(0,80));
+      }
+    }
+  }catch(e){}
+  try{
+    const q = await (await api("/api/quake/history")).json();
+    const h = (q.history||[])[0];
+    if(h && h.at){
+      if(!pushSeen.quake){ pushSeen.quake = h.at; }
+      else if(h.at !== pushSeen.quake){
+        pushSeen.quake = h.at;
+        toast("地震情報",
+          (h.ttl||"") + " " + (h.anm||"") +
+          (h.maxi ? " 震度"+h.maxi : "") + (h.mag ? " M"+h.mag : ""));
+      }
+    }
+  }catch(e){}
+}
+setInterval(pollPush, 15000);
+pollPush();
+setInterval(pollInbox, 5000);
+pollInbox();
+
 /* smartphone compact mode */
 function applyCompact(){
   document.body.classList.toggle("compact", innerWidth < 720 || innerHeight < 500);
@@ -1534,7 +1963,9 @@ applyCompact();
 openWin("winFiles");
 loadFiles("");
 loadClip();
+loadWallpaper();
 loadShortcuts();
 </script>
+<div id="toasts"></div>
 </body>
 </html>

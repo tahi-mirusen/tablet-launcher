@@ -41,6 +41,10 @@ class ServerService : Service() {
     @Volatile private var battAlerted = false
     private var quakeThread: Thread? = null
     private var p2pThread: Thread? = null
+    private var schedThread: Thread? = null
+    private var schedLastKey = ""
+    private var dimmed = false
+    private var savedBrightness = -1
     private val quakeSeen = HashSet<String>()
     private val quakeDetailSent = HashSet<String>()
     @Volatile private var quakeSeeded = false
@@ -59,6 +63,54 @@ class ServerService : Service() {
         startBatteryMonitor()
         startQuakeMonitor()
         startP2PQuake()
+        startScheduler()
+    }
+
+    // スケジュール電源：自動再起動 / 省電力時間帯（画面輝度を下げる）
+    private fun startScheduler() {
+        schedThread = Thread {
+            while (true) {
+                try { tickSchedule() } catch (e: Exception) { }
+                try { Thread.sleep(30_000) } catch (e: InterruptedException) { break }
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    private fun su(cmd: String): String {
+        return try {
+            val p = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+            p.inputStream.bufferedReader().readText().trim()
+        } catch (e: Exception) { "" }
+    }
+
+    private fun tickSchedule() {
+        val sdf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+        val dayFmt = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+        val now = sdf.format(java.util.Date())
+        val day = dayFmt.format(java.util.Date())
+        val reboot = Prefs.schedReboot(this).trim()
+        if (reboot.isNotEmpty() && reboot == now && schedLastKey != "R$day") {
+            schedLastKey = "R$day"
+            su("reboot")
+            return
+        }
+        val dim = Prefs.schedDim(this).trim()
+        val inWindow = if (dim.contains("-")) {
+            val p = dim.split("-", limit = 2)
+            val s = p[0].trim(); val e = p[1].trim()
+            if (s.length == 5 && e.length == 5) {
+                if (s <= e) now >= s && now <= e else now >= s || now <= e
+            } else false
+        } else false
+        if (inWindow && !dimmed) {
+            dimmed = true
+            val cur = su("settings get system screen_brightness").toIntOrNull() ?: -1
+            savedBrightness = if (cur > 0) cur else 128
+            su("settings put system screen_brightness 20")
+        } else if (!inWindow && dimmed) {
+            dimmed = false
+            if (savedBrightness > 0) su("settings put system screen_brightness $savedBrightness")
+        }
     }
 
     // P2P地震情報 WebSocket（高速検知。切断時は自動再接続）
@@ -176,6 +228,7 @@ class ServerService : Service() {
                         battAlerted = true
                         Battery.notify(this, level)
                     }
+                    Backup.tick(this)
                 } catch (e: Exception) { }
                 try { Thread.sleep(60_000) } catch (e: InterruptedException) { break }
             }
@@ -292,6 +345,12 @@ class ServerService : Service() {
         battThread = null
         quakeThread?.interrupt()
         quakeThread = null
+        schedThread?.interrupt()
+        schedThread = null
+        if (dimmed && savedBrightness > 0) {
+            try { su("settings put system screen_brightness $savedBrightness") } catch (e: Exception) { }
+        }
+        dimmed = false
         p2pThread?.interrupt()
         p2pThread = null
         try { server?.stop() } catch (e: Exception) { }
