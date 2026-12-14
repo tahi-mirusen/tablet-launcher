@@ -76,6 +76,40 @@
              overflow:hidden; text-overflow:ellipsis; max-width:40vw; }
   #clock { font-size:12px; color:#212121; font-weight:600; min-width:80px; text-align:right; }
 
+  /* ===== windows-style taskbar ===== */
+  #tbStart { font-weight:700; }
+  #tbBtns {
+    flex:1; display:flex; align-items:center; gap:6px;
+    overflow-x:auto; scrollbar-width:none; justify-content:center; min-width:0;
+  }
+  #tbBtns::-webkit-scrollbar { display:none; }
+  #sysInfo { margin-left:0; }
+
+  /* ===== start menu ===== */
+  #startMenu {
+    position:fixed; left:50%; transform:translateX(-50%); bottom:54px;
+    width:min(600px,94vw); max-height:70vh; overflow-y:auto;
+    background:#fff; border:1px solid #90a4ae; border-radius:10px;
+    box-shadow:0 10px 40px rgba(0,0,0,.4); z-index:600;
+    padding:14px; display:none;
+  }
+  #startMenu.open { display:block; }
+  #smSearch { margin-bottom:12px; }
+  #smSearch input {
+    width:100%; padding:9px 12px; font-size:14px;
+    border:1px solid #b0bec5; border-radius:6px; outline:none;
+  }
+  #smSearch input:focus { border-color:#1e88e5; box-shadow:0 0 0 2px #bbdefb; }
+  #smGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:6px; }
+  .sm-tile {
+    display:flex; flex-direction:column; align-items:center; gap:5px;
+    padding:10px 4px; border-radius:8px; cursor:pointer; border:none; background:none;
+  }
+  .sm-tile:hover { background:#e3f2fd; }
+  .sm-tile img { width:42px; height:42px; }
+  .sm-tile span { font-size:11px; color:#212121; text-align:center; }
+  #smEmpty { text-align:center; color:#78909c; padding:20px; display:none; }
+
   /* ===== shared controls ===== */
   button.act {
     background:#0078D7; color:#fff; border:0; border-radius:3px;
@@ -662,6 +696,8 @@
 </div>
 
 <div id="taskbar">
+  <button class="tb-btn" id="tbStart" onclick="toggleStart()">⊞ スタート</button>
+  <div id="tbBtns">
   <button class="tb-btn" id="tbFiles" onclick="openWin('winFiles')">▣ ファイル</button>
   <button class="tb-btn" id="tbMemo" onclick="openWin('winClip')">✎ メモ</button>
   <button class="tb-btn" id="tbTerm" onclick="openWin('winTerm')">>_ 端末</button>
@@ -684,8 +720,15 @@
   <div class="sep"></div>
   <button class="tb-btn" id="tbUpload" onclick="openWin('winFiles');document.getElementById('upFile').click()">⬆ アップロード</button>
   <button class="tb-btn" id="tbFolder" onclick="newFolder()">＋ フォルダ</button>
+  </div>
   <span id="sysInfo"></span>
   <span id="clock"></span>
+</div>
+
+<div id="startMenu">
+  <div id="smSearch"><input id="smQ" type="text" placeholder="🔍 アプリや機能を検索..." oninput="smFilter()"></div>
+  <div id="smGrid"></div>
+  <div id="smEmpty">見つかりません</div>
 </div>
 <input type="file" id="upFile" multiple style="display:none" onchange="uploadFiles(this)">
 <div id="upFillWrap"><div id="upFill"></div></div>
@@ -1448,7 +1491,7 @@ function applyTbLayout(){
     `<button class="tb-btn" style="padding:0 5px" title="削除" onclick="delTbCustom(${i})">×</button>`
   ).join("");
   frag.appendChild(custom);
-  bar.insertBefore(frag, sep);
+  sep.parentNode.insertBefore(frag, sep);
 }
 function renderTbEdit(){
   const l = tbLayout();
@@ -1501,6 +1544,79 @@ function delTbCustom(i){
   (l.custom||[]).splice(i,1);
   saveTbLayout(l); applyTbLayout(); renderTbEdit();
 }
+
+/* ===== start menu ===== */
+const SM_ITEMS = [
+  ["file","ファイル","openWin('winFiles')"],
+  ["memo","共有メモ","openWin('winClip')"],
+  ["term","ターミナル","openWin('winTerm')"],
+  ["linux","Linux","openLinux()"],
+  ["console","コンソール","openConsole()"],
+  ["apps","アプリ","openWin('winApps');loadApps()"],
+  ["screen","画面","openWin('winScreen');startScreen()"],
+  ["task","タスク","openWin('winTask');loadProcs()"],
+  ["browser","ブラウザ","openBrowser('')"],
+  ["settings","設定","openWin('winSettings');loadSettings()"],
+  ["python","Python","openPy()"],
+  ["mc","MCサーバー","openWin('winMc');mcRefresh()"],
+  ["notif","通知","openNotif()"],
+  ["inbox","受信ボックス","openWin('winInbox');loadInbox()"],
+  ["vnc","VNC","openVnc()"],
+  ["qr","QRコード","showQr()"],
+  ["qr","QR送信","showQr('send')"],
+  ["quake","地震監視","openQuake()"],
+];
+function smRun(act){
+  closeStart();
+  try{ new Function(act)(); }catch(e){ console.log(e); }
+}
+function renderStart(){
+  const grid = document.getElementById("smGrid");
+  const customs = (tbLayout().custom||[]);
+  grid.innerHTML = SM_ITEMS.map(it=>
+    `<button class="sm-tile" data-name="${esc(it[1])}">`+
+    `<img src="icons/${it[0]}.svg" alt="">`+
+    `<span>${esc(it[1])}</span></button>`
+  ).join("") + customs.map((c,i)=>
+    `<button class="sm-tile" data-name="${esc(c.label)}">`+
+    `<img src="icons/browser.svg" alt="">`+
+    `<span>${esc(c.label)}</span></button>`
+  ).join("");
+  grid.querySelectorAll(".sm-tile").forEach((t,i)=>{
+    const total = SM_ITEMS.length;
+    t.onclick = ()=>{
+      if(i < total) smRun(SM_ITEMS[i][2]);
+      else {
+        const c = customs[i-total];
+        if(c){ closeStart(); openBrowser(c.url); }
+      }
+    };
+  });
+  document.getElementById("smQ").value = "";
+  smFilter();
+}
+function smFilter(){
+  const q = (document.getElementById("smQ").value||"").toLowerCase();
+  let visible = 0;
+  document.querySelectorAll("#smGrid .sm-tile").forEach(t=>{
+    const hit = !q || (t.dataset.name||"").toLowerCase().includes(q);
+    t.style.display = hit ? "" : "none";
+    if(hit) visible++;
+  });
+  document.getElementById("smEmpty").style.display = visible ? "none" : "block";
+}
+function toggleStart(){
+  const m = document.getElementById("startMenu");
+  const open = !m.classList.contains("open");
+  if(open) renderStart();
+  m.classList.toggle("open", open);
+}
+function closeStart(){ document.getElementById("startMenu").classList.remove("open"); }
+document.addEventListener("click", e=>{
+  const m = document.getElementById("startMenu");
+  if(m.classList.contains("open") && !m.contains(e.target) && e.target.id !== "tbStart") closeStart();
+});
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeStart(); });
 
 /* ===== dark theme ===== */
 function applyTheme(){
