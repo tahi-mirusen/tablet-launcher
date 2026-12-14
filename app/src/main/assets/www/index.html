@@ -230,6 +230,7 @@
     </div>
     <div class="win-body">
       <div id="pathBar"></div>
+      <div id="shareBar" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px"></div>
       <table>
         <thead><tr><th>名前</th><th>サイズ</th><th>更新日時</th><th></th></tr></thead>
         <tbody id="fileList"></tbody>
@@ -389,6 +390,18 @@
         <div id="quakeLast" class="meta" style="margin-top:2px">最終検知: -</div>
         <div style="margin-top:6px">
           <button class="ghost" onclick="testQuake()">テスト通知を送る</button>
+        </div>
+        <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #90a4ae">
+          <div style="font-weight:600;margin-bottom:4px">緊急地震速報（EEW）警報音</div>
+          <button class="ghost" id="eewBtn" onclick="toggleEew()">EEW警報音: 確認中...</button>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <input id="eewRegions" type="text" placeholder="対象地域（例: 千葉,神奈川。空欄=全国）" style="flex:1;padding:4px">
+            <button class="ghost" onclick="saveEewRegions()">保存</button>
+          </div>
+          <div style="margin-top:6px">
+            <button class="ghost" onclick="testEew()">警報音テスト</button>
+          </div>
+          <div class="meta" style="margin-top:4px">発表時にアラーム音量で約20秒鳴動。地域は地震予報区名の一部で指定（「千葉」なら千葉県全域が対象）。空欄なら全国のEEWで鳴る</div>
         </div>
         <div class="meta" style="margin-top:4px">P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知</div>
       </div>
@@ -635,15 +648,16 @@ document.querySelectorAll(".win").forEach(w=>{
 /* ===== files ===== */
 async function loadFiles(path){
   currentPath = path;
-  document.getElementById("pathBar").textContent = "/sdcard/" + (path||"");
+  document.getElementById("pathBar").textContent = path ? path : "（共有フォルダ）";
+  loadFolders();
   const r = await api("/api/files?path="+encodeURIComponent(path));
   const data = await r.json();
+  document.getElementById("pathBar").textContent = data.dir || ("/sdcard/" + (path||""));
   const tb = document.getElementById("fileList");
   tb.innerHTML = "";
-  if(path){
-    const parent = path.split("/").slice(0,-1).join("/");
+  if(data.parent){
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="dir" onclick="loadFiles('${esc(parent)}')">.. (${esc(path.split("/").pop())})</td><td></td><td></td><td></td>`;
+    tr.innerHTML = `<td class="dir" onclick="loadFiles('${esc(data.parent)}')">.. (${esc((data.dir||"").split("/").filter(Boolean).pop()||"")})</td><td></td><td></td><td></td>`;
     tb.appendChild(tr);
   }
   (data.entries||[]).forEach(e=>{
@@ -654,6 +668,7 @@ async function loadFiles(path){
     let actions;
     if(e.dir){
       actions = `<a href="/api/zip?path=${encodeURIComponent(e.path)}">ZIP</a>` +
+        ` <a href="#" onclick="addShare('${esc(e.apath)}');return false">共有</a>` +
         ` <a href="#" style="color:#e53935" onclick="delFile('${esc(e.path)}','${name}');return false">削除</a>`;
     } else {
       actions = `<a href="#" onclick="previewFile('${esc(e.path)}','${name}');return false">表示</a>` +
@@ -669,6 +684,41 @@ async function loadFiles(path){
     tb.appendChild(tr);
   });
   loadSys();
+}
+
+/* ===== shared folders ===== */
+async function loadFolders(){
+  try{
+    const j = await (await api("/api/folders")).json();
+    const bar = document.getElementById("shareBar");
+    bar.innerHTML = (j.folders||[]).map(f=>
+      `<span class="ghost" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer" `+
+      `onclick="loadFiles('${esc(f.path)}')" title="${esc(f.path)}">`+
+      `${esc(f.name)}${f.primary?' ★':''}`+
+      `<a href="#" style="color:#e53935" onclick="event.stopPropagation();removeShare('${esc(f.path)}');return false">×</a>`+
+      `</span>`
+    ).join("") +
+      `<span class="ghost" style="padding:2px 8px;font-size:11px;cursor:pointer" onclick="addSharePrompt()">＋ 共有追加</span>`;
+  }catch(e){}
+}
+async function addShare(path){
+  await api("/api/folders", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({add: path})});
+  loadFolders();
+}
+async function removeShare(path){
+  if(!confirm("共有を解除しますか？\n" + path)) return;
+  await api("/api/folders", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({remove: path})});
+  loadFolders();
+}
+async function addSharePrompt(){
+  const p = prompt("共有するフォルダのパスを入力\n（例: /sdcard/Download, /sdcard/mcserver）");
+  if(!p) return;
+  const r = await api("/api/folders", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({add: p.trim()})});
+  if(!r.ok){ alert("フォルダが見つかりません: " + p); return; }
+  loadFolders();
 }
 
 async function loadSys(){
@@ -1077,6 +1127,13 @@ async function refreshQuake(){
     const b = document.getElementById("quakeBtn");
     b.textContent = j.enabled ? "地震通知: ON（タップでOFF）" : "地震通知: OFF（タップでON）";
     b.style.color = j.enabled ? "#c62828" : "";
+    const eb = document.getElementById("eewBtn");
+    if (eb) {
+      eb.textContent = j.eewSound ? "EEW警報音: ON（タップでOFF）" : "EEW警報音: OFF（タップでON）";
+      eb.style.color = j.eewSound ? "#c62828" : "";
+      const er = document.getElementById("eewRegions");
+      if (er && document.activeElement !== er) er.value = j.eewRegions || "";
+    }
     const l = j.last;
     const ws = j.ws ? "WebSocket接続中" : "WebSocket未接続（ポーリング監視中）";
     document.getElementById("quakeWs").textContent = ws;
@@ -1098,6 +1155,22 @@ async function toggleQuake(){
 }
 async function testQuake(){
   await api("/api/quake/test", {method:"POST"});
+}
+async function toggleEew(){
+  let cur = true;
+  try{ cur = (await (await api("/api/quake")).json()).eewSound !== false; }catch(e){}
+  await api("/api/quake", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({eewSound: !cur})});
+  refreshQuake();
+}
+async function saveEewRegions(){
+  const v = document.getElementById("eewRegions").value;
+  await api("/api/quake", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({eewRegions: v})});
+  refreshQuake();
+}
+async function testEew(){
+  await api("/api/quake/eewtest", {method:"POST"});
 }
 function openQuake(){ openWin("winQuake"); loadQuake(); }
 function openNotif(){ openWin("winNotif"); loadNotif(); }

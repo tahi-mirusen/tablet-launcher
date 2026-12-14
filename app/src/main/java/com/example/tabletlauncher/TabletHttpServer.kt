@@ -76,6 +76,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/file" && session.method == Method.GET -> apiDownload(session)
             path == "api/file" && session.method == Method.POST -> apiSave(session)
             path == "api/mkdir" && session.method == Method.POST -> apiMkdir(session)
+            path == "api/folders" -> apiFolders(session)
             path == "api/delete" && session.method == Method.POST -> apiDelete(session)
             path == "api/rename" && session.method == Method.POST -> apiRename(session)
             path == "api/clipboard" && session.method == Method.GET -> apiClipboardGet()
@@ -110,6 +111,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/quake" -> apiQuake(session)
             path == "api/quake/history" -> apiQuakeHistory()
             path == "api/quake/test" && session.method == Method.POST -> apiQuakeTest()
+            path == "api/quake/eewtest" && session.method == Method.POST -> apiQuakeEewTest()
             path == "api/notif" -> apiNotif(session)
             path == "api/notif/clear" && session.method == Method.POST -> apiNotifClear()
             path == "api/notif/open" && session.method == Method.POST -> apiNotifOpen()
@@ -184,11 +186,65 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             entries.put(JSONObject()
                 .put("name", e.name)
                 .put("path", e.path)
+                .put("apath", e.apath)
                 .put("dir", e.isDir)
                 .put("size", e.size)
                 .put("mtime", e.mtime))
         }
-        return json(JSONObject().put("path", relPath(session)).put("entries", entries))
+        // 表示用の絶対パスと、共有フォルダ内にある親ディレクトリ（なければ null）
+        val dirF = try { FileOps.resolve(relPath(session)) } catch (e: Exception) { null }
+        val dirAbs = dirF?.path ?: ""
+        val parent = dirF?.parentFile?.takeIf { p ->
+            FileOps.roots.any { r -> p.path == r.path || p.path.startsWith(r.path + File.separator) }
+        }?.path
+        return json(JSONObject()
+            .put("path", relPath(session))
+            .put("dir", dirAbs)
+            .put("parent", parent ?: JSONObject.NULL)
+            .put("entries", entries))
+    }
+
+    // ---------- shared folders ----------
+
+    private fun apiFolders(session: IHTTPSession?): Response {
+        if (session == null || session.method == Method.GET) {
+            val arr = JSONArray()
+            FileOps.roots.forEach { r ->
+                arr.put(JSONObject()
+                    .put("path", r.path)
+                    .put("name", r.name.ifBlank { r.path })
+                    .put("primary", r.path == FileOps.root.path))
+            }
+            return json(JSONObject().put("folders", arr))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        var folders = Prefs.sharedFolders(ctx).toMutableList()
+        fun canon(p: String) = runCatching { java.io.File(p).canonicalFile.path }
+            .getOrDefault(p.trim())
+        if (j.has("add")) {
+            val p = j.optString("add").trim()
+            val f = runCatching { java.io.File(p).canonicalFile }.getOrNull()
+            if (f == null || !f.isDirectory) {
+                return jsonError(Status.BAD_REQUEST, "not a directory")
+            }
+            if (!folders.contains(f.path)) folders.add(f.path)
+        } else if (j.has("remove")) {
+            val p = j.optString("remove").trim()
+            val c = canon(p)
+            folders.removeAll { it == p || it == c }
+        } else if (j.has("folders")) {
+            val a = j.optJSONArray("folders") ?: JSONArray()
+            folders = (0 until a.length()).map { canon(a.optString(it)) }
+                .filter { it.isNotBlank() }.distinct().toMutableList()
+        }
+        // 実在するディレクトリのみ残す
+        folders = folders.filter {
+            runCatching { java.io.File(it).isDirectory }.getOrDefault(false)
+        }.toMutableList()
+        Prefs.setSharedFolders(ctx, folders)
+        FileOps.applyRoot(ctx)
+        return apiFolders(null)
     }
 
     // ---------- static files (assets/www) ----------
@@ -896,15 +952,30 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         if (session == null || session.method == Method.GET) {
             val j = JSONObject()
                 .put("enabled", Prefs.quakeEnabled(ctx))
+                .put("eewSound", Prefs.quakeEewSound(ctx))
+                .put("eewRegions", Prefs.quakeEewRegions(ctx))
                 .put("ws", P2P.connected)
                 .put("last", Quake.lastReport ?: JSONObject.NULL)
                 .put("recent", Quake.recentReports)
             return json(j)
         }
         val body = String(readBody(session), utf8)
-        val enabled = try { JSONObject(body).optBoolean("enabled", true) } catch (e: Exception) { true }
-        Prefs.setQuakeEnabled(ctx, enabled)
-        return json(JSONObject().put("ok", true).put("enabled", enabled))
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        if (j.has("enabled")) {
+            val enabled = j.optBoolean("enabled", true)
+            Prefs.setQuakeEnabled(ctx, enabled)
+        }
+        if (j.has("eewSound")) {
+            Prefs.setQuakeEewSound(ctx, j.optBoolean("eewSound", true))
+        }
+        if (j.has("eewRegions")) {
+            Prefs.setQuakeEewRegions(ctx, j.optString("eewRegions"))
+        }
+        return json(JSONObject()
+            .put("ok", true)
+            .put("enabled", Prefs.quakeEnabled(ctx))
+            .put("eewSound", Prefs.quakeEewSound(ctx))
+            .put("eewRegions", Prefs.quakeEewRegions(ctx)))
     }
 
     private fun apiQuakeHistory(): Response {
@@ -914,6 +985,13 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     private fun apiQuakeTest(): Response {
         Quake.notify(ctx, "地震速報テスト",
             "震度1以上の地震を検知するとこのように通知されます（テスト）")
+        return json(JSONObject().put("ok", true))
+    }
+
+    private fun apiQuakeEewTest(): Response {
+        Quake.eewNotify(ctx, "緊急地震速報 — 震度7（テスト）",
+            "テスト：対象地域のEEW発表時はこの警報＋アラーム音が鳴ります")
+        Quake.eewAlarm(ctx)
         return json(JSONObject().put("ok", true))
     }
 

@@ -97,6 +97,7 @@ object P2P {
         val areas = msg.optJSONArray("areas")
 
         if (cancelled) {
+            Quake.stopEewAlarm()
             if (remember(eewNotified, key + ":cancel")) {
                 Quake.notify(ctx, "緊急地震速報 取消", "${eq?.optJSONObject("hypocenter")?.optString("name") ?: ""} のEEWが取消されました")
             }
@@ -120,8 +121,12 @@ object P2P {
             .put("at", eq.optString("arrivalTime", ""))
             .put("anm", name).put("mag", if (mag >= 0) mag else "")
             .put("maxi", scaleText(maxTo)).put("ttl", "緊急地震速報").put("src", "p2p"))
-        Quake.notify(ctx, "緊急地震速報 — $shindo",
-            "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  最大予測$shindo")
+        val eewTitle = "緊急地震速報 — $shindo"
+        val eewText = "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  最大予測$shindo"
+        Quake.eewNotify(ctx, eewTitle, eewText)
+        if (Prefs.quakeEewSound(ctx) && Quake.eewRegionMatch(ctx, areas)) {
+            Quake.eewAlarm(ctx)
+        }
     }
 
     // 552: 津波予報

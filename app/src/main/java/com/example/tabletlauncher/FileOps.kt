@@ -7,37 +7,65 @@ import java.util.Date
 import java.util.Locale
 
 object FileOps {
-    // 設定で変更可能なルート。アプリ起動時/設定変更時に applyRoot() で反映する。
+    // 共有フォルダ（複数）。アプリ起動時/設定変更時に applyRoot() で反映する。
     @Volatile
-    var rootOverride: File? = null
+    private var rootList: List<File>? = null
 
+    /** 共有フォルダ一覧（未設定時は内蔵ストレージ） */
+    val roots: List<File>
+        get() = rootList ?: listOf(Environment.getExternalStorageDirectory())
+
+    /** 先頭の共有フォルダ（相対パスの基準） */
     val root: File
-        get() = rootOverride ?: Environment.getExternalStorageDirectory()
+        get() = roots.first()
 
     fun applyRoot(c: android.content.Context) {
-        val p = Prefs.storageRoot(c)
-        rootOverride = if (p.isBlank()) null else runCatching { File(p).canonicalFile }.getOrNull()
+        val shared = Prefs.sharedFolders(c)
+        val paths = if (shared.isNotEmpty()) shared
+        else listOf(Prefs.storageRoot(c).ifBlank {
+            Environment.getExternalStorageDirectory().absolutePath
+        })
+        val list = paths.mapNotNull { p ->
+            runCatching { File(p).canonicalFile }.getOrNull()
+                ?.takeIf { it.isDirectory }
+        }.distinct()
+        rootList = list.ifEmpty { null }
     }
 
+    /**
+     * 相対パスは先頭の共有フォルダ基準、"/"始まりは絶対パスとして
+     * いずれかの共有フォルダ配下かを検証する。
+     */
     fun resolve(rel: String): File {
-        val base = root.canonicalFile
-        val f = if (rel.isBlank()) base else File(base, rel)
+        val f = if (rel.startsWith("/")) File(rel) else File(root, rel)
         val canon = f.canonicalFile
-        if (canon.path != base.path && !canon.path.startsWith(base.path + File.separator)) {
-            throw SecurityException("path outside root")
+        if (roots.none { r ->
+                canon.path == r.path || canon.path.startsWith(r.path + File.separator)
+            }) {
+            throw SecurityException("path outside shared folders")
         }
         return canon
     }
 
-    fun relOf(f: File): String =
-        f.canonicalFile.relativeTo(root.canonicalFile).path
+    /** 先頭ルート配下なら相対パス、それ以外は絶対パスを返す */
+    fun relOf(f: File): String {
+        val canon = f.canonicalFile
+        val prim = root.canonicalFile
+        return when {
+            canon.path == prim.path -> ""
+            canon.path.startsWith(prim.path + File.separator) ->
+                canon.path.substring(prim.path.length + 1)
+            else -> canon.path
+        }
+    }
 
     data class Entry(
         val name: String,
         val path: String,
         val isDir: Boolean,
         val size: Long,
-        val mtime: Long
+        val mtime: Long,
+        val apath: String
     )
 
     fun list(rel: String, showHidden: Boolean = true): List<Entry> {
@@ -49,7 +77,8 @@ object FileOps {
                 path = relOf(it),
                 isDir = it.isDirectory,
                 size = if (it.isDirectory) 0L else it.length(),
-                mtime = it.lastModified()
+                mtime = it.lastModified(),
+                apath = it.canonicalFile.path
             )
         }.sortedWith(compareByDescending<Entry> { it.isDir }.thenBy { it.name.lowercase() })
     }

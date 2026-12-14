@@ -14,6 +14,7 @@ object Prefs {
     private const val KEY_WALL_COLOR = "wall_color"
     private const val KEY_WALL_IMAGE = "wall_image"
     private const val KEY_STORAGE_ROOT = "storage_root"
+    private const val KEY_SHARED_FOLDERS = "shared_folders"
     private const val KEY_SHOW_HIDDEN = "show_hidden"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_AUTO_START = "auto_start"
@@ -21,6 +22,8 @@ object Prefs {
     private const val KEY_POWER_SAVER = "power_saver"
     private const val KEY_BATT_ALERT = "battery_alert_level"
     private const val KEY_QUAKE_ENABLED = "quake_enabled"
+    private const val KEY_QUAKE_EEW_SOUND = "quake_eew_sound"
+    private const val KEY_QUAKE_EEW_REGIONS = "quake_eew_regions"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -75,6 +78,20 @@ object Prefs {
         sp(c).edit().putString(KEY_STORAGE_ROOT, path).apply()
     }
 
+    // Web共有フォルダ（複数）。空なら storage_root または /sdcard を使う
+    fun sharedFolders(c: Context): List<String> {
+        val s = sp(c).getString(KEY_SHARED_FOLDERS, "[]") ?: "[]"
+        return try {
+            val a = org.json.JSONArray(s)
+            (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }
+        } catch (e: Exception) { emptyList() }
+    }
+    fun setSharedFolders(c: Context, folders: List<String>) {
+        sp(c).edit()
+            .putString(KEY_SHARED_FOLDERS, org.json.JSONArray(folders).toString())
+            .apply()
+    }
+
     fun showHidden(c: Context) = sp(c).getBoolean(KEY_SHOW_HIDDEN, true)
     fun setShowHidden(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(KEY_SHOW_HIDDEN, v).apply()
@@ -94,6 +111,18 @@ object Prefs {
     fun quakeEnabled(c: Context) = sp(c).getBoolean(KEY_QUAKE_ENABLED, true)
     fun setQuakeEnabled(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(KEY_QUAKE_ENABLED, v).apply()
+    }
+
+    // 緊急地震速報の警報音（発表時にアラーム音を鳴らす）
+    fun quakeEewSound(c: Context) = sp(c).getBoolean(KEY_QUAKE_EEW_SOUND, true)
+    fun setQuakeEewSound(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_QUAKE_EEW_SOUND, v).apply()
+    }
+
+    // EEW警報音の対象地域（カンマ区切りのキーワード。空=全国）
+    fun quakeEewRegions(c: Context) = sp(c).getString(KEY_QUAKE_EEW_REGIONS, "") ?: ""
+    fun setQuakeEewRegions(c: Context, v: String) {
+        sp(c).edit().putString(KEY_QUAKE_EEW_REGIONS, v.take(500)).apply()
     }
 
     // 充電アラート閾値（残量%）。0=無効
