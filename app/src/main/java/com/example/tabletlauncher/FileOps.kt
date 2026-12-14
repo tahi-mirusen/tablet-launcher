@@ -11,13 +11,37 @@ object FileOps {
     @Volatile
     private var rootList: List<File>? = null
 
-    /** 共有フォルダ一覧（未設定時は内蔵ストレージ） */
+    /** OTG/USBメモリ等のリムーバブルボリューム（/storage/XXXX-XXXX 形式） */
+    private val usbRe = Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")
+
+    private fun usbVolumes(): List<File> {
+        val out = mutableListOf<File>()
+        for (base in listOf("/storage", "/mnt/media_rw")) {
+            File(base).listFiles()?.forEach { d ->
+                if (d.isDirectory && usbRe.matches(d.name)) {
+                    runCatching { d.canonicalFile }.getOrNull()
+                        ?.takeIf { it.canRead() }
+                        ?.let { out.add(it) }
+                }
+            }
+        }
+        return out.distinct()
+    }
+
+    fun isUsbVolume(f: File): Boolean =
+        usbRe.matches(f.name) &&
+            (f.path.startsWith("/storage/") || f.path.startsWith("/mnt/media_rw/"))
+
+    /** 共有フォルダ一覧（未設定時は内蔵ストレージ）＋ 接続中のUSBボリューム */
     val roots: List<File>
-        get() = rootList ?: listOf(Environment.getExternalStorageDirectory())
+        get() {
+            val base = rootList ?: listOf(Environment.getExternalStorageDirectory())
+            return (base + usbVolumes()).distinct()
+        }
 
     /** 先頭の共有フォルダ（相対パスの基準） */
     val root: File
-        get() = roots.first()
+        get() = (rootList ?: listOf(Environment.getExternalStorageDirectory())).first()
 
     fun applyRoot(c: android.content.Context) {
         val shared = Prefs.sharedFolders(c)

@@ -210,9 +210,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         if (session == null || session.method == Method.GET) {
             val arr = JSONArray()
             FileOps.roots.forEach { r ->
+                val usb = FileOps.isUsbVolume(r)
                 arr.put(JSONObject()
                     .put("path", r.path)
-                    .put("name", r.name.ifBlank { r.path })
+                    .put("name", if (usb) "USB ${r.name}" else r.name.ifBlank { r.path })
+                    .put("usb", usb)
                     .put("primary", r.path == FileOps.root.path))
             }
             return json(JSONObject().put("folders", arr))

@@ -695,7 +695,7 @@ async function loadFolders(){
       `<span class="ghost" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer" `+
       `onclick="loadFiles('${esc(f.path)}')" title="${esc(f.path)}">`+
       `${esc(f.name)}${f.primary?' ★':''}`+
-      `<a href="#" style="color:#e53935" onclick="event.stopPropagation();removeShare('${esc(f.path)}');return false">×</a>`+
+      (f.usb?'':`<a href="#" style="color:#e53935" onclick="event.stopPropagation();removeShare('${esc(f.path)}');return false">×</a>`)+
       `</span>`
     ).join("") +
       `<span class="ghost" style="padding:2px 8px;font-size:11px;cursor:pointer" onclick="addSharePrompt()">＋ 共有追加</span>`;
