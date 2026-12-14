@@ -32,6 +32,10 @@
   .dicon .lbl { font-size:12px; color:#212121; text-shadow:1px 1px 1px #fff; margin-top:3px;
                 overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dicon:active .lbl { background:#0078D7; color:#fff; }
+  .dicon { touch-action:none; }
+  .dicon.drag { transform:scale(1.12); opacity:.9;
+    filter:drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
+  .iconPh { flex:none; }
 
   /* ===== windows ===== */
   .win {
@@ -2134,15 +2138,21 @@ function pyOpenBrowser(){
 
 /* ===== desktop shortcuts ===== */
 let SC = [];
+function renderScIcons(sc){
+  const html = sc.map((s,i)=>
+    `<div class="dicon scicon" data-sc="1" onclick="runShortcut(${i})">`+
+    `<img class="icon" src="icons/${s.type==="py"?"python":s.type==="quake"?"quake":"console"}.svg" alt="">`+
+    `<div class="lbl">${esc(s.label)}</div></div>`
+  ).join("");
+  document.querySelectorAll("#icons .scicon").forEach(e=>e.remove());
+  document.getElementById("scIcons").insertAdjacentHTML("beforebegin", html);
+  applyIconOrder();
+}
 async function loadShortcuts(){
   try{
     const j = await (await api("/api/shortcut")).json();
     SC = j.shortcuts || [];
-    document.getElementById("scIcons").innerHTML = SC.map((s,i)=>
-      `<div class="dicon" onclick="runShortcut(${i})">`+
-      `<img class="icon" src="icons/${s.type==="py"?"python":s.type==="quake"?"quake":"console"}.svg" alt="">`+
-      `<div class="lbl">${esc(s.label)}</div></div>`
-    ).join("");
+    renderScIcons(SC);
   }catch(e){}
 }
 async function runShortcut(i){
@@ -2168,11 +2178,7 @@ async function loadScList(){
       `<td class="meta" style="font-family:monospace;font-size:11px">${esc(s.target)}</td>`+
       `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delShortcut(${i});return false">×</a></td></tr>`
     ).join("") || `<tr><td class="meta">ショートカットはありません</td></tr>`;
-    document.getElementById("scIcons").innerHTML = sc.map((s,i)=>
-      `<div class="dicon" onclick="runShortcut(${i})">`+
-      `<img class="icon" src="icons/${s.type==="py"?"python":s.type==="quake"?"quake":"console"}.svg" alt="">`+
-      `<div class="lbl">${esc(s.label)}</div></div>`
-    ).join("");
+    renderScIcons(sc);
   }catch(e){ tb.innerHTML = `<tr><td>取得失敗</td></tr>`; }
 }
 async function addShortcut(){
@@ -2303,6 +2309,109 @@ pollPush();
 setInterval(pollInbox, 5000);
 pollInbox();
 
+/* ===== desktop icon long-press reorder ===== */
+const ICON_ORDER_KEY = "deskIconOrder";
+let suppressIconClick = false;
+function iconKey(el){
+  const lbl = (el.querySelector(".lbl")||{}).textContent || "";
+  return (el.classList.contains("scicon") ? "sc:" : "b:") + lbl;
+}
+function applyIconOrder(){
+  let order = [];
+  try{ order = JSON.parse(localStorage.getItem(ICON_ORDER_KEY)) || []; }catch(e){}
+  const icons = document.getElementById("icons");
+  if(!icons) return;
+  const rank = new Map();
+  order.forEach((k,i)=>{ if(!rank.has(k)) rank.set(k,i); });
+  const items = [...icons.querySelectorAll(".dicon")];
+  const orig = new Map(items.map((el,i)=>[el,i]));
+  items.sort((a,b)=>{
+    const ra = rank.has(iconKey(a)) ? rank.get(iconKey(a)) : 1e9;
+    const rb = rank.has(iconKey(b)) ? rank.get(iconKey(b)) : 1e9;
+    return ra !== rb ? ra - rb : orig.get(a) - orig.get(b);
+  });
+  const anchor = document.getElementById("scIcons");
+  items.forEach(el=>icons.insertBefore(el, anchor));
+}
+function saveIconOrder(){
+  const keys = [...document.querySelectorAll("#icons .dicon")].map(iconKey);
+  localStorage.setItem(ICON_ORDER_KEY, JSON.stringify(keys));
+}
+(function initIconDrag(){
+  const icons = document.getElementById("icons");
+  if(!icons) return;
+  let timer=null, sx=0, sy=0, dragEl=null, ph=null;
+  let startLeft=0, startTop=0;
+  icons.addEventListener("click", e=>{
+    if(suppressIconClick){ e.stopPropagation(); e.preventDefault(); suppressIconClick=false; }
+  }, true);
+  icons.addEventListener("pointerdown", e=>{
+    const ic = e.target.closest(".dicon");
+    if(!ic) return;
+    sx=e.clientX; sy=e.clientY;
+    const moveEarly = ev=>{
+      if(Math.hypot(ev.clientX-sx, ev.clientY-sy) > 10){ clearTimeout(timer); cleanup(); }
+    };
+    const upEarly = ()=>{ clearTimeout(timer); cleanup(); };
+    const cleanup = ()=>{
+      window.removeEventListener("pointermove", moveEarly);
+      window.removeEventListener("pointerup", upEarly);
+      window.removeEventListener("pointercancel", upEarly);
+    };
+    timer = setTimeout(()=>{
+      cleanup();
+      dragEl = ic;
+      const r = ic.getBoundingClientRect();
+      const pr = icons.getBoundingClientRect();
+      startLeft = r.left - pr.left; startTop = r.top - pr.top;
+      ic.classList.add("drag");
+      ic.style.position = "absolute";
+      ic.style.left = startLeft + "px";
+      ic.style.top = startTop + "px";
+      ic.style.width = r.width + "px";
+      ic.style.zIndex = "999";
+      ic.style.pointerEvents = "none";
+      ph = document.createElement("div");
+      ph.className = "iconPh";
+      ph.style.width = r.width + "px";
+      ph.style.height = r.height + "px";
+      icons.insertBefore(ph, ic);
+      document.body.style.userSelect = "none";
+      window.addEventListener("pointermove", onDragMove);
+      window.addEventListener("pointerup", onDragEnd, {once:true});
+      window.addEventListener("pointercancel", onDragEnd, {once:true});
+    }, 550);
+    window.addEventListener("pointermove", moveEarly);
+    window.addEventListener("pointerup", upEarly, {once:true});
+    window.addEventListener("pointercancel", upEarly, {once:true});
+  }, true);
+  function onDragMove(e){
+    if(!dragEl) return;
+    dragEl.style.left = (startLeft + e.clientX - sx) + "px";
+    dragEl.style.top = (startTop + e.clientY - sy) + "px";
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const t = under && under.closest ? under.closest("#icons .dicon") : null;
+    if(t && t !== dragEl && ph){
+      const r = t.getBoundingClientRect();
+      icons.insertBefore(ph, e.clientX < r.left + r.width/2 ? t : t.nextSibling);
+    }
+  }
+  function onDragEnd(){
+    window.removeEventListener("pointermove", onDragMove);
+    if(dragEl){
+      icons.insertBefore(dragEl, ph);
+      ["position","left","top","width","zIndex","pointerEvents"].forEach(p=>dragEl.style[p]="");
+      dragEl.classList.remove("drag");
+      dragEl = null;
+      if(ph){ ph.remove(); ph = null; }
+      document.body.style.userSelect = "";
+      saveIconOrder();
+      suppressIconClick = true;
+      setTimeout(()=>{ suppressIconClick = false; }, 80);
+    }
+  }
+})();
+
 /* smartphone compact mode */
 function applyCompact(){
   document.body.classList.toggle("compact", innerWidth < 720 || innerHeight < 500);
@@ -2317,6 +2426,7 @@ loadClip();
 loadWallpaper();
 prepTbButtons();
 applyTbLayout();
+applyIconOrder();
 loadShortcuts();
 </script>
 <div id="toasts"></div>
