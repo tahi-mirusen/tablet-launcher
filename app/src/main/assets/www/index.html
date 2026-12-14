@@ -65,9 +65,9 @@
     display:flex; align-items:center; gap:6px; padding:0 8px;
   }
   #taskbar .tb-btn {
-    height:34px; padding:0 12px; border:1px solid transparent; border-radius:4px;
+    height:40px; padding:0 12px; border:1px solid transparent; border-radius:6px;
     background:transparent; color:#212121; font-size:12px; cursor:pointer;
-    display:flex; align-items:center; gap:6px; white-space:nowrap;
+    display:flex; align-items:center; gap:8px; white-space:nowrap;
   }
   #taskbar .tb-btn:hover { background:#d7dee3; }
   #taskbar .tb-btn.active { background:#cfd8dc; border-color:#90a4ae; }
@@ -80,16 +80,16 @@
   #tbStart { font-weight:700; }
   #tbBtns {
     flex:1; display:flex; align-items:center; gap:6px;
-    overflow-x:auto; scrollbar-width:none; justify-content:center; min-width:0;
+    overflow-x:auto; scrollbar-width:none; justify-content:flex-start; min-width:0;
   }
   #tbBtns::-webkit-scrollbar { display:none; }
   #sysInfo { margin-left:0; }
 
   /* icon-only mode */
-  #taskbar .tbi { display:none; width:20px; height:20px; }
-  #taskbar.icononly .tbi { display:block; }
+  #taskbar .tbi { width:28px; height:28px; flex:none; }
+  #taskbar.icononly .tbi { width:34px; height:34px; }
   #taskbar.icononly .tb-lbl { display:none; }
-  #taskbar.icononly .tb-btn { padding:0 9px; }
+  #taskbar.icononly .tb-btn { padding:0 10px; height:42px; }
 
   /* ===== start menu ===== */
   #startMenu {
