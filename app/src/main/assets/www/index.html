@@ -28,6 +28,7 @@
   #icons { position:absolute; top:14px; left:14px; display:flex; flex-direction:column; flex-wrap:wrap; gap:10px; max-height:90%; }
   .dicon { width:92px; text-align:center; cursor:pointer; user-select:none; }
   .dicon .img { font-size:34px; line-height:1; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.4)); }
+  .dicon img.icon { width:46px; height:46px; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.35)); }
   .dicon .lbl { font-size:12px; color:#212121; text-shadow:1px 1px 1px #fff; margin-top:3px;
                 overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dicon:active .lbl { background:#0078D7; color:#fff; }
@@ -223,19 +224,19 @@
 <body>
 <div id="desktop">
   <div id="icons">
-    <div class="dicon" onclick="openWin('winFiles')"><div class="img">▣</div><div class="lbl">ファイル</div></div>
-    <div class="dicon" onclick="openWin('winClip')"><div class="img">✎</div><div class="lbl">共有メモ</div></div>
-    <div class="dicon" onclick="openWin('winTerm')"><div class="img">>_</div><div class="lbl">ターミナル</div></div>
-    <div class="dicon" onclick="openLinux()"><div class="img" style="font-size:20px">LX</div><div class="lbl">Linux</div></div>
-    <div class="dicon" onclick="showQr()"><div class="img">QR</div><div class="lbl">QRコード</div></div>
-    <div class="dicon" onclick="openWin('winApps');loadApps()"><div class="img" style="font-size:20px">AP</div><div class="lbl">アプリ</div></div>
-    <div class="dicon" onclick="openWin('winScreen');startScreen()"><div class="img" style="font-size:20px">SCR</div><div class="lbl">画面</div></div>
-    <div class="dicon" onclick="openVnc()"><div class="img" style="font-size:20px">VNC</div><div class="lbl">VNC</div></div>
-    <div class="dicon" onclick="openWin('winTask');loadProcs()"><div class="img" style="font-size:20px">TM</div><div class="lbl">タスク</div></div>
-    <div class="dicon" onclick="openBrowser('')"><div class="img" style="font-size:20px">WEB</div><div class="lbl">ブラウザ</div></div>
-    <div class="dicon" onclick="openWin('winSettings');loadSettings()"><div class="img" style="font-size:20px">SET</div><div class="lbl">設定</div></div>
-    <div class="dicon" onclick="openPy()"><div class="img" style="font-size:20px">PY</div><div class="lbl">Python</div></div>
-    <div class="dicon" onclick="openConsole()"><div class="img" style="font-size:20px">CON</div><div class="lbl">コンソール</div></div>
+    <div class="dicon" onclick="openWin('winFiles')"><img class="icon" src="icons/file.svg" alt=""><div class="lbl">ファイル</div></div>
+    <div class="dicon" onclick="openWin('winClip')"><img class="icon" src="icons/memo.svg" alt=""><div class="lbl">共有メモ</div></div>
+    <div class="dicon" onclick="openWin('winTerm')"><img class="icon" src="icons/term.svg" alt=""><div class="lbl">ターミナル</div></div>
+    <div class="dicon" onclick="openLinux()"><img class="icon" src="icons/linux.svg" alt=""><div class="lbl">Linux</div></div>
+    <div class="dicon" onclick="showQr()"><img class="icon" src="icons/qr.svg" alt=""><div class="lbl">QRコード</div></div>
+    <div class="dicon" onclick="openWin('winApps');loadApps()"><img class="icon" src="icons/apps.svg" alt=""><div class="lbl">アプリ</div></div>
+    <div class="dicon" onclick="openWin('winScreen');startScreen()"><img class="icon" src="icons/screen.svg" alt=""><div class="lbl">画面</div></div>
+    <div class="dicon" onclick="openVnc()"><img class="icon" src="icons/vnc.svg" alt=""><div class="lbl">VNC</div></div>
+    <div class="dicon" onclick="openWin('winTask');loadProcs()"><img class="icon" src="icons/task.svg" alt=""><div class="lbl">タスク</div></div>
+    <div class="dicon" onclick="openBrowser('')"><img class="icon" src="icons/browser.svg" alt=""><div class="lbl">ブラウザ</div></div>
+    <div class="dicon" onclick="openWin('winSettings');loadSettings()"><img class="icon" src="icons/settings.svg" alt=""><div class="lbl">設定</div></div>
+    <div class="dicon" onclick="openPy()"><img class="icon" src="icons/python.svg" alt=""><div class="lbl">Python</div></div>
+    <div class="dicon" onclick="openConsole()"><img class="icon" src="icons/console.svg" alt=""><div class="lbl">コンソール</div></div>
     <span id="scIcons" style="display:contents"></span>
   </div>
 
@@ -1789,7 +1790,7 @@ async function loadShortcuts(){
     SC = j.shortcuts || [];
     document.getElementById("scIcons").innerHTML = SC.map((s,i)=>
       `<div class="dicon" onclick="runShortcut(${i})">`+
-      `<div class="img" style="font-size:20px">${s.type==="py"?"PY":s.type==="quake"?"地震":"SH"}</div>`+
+      `<img class="icon" src="icons/${s.type==="py"?"python":s.type==="quake"?"quake":"console"}.svg" alt="">`+
       `<div class="lbl">${esc(s.label)}</div></div>`
     ).join("");
   }catch(e){}
@@ -1819,7 +1820,7 @@ async function loadScList(){
     ).join("") || `<tr><td class="meta">ショートカットはありません</td></tr>`;
     document.getElementById("scIcons").innerHTML = sc.map((s,i)=>
       `<div class="dicon" onclick="runShortcut(${i})">`+
-      `<div class="img" style="font-size:20px">${s.type==="py"?"PY":s.type==="quake"?"地震":"SH"}</div>`+
+      `<img class="icon" src="icons/${s.type==="py"?"python":s.type==="quake"?"quake":"console"}.svg" alt="">`+
       `<div class="lbl">${esc(s.label)}</div></div>`
     ).join("");
   }catch(e){ tb.innerHTML = `<tr><td>取得失敗</td></tr>`; }

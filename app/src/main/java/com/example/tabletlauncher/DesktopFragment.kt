@@ -92,14 +92,19 @@ class DesktopFragment : Fragment() {
         items += Item("ファイル", ContextCompat.getDrawable(ctx, R.drawable.ic_win_files), null, 1)
         items += Item("Web", ContextCompat.getDrawable(ctx, R.drawable.ic_win_web), null, 2)
         items += Item("ターミナル", ContextCompat.getDrawable(ctx, R.drawable.ic_win_term), null, 3)
-        items += Item("Linux (Alpine)", ContextCompat.getDrawable(ctx, R.drawable.ic_win_term), null, 3, linuxMode = true)
+        items += Item("Linux (Alpine)", ContextCompat.getDrawable(ctx, R.drawable.ic_win_linux), null, 3, linuxMode = true)
         items += Item("設定", ContextCompat.getDrawable(ctx, R.drawable.ic_win_settings), null, 4)
         adapter.notifyDataSetChanged()
 
         // ショートカット（Python/コマンド）をデスクトップに追加
         scList = loadShortcuts(ctx)
         scList.forEachIndexed { i, sc ->
-            items += Item(sc.label, ContextCompat.getDrawable(ctx, R.drawable.ic_win_term),
+            val iconRes = when (sc.type) {
+                "py" -> R.drawable.ic_win_py
+                "quake" -> R.drawable.ic_win_quake
+                else -> R.drawable.ic_win_console
+            }
+            items += Item(sc.label, ContextCompat.getDrawable(ctx, iconRes),
                 null, null, shortcutIdx = i)
         }
         adapter.notifyDataSetChanged()
