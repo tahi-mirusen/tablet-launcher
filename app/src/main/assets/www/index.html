@@ -76,8 +76,6 @@
   #taskbar .tb-btn:hover { background:#d7dee3; }
   #taskbar .tb-btn.active { background:#cfd8dc; border-color:#90a4ae; }
   #taskbar .sep { width:1px; height:26px; background:#b0bec5; margin:0 4px; }
-  #sysInfo { margin-left:auto; font-size:11px; color:#455a64; white-space:nowrap;
-             overflow:hidden; text-overflow:ellipsis; max-width:40vw; }
   #clock { font-size:12px; color:#212121; font-weight:600; min-width:80px; text-align:right; }
 
   /* ===== windows-style taskbar ===== */
@@ -87,7 +85,6 @@
     overflow-x:auto; scrollbar-width:none; justify-content:flex-start; min-width:0;
   }
   #tbBtns::-webkit-scrollbar { display:none; }
-  #sysInfo { margin-left:0; }
 
   /* icon-only mode */
   #taskbar .tbi { width:28px; height:28px; flex:none; }
@@ -331,7 +328,6 @@
   body.compact #desktop { bottom:calc(62px + env(safe-area-inset-bottom)); }
   body.compact #taskbar { height:56px; gap:2px; padding:0 4px; overflow-x:auto; }
   body.compact #taskbar .tb-btn { font-size:10px; padding:0 7px; height:30px; flex:none; }
-  body.compact #sysInfo { display:none; }
   body.compact #clock { font-size:11px; min-width:0; }
   body.compact #icons { gap:6px; }
   body.compact .dicon { width:64px; }
@@ -982,7 +978,6 @@
   <button class="tb-btn" id="tbUpload" onclick="openWin('winFiles');document.getElementById('upFile').click()">⬆ アップロード</button>
   <button class="tb-btn" id="tbFolder" onclick="newFolder()">＋ フォルダ</button>
   </div>
-  <span id="sysInfo"></span>
   <span id="clock"></span>
 </div>
 
@@ -1136,7 +1131,6 @@ async function loadFiles(path){
   fileEntries = data.entries || [];
   renderFileRows();
   updSel();
-  loadSys();
 }
 function renderFileRows(){
   const tb = document.getElementById("fileList");
@@ -1462,16 +1456,6 @@ async function addSharePrompt(){
     body: JSON.stringify({add: p.trim()})});
   if(!r.ok){ alert("フォルダが見つかりません: " + p); return; }
   loadFolders();
-}
-
-async function loadSys(){
-  try{
-    const r = await api("/api/system");
-    const s = await r.json();
-    const b = s.battery||{};
-    document.getElementById("sysInfo").textContent =
-      `RAM ${(s.availMem/1048576).toFixed(0)}MB | ストレージ ${(s.freeStorage/1073741824).toFixed(1)}GB | ${b.level}% ${b.temp}°C`;
-  }catch(e){}
 }
 
 async function delFile(path,name){
@@ -2825,7 +2809,7 @@ function tick(){
     d.toLocaleDateString("ja-JP") + " " + d.toLocaleTimeString("ja-JP",{hour12:false});
 }
 tick(); setInterval(tick, 1000);
-setInterval(loadSys, 5000);
+// sysInfo removed from taskbar
 
 /* ===== inbox (QR text receive) ===== */
 let inboxLast = 0;
