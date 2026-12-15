@@ -615,7 +615,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
 
     private var prevCpuBusy = -1L
     private var prevCpuTotal = -1L
-    private var prevNetBytes = -1L
+    private var prevNetRx = -1L
+    private var prevNetTx = -1L
     private var prevNetTime = 0L
 
     private fun readProcStatCpu(): Pair<Long, Long>? {
@@ -631,8 +632,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         } catch (e: Exception) { null }
     }
 
-    private fun readNetBytes(): Long {
-        var sum = 0L
+    private fun readNetRxTx(): Pair<Long, Long> {
+        var rx = 0L; var tx = 0L
         try {
             File("/proc/net/dev").readLines().drop(2).forEach { l ->
                 val i = l.indexOf(':')
@@ -640,22 +641,39 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                 val iface = l.substring(0, i).trim()
                 if (iface == "lo") return@forEach
                 val f = l.substring(i + 1).trim().split(Regex("\\s+"))
-                if (f.size >= 9) sum += (f[0].toLongOrNull() ?: 0) + (f[8].toLongOrNull() ?: 0)
+                if (f.size >= 9) {
+                    rx += f[0].toLongOrNull() ?: 0
+                    tx += f[8].toLongOrNull() ?: 0
+                }
             }
         } catch (e: Exception) {}
-        return sum
+        return rx to tx
+    }
+
+    private fun readCpuInfo(): Pair<Int, String> {
+        var cores = 0; var model = ""
+        try {
+            File("/proc/cpuinfo").readLines().forEach { l ->
+                when {
+                    l.startsWith("processor") -> cores++
+                    model.isEmpty() && (l.startsWith("Hardware") || l.startsWith("model name")) ->
+                        model = l.substringAfter(':').trim()
+                }
+            }
+        } catch (e: Exception) {}
+        if (cores == 0) cores = Runtime.getRuntime().availableProcessors()
+        return cores to model
     }
 
     private fun readTempC(): Double? {
         try {
             var max = Double.NaN
-            File("/sys/class/thermal").listFiles()?.forEach { d ->
-                val t = File(d, "temp")
-                if (t.exists()) {
-                    val v = t.readText().trim().toDoubleOrNull() ?: return@forEach
-                    val c = if (v > 1000) v / 1000.0 else v
-                    if (c in 10.0..150.0 && (max.isNaN() || c > max)) max = c
-                }
+            for (i in 0..19) {
+                val t = File("/sys/class/thermal/thermal_zone$i/temp")
+                if (!t.exists()) continue
+                val v = t.readText().trim().toDoubleOrNull() ?: continue
+                val c = if (v > 1000) v / 1000.0 else v
+                if (c in 10.0..150.0 && (max.isNaN() || c > max)) max = c
             }
             return if (max.isNaN()) null else max
         } catch (e: Exception) { return null }
@@ -672,6 +690,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             }
             prevCpuBusy = busy; prevCpuTotal = total
         }
+        val (cores, model) = readCpuInfo()
+        if (cores > 0) cpu.put("cores", cores)
+        if (model.isNotEmpty()) cpu.put("model", model)
         val mem = JSONObject()
         try {
             var total = 0L; var avail = 0L
@@ -684,16 +705,18 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             if (total > 0) {
                 mem.put("totalMB", total / 1024)
                 mem.put("availMB", avail / 1024)
+                mem.put("usedMB", (total - avail) / 1024)
                 mem.put("pct", ((total - avail) * 100 / total).toInt())
             }
         } catch (e: Exception) {}
         val net = JSONObject()
-        val nb = readNetBytes()
-        if (prevNetBytes >= 0 && now > prevNetTime) {
+        val (nbRx, nbTx) = readNetRxTx()
+        if (prevNetRx >= 0 && now > prevNetTime) {
             val dt = (now - prevNetTime) / 1000.0
-            net.put("kbps", (((nb - prevNetBytes) / 1024.0) / dt).toInt())
+            net.put("rxKBs", (((nbRx - prevNetRx) / 1024.0) / dt).toInt())
+            net.put("txKBs", (((nbTx - prevNetTx) / 1024.0) / dt).toInt())
         }
-        prevNetBytes = nb; prevNetTime = now
+        prevNetRx = nbRx; prevNetTx = nbTx; prevNetTime = now
         val temp = readTempC()
         val o = JSONObject().put("cpu", cpu).put("mem", mem).put("net", net)
         if (temp != null) o.put("tempC", (temp * 10).toInt() / 10.0)
