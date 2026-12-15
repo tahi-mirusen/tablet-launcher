@@ -3101,6 +3101,19 @@ applyIconOrder();
 renderStart();
 loadMe();
 loadShortcuts();
+
+/* deep link: ?open=winId で指定ウィンドウを開く（スクリーンショット等用） */
+const _openParam = new URLSearchParams(location.search).get("open");
+if(_openParam){
+  setTimeout(()=>{
+    const el = document.getElementById(_openParam);
+    if(el && el.classList.contains("win")){
+      openWin(_openParam);
+      if(_openParam==="winFiles") loadFiles("");
+      if(_openParam==="winSettings") loadSettings();
+    }
+  }, 1200);
+}
 </script>
 <div id="ctxMenu"></div>
 <div id="toasts"></div>

@@ -61,10 +61,12 @@
 
   .shot {
     border:1px solid var(--line); border-radius:14px; overflow:hidden;
-    background:linear-gradient(160deg,#0d5496,#123c7a);
-    aspect-ratio:16/10; display:flex; align-items:center; justify-content:center;
-    color:rgba(255,255,255,.5); font-size:14px; margin-bottom:16px;
+    background:#0d1526; margin-bottom:16px;
   }
+  .shot img { width:100%; display:block; }
+  .shot .cap { padding:8px 14px; font-size:12px; color:var(--sub);
+    background:var(--card); border-top:1px solid var(--line); }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
 
   footer { border-top:1px solid var(--line); padding:28px 0; text-align:center;
     color:var(--sub); font-size:13px; }
@@ -115,7 +117,12 @@
 <section>
   <h2>スクリーンショット</h2>
   <p class="lead">Windows 11風のデスクトップがそのまま動きます。</p>
-  <div class="shot">（スクリーンショット準備中）</div>
+  <div class="shots">
+    <div class="shot"><img src="shots/desktop.png" alt="WinTabOS デスクトップ"><div class="cap">デスクトップ — オーロラ壁紙・アイコン・タスクバー</div></div>
+    <div class="shot"><img src="shots/files.png" alt="ファイルエクスプローラー"><div class="cap">ファイルエクスプローラー — 共有フォルダ・ソート・右クリック対応</div></div>
+    <div class="shot"><img src="shots/task.png" alt="タスクマネージャー"><div class="cap">タスクマネージャー — CPU/メモリ/温度/ネットワークのリアルタイムグラフ</div></div>
+    <div class="shot"><img src="shots/settings.png" alt="設定画面"><div class="cap">設定 — Windows 11風の2ペインレイアウト</div></div>
+  </div>
 </section>
 
 <section>
