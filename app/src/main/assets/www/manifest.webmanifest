@@ -1,6 +1,6 @@
 {
-  "name": "Tablet Launcher",
-  "short_name": "Tablet",
+  "name": "WinTabOS",
+  "short_name": "WinTab",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#263238",

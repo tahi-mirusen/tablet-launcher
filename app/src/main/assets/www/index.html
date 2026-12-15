@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#263238">
 <link rel="manifest" href="/manifest.webmanifest">
-<title>タブレットサーバー</title>
+<title>WinTabOS</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; overflow:hidden; }
@@ -20,16 +20,27 @@
   /* ===== desktop ===== */
   #desktop {
     position:fixed; inset:0 0 48px 0;
-    background: linear-gradient(160deg,#BBDEFB 0%,#E3F2FD 55%,#ECEFF1 100%);
+    background:
+      radial-gradient(900px 600px at 12% 8%, rgba(64,160,255,.50), transparent 60%),
+      radial-gradient(800px 600px at 88% 85%, rgba(150,90,255,.42), transparent 62%),
+      radial-gradient(700px 500px at 70% 15%, rgba(60,220,220,.28), transparent 60%),
+      linear-gradient(160deg,#0a1f4d 0%,#123c7a 52%,#0d5496 100%);
     background-size:cover; background-position:center;
   }
+  #deskClock {
+    position:absolute; right:18px; bottom:12px; text-align:right;
+    color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.5); pointer-events:none;
+    font-family:"Segoe UI","Yu Gothic UI",sans-serif;
+  }
+  #deskClock .dc-t { font-size:30px; font-weight:300; letter-spacing:.5px; }
+  #deskClock .dc-d { font-size:13px; opacity:.85; margin-top:2px; }
 
   /* desktop icons */
   #icons { position:absolute; top:14px; left:14px; display:flex; flex-direction:column; flex-wrap:wrap; gap:10px; max-height:90%; }
   .dicon { width:92px; text-align:center; cursor:pointer; user-select:none; }
   .dicon .img { font-size:34px; line-height:1; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.4)); }
   .dicon img.icon { width:46px; height:46px; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.35)); }
-  .dicon .lbl { font-size:12px; color:#212121; text-shadow:1px 1px 1px #fff; margin-top:3px;
+  .dicon .lbl { font-size:12px; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.65); margin-top:3px;
                 overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dicon:active .lbl { background:#0078D7; color:#fff; }
   .dicon { touch-action:none; }
@@ -332,6 +343,7 @@
   body.compact #taskbar .tb-btn { font-size:10px; padding:0 7px; height:30px; flex:none; }
   body.compact #clock { font-size:11px; min-width:0; }
   body.compact #icons { gap:6px; }
+  body.compact #deskClock { display:none; }
   body.compact .dicon { width:64px; }
   body.compact .dicon .img { font-size:24px; }
   body.compact .dicon .lbl { font-size:10px; }
@@ -444,6 +456,7 @@
     <div class="dicon" onclick="openConsole()"><img class="icon" src="icons/console.svg" alt=""><div class="lbl">コンソール</div></div>
     <span id="scIcons" style="display:contents"></span>
   </div>
+  <div id="deskClock"><div class="dc-t" id="dcTime">--:--</div><div class="dc-d" id="dcDate"></div></div>
 
   <!-- ファイルエクスプローラー -->
   <div class="win" id="winFiles" style="left:30px;top:30px;width:62%;height:74%">
@@ -947,7 +960,7 @@
       <div id="nfStatus" class="meta">確認中...</div>
       <div id="nfGrant" style="display:none;margin:8px 0">
         <button class="act" onclick="openNotifAccess()">通知へのアクセスを許可する</button>
-        <div class="meta" style="margin-top:4px">タブレットに「通知へのアクセス」設定画面が開きます。「Tablet Launcher」をONにしてください</div>
+        <div class="meta" style="margin-top:4px">タブレットに「通知へのアクセス」設定画面が開きます。「WinTabOS」をONにしてください</div>
       </div>
       <div style="display:flex;gap:8px;margin:8px 0">
         <button class="ghost" onclick="loadNotif()">更新</button>
@@ -2827,6 +2840,12 @@ function tick(){
   const d = new Date();
   document.getElementById("clock").textContent =
     d.toLocaleDateString("ja-JP") + " " + d.toLocaleTimeString("ja-JP",{hour12:false});
+  const dt = document.getElementById("dcTime");
+  if(dt){
+    dt.textContent = d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",hour12:false});
+    document.getElementById("dcDate").textContent =
+      d.toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short"});
+  }
 }
 tick(); setInterval(tick, 1000);
 // sysInfo removed from taskbar

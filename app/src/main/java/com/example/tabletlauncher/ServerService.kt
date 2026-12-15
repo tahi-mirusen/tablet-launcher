@@ -154,7 +154,7 @@ class ServerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("タブレットサーバー")
+            .setContentTitle("WinTabOS")
             .setContentText("ポート ${Prefs.serverPort(this)} で稼働中 — http://${localIp}:${Prefs.serverPort(this)}")
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setContentIntent(pi)

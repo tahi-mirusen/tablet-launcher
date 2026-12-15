@@ -1,4 +1,4 @@
-# Tablet Launcher
+# WinTabOS (旧 Tablet Launcher)
 
 Android タブレット用ホームランチャー + ローカルHTTPサーバー。
 rooted Android 7.0+ (arm64) 向けに開発・実機検証済み。
