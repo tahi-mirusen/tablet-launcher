@@ -149,6 +149,25 @@
   }
   .sm-power:hover { background:#fdecea; }
 
+  /* ===== settings (Windows-style nav) ===== */
+  #setBody { display:flex; flex-direction:column; }
+  .set-wrap { flex:1; display:flex; gap:10px; min-height:0; }
+  .set-nav {
+    width:128px; flex:none; background:#f3f3f3; border-radius:8px;
+    padding:8px; display:flex; flex-direction:column; gap:2px; overflow-y:auto;
+  }
+  .set-nav-title { font-weight:600; font-size:13px; padding:6px 8px 10px; color:#616161; }
+  .set-nav-btn {
+    text-align:left; padding:8px 10px; border:none; background:none;
+    border-radius:6px; font-size:13px; cursor:pointer; color:#1b1b1b;
+    font-family:inherit;
+  }
+  .set-nav-btn:hover { background:#e5e5e5; }
+  .set-nav-btn.active { background:#cde4f7; color:#0067C0; font-weight:600; }
+  .set-pages { flex:1; min-width:0; overflow-y:auto; }
+  .set-page { display:none; }
+  .set-page.active { display:block; }
+
   /* ===== shared controls ===== */
   button.act {
     background:#0078D7; color:#fff; border:0; border-radius:3px;
@@ -552,13 +571,49 @@
     <div class="titlebar"><span class="t">⚙ 設定</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winSettings')">□</button><button class="wbtn" onclick="closeWin('winSettings')">×</button></div>
     </div>
-    <div class="win-body">
+    <div class="win-body" id="setBody">
+      <div class="set-wrap">
+        <div class="set-nav">
+          <div class="set-nav-title">設定</div>
+          <button class="set-nav-btn active" data-sp="general">🖥 一般</button>
+          <button class="set-nav-btn" data-sp="system">⚡ システム</button>
+          <button class="set-nav-btn" data-sp="quake">🌊 地震・通知</button>
+          <button class="set-nav-btn" data-sp="personal">🎨 パーソナライズ</button>
+          <button class="set-nav-btn" data-sp="account">👤 アカウント</button>
+          <button class="set-nav-btn" data-sp="other">🧩 その他</button>
+        </div>
+        <div class="set-pages">
+          <div class="set-page active" data-page="general">
       <div style="margin-bottom:14px">
         <div style="font-weight:600;margin-bottom:6px">ブラウザ</div>
         <label class="meta">起動時に開くページ (URL)</label><br>
         <input type="text" id="setStartUrl" placeholder="https://..." style="width:100%;margin-top:4px">
         <div class="meta" style="margin-top:4px">空欄の場合は about:blank。保存はこのブラウザにのみ適用されます。</div>
       </div>
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">テーマ</div>
+        <select id="themeSel" onchange="setTheme(this.value)" style="padding:4px">
+          <option value="auto">自動（OSに合わせる）</option>
+          <option value="light">ライト</option>
+          <option value="dark">ダーク</option>
+        </select>
+        <div class="meta" style="margin-top:4px">ダークは画面全体を色反転して表示します</div>
+      </div>
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">表示モード</div>
+        <select id="uiModeSel" onchange="setUiMode(this.value)" style="padding:4px">
+          <option value="auto">自動（画面サイズで判定）</option>
+          <option value="pc">PC表示</option>
+          <option value="mobile">スマホ（iOS風）表示</option>
+        </select>
+        <div class="meta" style="margin-top:4px">スマホ表示はアイコンのみのタスクバーとiOS風UIになります</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="act" onclick="saveSettings()">保存</button>
+        <button class="ghost" onclick="closeWin('winSettings')">閉じる</button>
+      </div>
+      </div>
+      <div class="set-page" data-page="system">
       <div style="margin-bottom:14px">
         <div style="font-weight:600;margin-bottom:6px">電源</div>
         <button class="ghost" id="powerBtn" onclick="togglePower()">省電力: 確認中...</button>
@@ -570,28 +625,6 @@
           <button class="ghost" onclick="saveBattThr()">設定</button>
           <span class="meta">0=通知なし。常時接続時の充電切り忘れ防止用</span>
         </div>
-      </div>
-      <div style="margin-bottom:14px">
-        <div style="font-weight:600;margin-bottom:6px">地震速報</div>
-        <button class="ghost" id="quakeBtn" onclick="toggleQuake()">地震通知: 確認中...</button>
-        <div id="quakeWs" class="meta" style="margin-top:4px">WebSocket: 確認中...</div>
-        <div id="quakeLast" class="meta" style="margin-top:2px">最終検知: -</div>
-        <div style="margin-top:6px">
-          <button class="ghost" onclick="testQuake()">テスト通知を送る</button>
-        </div>
-        <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #90a4ae">
-          <div style="font-weight:600;margin-bottom:4px">緊急地震速報（EEW）警報音</div>
-          <button class="ghost" id="eewBtn" onclick="toggleEew()">EEW警報音: 確認中...</button>
-          <div style="display:flex;gap:6px;margin-top:6px">
-            <input id="eewRegions" type="text" placeholder="対象地域（例: 千葉,神奈川。空欄=全国）" style="flex:1;padding:4px">
-            <button class="ghost" onclick="saveEewRegions()">保存</button>
-          </div>
-          <div style="margin-top:6px">
-            <button class="ghost" onclick="testEew()">警報音テスト</button>
-          </div>
-          <div class="meta" style="margin-top:4px">発表時にアラーム音量で約20秒鳴動。地域は地震予報区名の一部で指定（「千葉」なら千葉県全域が対象）。空欄なら全国のEEWで鳴る</div>
-        </div>
-        <div class="meta" style="margin-top:4px">P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知</div>
       </div>
       <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
         <div style="font-weight:600;margin-bottom:6px">スケジュール電源</div>
@@ -631,6 +664,32 @@
         <div id="backupInfo" class="meta" style="margin-top:4px">USB: 確認中... / 最終実行: -</div>
         <div class="meta" style="margin-top:4px">USBメモリ（/storage/XXXX-XXXX）が挿さっている時だけ動作。コピーは差分（新規・更新ファイルのみ）。フォルダ構造を維持してコピーします</div>
       </div>
+      </div>
+      <div class="set-page" data-page="quake">
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">地震速報</div>
+        <button class="ghost" id="quakeBtn" onclick="toggleQuake()">地震通知: 確認中...</button>
+        <div id="quakeWs" class="meta" style="margin-top:4px">WebSocket: 確認中...</div>
+        <div id="quakeLast" class="meta" style="margin-top:2px">最終検知: -</div>
+        <div style="margin-top:6px">
+          <button class="ghost" onclick="testQuake()">テスト通知を送る</button>
+        </div>
+        <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #90a4ae">
+          <div style="font-weight:600;margin-bottom:4px">緊急地震速報（EEW）警報音</div>
+          <button class="ghost" id="eewBtn" onclick="toggleEew()">EEW警報音: 確認中...</button>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <input id="eewRegions" type="text" placeholder="対象地域（例: 千葉,神奈川。空欄=全国）" style="flex:1;padding:4px">
+            <button class="ghost" onclick="saveEewRegions()">保存</button>
+          </div>
+          <div style="margin-top:6px">
+            <button class="ghost" onclick="testEew()">警報音テスト</button>
+          </div>
+          <div class="meta" style="margin-top:4px">発表時にアラーム音量で約20秒鳴動。地域は地震予報区名の一部で指定（「千葉」なら千葉県全域が対象）。空欄なら全国のEEWで鳴る</div>
+        </div>
+        <div class="meta" style="margin-top:4px">P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知</div>
+      </div>
+      </div>
+      <div class="set-page" data-page="personal">
       <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
         <div style="font-weight:600;margin-bottom:6px">壁紙</div>
         <div class="meta" id="wallState">確認中...</div>
@@ -654,6 +713,8 @@
         </div>
         <table style="margin-top:6px"><tbody id="tbCustomList"></tbody></table>
       </div>
+      </div>
+      <div class="set-page" data-page="account">
       <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
         <div style="font-weight:600;margin-bottom:6px">ユーザー管理</div>
         <div class="meta" id="userMe" style="margin-bottom:6px">ログイン: 確認中...</div>
@@ -679,10 +740,8 @@
         </div>
         <div class="meta" style="margin-top:4px">管理者はユーザーの追加・削除・パスワード変更ができます。初回アクセス時は /login で初期設定（管理者作成）を行います</div>
       </div>
-      <div style="display:flex;gap:8px">
-        <button class="act" onclick="saveSettings()">保存</button>
-        <button class="ghost" onclick="closeWin('winSettings')">閉じる</button>
       </div>
+      <div class="set-page" data-page="other">
       <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
         <div style="font-weight:600;margin-bottom:6px">デスクトップ ショートカット</div>
         <div class="meta" style="margin-bottom:6px">Pythonスクリプト(/sdcard/python/)やAlpineコマンドをデスクトップアイコン化。コマンドはバックグラウンド推奨（末尾に & を付ける）。</div>
@@ -701,6 +760,9 @@
           <input type="text" id="scTarget" placeholder="python/tk_test.py または java -jar ... &" style="flex:1">
           <button class="act" onclick="addShortcut()">追加</button>
         </div>
+      </div>
+      </div>
+      </div>
       </div>
     </div>
   </div>
@@ -1564,6 +1626,9 @@ function delBm(i){ const a=getBms(); a.splice(i,1); setBms(a); }
 function openSettings(){ openWin("winSettings"); loadSettings(); }
 function loadSettings(){
   document.getElementById("setStartUrl").value = localStorage.getItem(START_KEY)||"";
+  document.getElementById("themeSel").value = themePref();
+  document.getElementById("uiModeSel").value = localStorage.getItem("uiMode")||"auto";
+  showSetPage(localStorage.getItem("setPage")||"general");
   loadScList();
   refreshPowerBtn();
   refreshBatt();
@@ -1946,14 +2011,23 @@ document.addEventListener("click", e=>{
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeStart(); });
 
 /* ===== dark theme ===== */
+function themePref(){ return localStorage.getItem("theme") || "auto"; }
 function applyTheme(){
-  document.body.classList.toggle("dark", localStorage.getItem("theme") === "dark");
+  const t = themePref();
+  const dark = t === "dark" ||
+    (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.body.classList.toggle("dark", dark);
+}
+function setTheme(v){
+  localStorage.setItem("theme", v);
+  applyTheme();
 }
 function toggleTheme(){
   const dark = !document.body.classList.contains("dark");
-  document.body.classList.toggle("dark", dark);
   localStorage.setItem("theme", dark ? "dark" : "light");
+  applyTheme();
 }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 applyTheme();
 
 /* ===== schedule power ===== */
@@ -2600,10 +2674,29 @@ function saveIconOrder(){
 
 /* smartphone compact mode */
 function applyCompact(){
-  document.body.classList.toggle("compact", innerWidth < 720 || innerHeight < 500);
+  const m = localStorage.getItem("uiMode") || "auto";
+  const small = innerWidth < 720 || innerHeight < 500;
+  document.body.classList.toggle("compact",
+    m === "mobile" || (m === "auto" && small));
+}
+function setUiMode(v){
+  localStorage.setItem("uiMode", v);
+  applyCompact();
 }
 addEventListener("resize", applyCompact);
 applyCompact();
+
+/* ===== settings pages ===== */
+function showSetPage(p){
+  document.querySelectorAll("#winSettings .set-page").forEach(el=>
+    el.classList.toggle("active", el.dataset.page === p));
+  document.querySelectorAll("#winSettings .set-nav-btn").forEach(b=>
+    b.classList.toggle("active", b.dataset.sp === p));
+  localStorage.setItem("setPage", p);
+}
+document.querySelectorAll("#winSettings .set-nav-btn").forEach(b=>{
+  b.onclick = ()=>showSetPage(b.dataset.sp);
+});
 
 /* init: ファイルウィンドウを最初に開く */
 openWin("winFiles");
