@@ -29,9 +29,7 @@
   .dicon { width:92px; text-align:center; cursor:pointer; user-select:none; }
   .dicon .img { font-size:34px; line-height:1; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.4)); }
   .dicon img.icon { width:46px; height:46px; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.35)); }
-  .dicon .lbl { font-size:12px; color:#212121; text-shadow:1px 1px 1px #fff; margin-top:3px;
-                overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .dicon:active .lbl { background:#0078D7; color:#fff; }
+  .dicon .lbl { display:none; }
   .dicon { touch-action:none; }
   .dicon.drag { transform:scale(1.12); opacity:.9;
     filter:drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
@@ -53,7 +51,9 @@
     padding:0 6px 0 10px; cursor:move; user-select:none;
   }
   .titlebar .t { flex:1; font-weight:600; font-size:13px; overflow:hidden;
+                 display:flex; align-items:center; gap:6px;
                  text-overflow:ellipsis; white-space:nowrap; }
+  .titlebar .tic { width:16px; height:16px; flex:none; }
   .titlebar .btns { display:flex; gap:4px; }
   .titlebar .wbtn {
     width:26px; height:22px; border:0; border-radius:3px; background:transparent;
@@ -445,7 +445,7 @@
 
   <!-- ファイルエクスプローラー -->
   <div class="win" id="winFiles" style="left:30px;top:30px;width:62%;height:74%">
-    <div class="titlebar"><span class="t">▣ ファイル エクスプローラー</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/file.svg" alt="">▣ ファイル エクスプローラー</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winFiles')">□</button><button class="wbtn" onclick="closeWin('winFiles')">×</button></div>
     </div>
     <div class="win-body">
@@ -465,7 +465,7 @@
 
   <!-- テキストエディタ -->
   <div class="win" id="winEdit" style="left:120px;top:90px;width:60%;height:70%">
-    <div class="titlebar"><span class="t" id="editName">エディタ</span>
+    <div class="titlebar"><span class="t" id="editName"><img class="tic" src="icons/file.svg" alt="">エディタ</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winEdit')">□</button><button class="wbtn" onclick="closeWin('winEdit')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column">
@@ -479,7 +479,7 @@
 
   <!-- 共有メモ -->
   <div class="win" id="winClip" style="left:200px;top:140px;width:340px;height:300px">
-    <div class="titlebar"><span class="t">✎ 共有メモ</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/memo.svg" alt="">✎ 共有メモ</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winClip')">□</button><button class="wbtn" onclick="closeWin('winClip')">×</button></div>
     </div>
     <div class="win-body">
@@ -496,7 +496,7 @@
 
   <!-- アプリ一覧 -->
   <div class="win" id="winApps" style="left:260px;top:80px;width:420px;height:480px">
-    <div class="titlebar"><span class="t">▣ アプリ</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/apps.svg" alt="">▣ アプリ</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winApps')">□</button><button class="wbtn" onclick="closeWin('winApps')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column">
@@ -508,7 +508,7 @@
 
   <!-- 画面共有 -->
   <div class="win" id="winScreen" style="left:340px;top:50px;width:66%;height:72%">
-    <div class="titlebar"><span class="t">SCR 画面（リモート）</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/screen.svg" alt="">SCR 画面（リモート）</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winScreen')">□</button><button class="wbtn" onclick="closeWin('winScreen')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column;gap:8px">
@@ -530,7 +530,7 @@
 
   <!-- VNC (noVNC) -->
   <div class="win" id="winVnc" style="left:420px;top:40px;width:70%;height:76%">
-    <div class="titlebar"><span class="t">VNC リモートデスクトップ</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/vnc.svg" alt="">VNC リモートデスクトップ</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winVnc')">□</button><button class="wbtn" onclick="closeWin('winVnc')">×</button></div>
     </div>
     <div class="win-body" style="padding:0;display:flex;flex-direction:column">
@@ -540,7 +540,7 @@
 
   <!-- X11 (noVNC -> x11vnc) -->
   <div class="win" id="winX11" style="left:460px;top:60px;width:70%;height:76%">
-    <div class="titlebar"><span class="t">X11 Linux GUI (tkinter等)</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/linux.svg" alt="">X11 Linux GUI (tkinter等)</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winX11')">□</button><button class="wbtn" onclick="closeWin('winX11')">×</button></div>
     </div>
     <div class="win-body" style="padding:0;display:flex;flex-direction:column">
@@ -550,7 +550,7 @@
 
   <!-- タスクマネージャー -->
   <div class="win" id="winTask" style="left:400px;top:80px;width:660px;height:580px">
-    <div class="titlebar"><span class="t">TM タスク マネージャー</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/task.svg" alt="">TM タスク マネージャー</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winTask')">□</button><button class="wbtn" onclick="closeWin('winTask')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column;padding:0">
@@ -588,7 +588,7 @@
 
   <!-- テキスト受信ボックス -->
   <div class="win" id="winInbox" style="left:240px;top:140px;width:460px;height:420px">
-    <div class="titlebar"><span class="t">INBOX テキスト受信</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/inbox.svg" alt="">INBOX テキスト受信</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winInbox')">□</button><button class="wbtn" onclick="closeWin('winInbox')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column">
@@ -602,7 +602,7 @@
 
   <!-- ブラウザ -->
   <div class="win" id="winBrowser" style="left:180px;top:70px;width:72%;height:74%">
-    <div class="titlebar"><span class="t">WEB ブラウザ</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/browser.svg" alt="">WEB ブラウザ</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winBrowser')">□</button><button class="wbtn" onclick="closeWin('winBrowser')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column;padding:8px">
@@ -621,7 +621,7 @@
 
   <!-- 設定 -->
   <div class="win" id="winSettings" style="left:300px;top:60px;width:480px;height:560px">
-    <div class="titlebar"><span class="t">⚙ 設定</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/settings.svg" alt="">⚙ 設定</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winSettings')">□</button><button class="wbtn" onclick="closeWin('winSettings')">×</button></div>
     </div>
     <div class="win-body" id="setBody">
@@ -827,7 +827,7 @@
 
   <!-- Python (Alpine) -->
   <div class="win" id="winPy" style="left:400px;top:80px;width:600px;height:580px">
-    <div class="titlebar"><span class="t">PY Python Webアプリ</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/python.svg" alt="">PY Python Webアプリ</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winPy')">□</button><button class="wbtn" onclick="closeWin('winPy')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column">
@@ -862,7 +862,7 @@
 
   <!-- ターミナル -->
   <div class="win" id="winTerm" style="left:80px;top:60px;width:64%;height:60%">
-    <div class="titlebar"><span class="t">>_ ターミナル</span>
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/term.svg" alt="">>_ ターミナル</span>
       <div class="btns"><button class="wbtn" onclick="toggleMax('winTerm')">□</button><button class="wbtn" onclick="closeWin('winTerm')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column">
@@ -882,7 +882,7 @@
 
   <!-- Linuxコンソール (Alpine) -->
   <div class="win" id="winConsole" style="left:140px;top:100px;width:62%;height:64%">
-    <div class="titlebar" style="background:#111;color:#7fff9f"><span class="t">>_ Linux Console — Alpine</span>
+    <div class="titlebar" style="background:#111;color:#7fff9f"><span class="t"><img class="tic" src="icons/console.svg" alt="">>_ Linux Console — Alpine</span>
       <div class="btns"><button class="wbtn" style="color:#7fff9f" onclick="toggleMax('winConsole')">□</button><button class="wbtn" style="color:#7fff9f" onclick="closeWin('winConsole')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column;padding:0;background:#000">
@@ -895,7 +895,7 @@
   </div>
 
   <div class="win" id="winQuake" style="left:200px;top:120px;width:440px;height:480px">
-    <div class="titlebar" style="background:#b71c1c;color:#fff"><span class="t">地震監視 — P2P地震情報</span>
+    <div class="titlebar" style="background:#b71c1c;color:#fff"><span class="t"><img class="tic" src="icons/quake.svg" alt="">地震監視 — P2P地震情報</span>
       <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winQuake')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winQuake')">×</button></div>
     </div>
     <div class="win-body" style="padding:12px">
@@ -916,7 +916,7 @@
 
   <!-- MCサーバー管理 -->
   <div class="win" id="winMc" style="left:260px;top:80px;width:560px;height:540px">
-    <div class="titlebar" style="background:#33691e;color:#fff"><span class="t">MC サーバー管理</span>
+    <div class="titlebar" style="background:#33691e;color:#fff"><span class="t"><img class="tic" src="icons/mc.svg" alt="">MC サーバー管理</span>
       <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winMc')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winMc')">×</button></div>
     </div>
     <div class="win-body" style="display:flex;flex-direction:column;padding:10px">
@@ -938,7 +938,7 @@
   </div>
 
   <div class="win" id="winNotif" style="left:240px;top:140px;width:480px;height:500px">
-    <div class="titlebar" style="background:#37474f;color:#fff"><span class="t">NT タブレット通知</span>
+    <div class="titlebar" style="background:#37474f;color:#fff"><span class="t"><img class="tic" src="icons/notif.svg" alt="">NT タブレット通知</span>
       <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winNotif')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winNotif')">×</button></div>
     </div>
     <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
@@ -1530,7 +1530,8 @@ function uploadFiles(input){
 
 async function openEditor(path){
   editingPath = path;
-  document.getElementById("editName").textContent = "✎ " + path;
+  const en = document.getElementById("editName");
+  en.innerHTML = '<img class="tic" src="icons/file.svg" alt="">' + esc(path);
   openWin("winEdit");
   const r = await api("/api/file?path="+encodeURIComponent(path));
   document.getElementById("editText").value = await r.text();
