@@ -119,6 +119,35 @@
   .sm-tile img { width:42px; height:42px; }
   .sm-tile span { font-size:11px; color:#212121; text-align:center; }
   #smEmpty { text-align:center; color:#78909c; padding:20px; display:none; }
+  .sm-sec { font-size:12px; font-weight:600; color:#616161; margin:10px 2px 6px; }
+  #smRecent { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+  #smRecent::-webkit-scrollbar { display:none; }
+  .sm-recent {
+    flex:none; display:flex; flex-direction:column; align-items:center; gap:4px;
+    width:72px; padding:8px 4px; border-radius:8px; cursor:pointer;
+    border:none; background:none;
+  }
+  .sm-recent:hover { background:#e3f2fd; }
+  .sm-recent img { width:32px; height:32px; }
+  .sm-recent span { font-size:10px; color:#212121; text-align:center;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+  #smFooter {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:10px; padding-top:10px; border-top:1px solid #e0e0e0;
+  }
+  .sm-user { display:flex; align-items:center; gap:10px; min-width:0; }
+  .sm-avatar {
+    width:32px; height:32px; border-radius:50%; flex:none;
+    background:#0067C0; color:#fff; font-size:14px; font-weight:600;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #smUserName { font-size:13px; color:#212121; font-weight:600;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sm-power {
+    width:36px; height:36px; border-radius:6px; border:none; cursor:pointer;
+    background:transparent; color:#d13438; font-size:18px; line-height:1;
+  }
+  .sm-power:hover { background:#fdecea; }
 
   /* ===== shared controls ===== */
   button.act {
@@ -840,8 +869,17 @@
 
 <div id="startMenu">
   <div id="smSearch"><input id="smQ" type="text" placeholder="🔍 アプリや機能を検索..." oninput="smFilter()"></div>
+  <div id="smRecentWrap" style="display:none">
+    <div class="sm-sec">最近使った項目</div>
+    <div id="smRecent"></div>
+  </div>
+  <div class="sm-sec">すべてのアプリ</div>
   <div id="smGrid"></div>
   <div id="smEmpty">見つかりません</div>
+  <div id="smFooter">
+    <div class="sm-user"><div class="sm-avatar" id="smAvatar">?</div><span id="smUserName">-</span></div>
+    <button class="sm-power" onclick="smLogout()" title="ログアウト">⏻</button>
+  </div>
 </div>
 <input type="file" id="upFile" multiple style="display:none" onchange="uploadFiles(this)">
 <div id="upFillWrap"><div id="upFill"></div></div>
@@ -879,6 +917,8 @@ async function api(path, opts){ return fetch(path, opts); }
 /* ===== window manager ===== */
 let zTop = 10;
 function openWin(id){
+  const it = SM_ITEMS.find(x=>x[2].indexOf("'"+id+"'")>=0);
+  if(it) noteRecent(it[1], it[2], it[0]);
   const w = document.getElementById(id);
   w.classList.add("open");
   w.style.zIndex = ++zTop;
@@ -1806,14 +1846,54 @@ const SM_ITEMS = [
   ["qr","QR送信","showQr('send')"],
   ["quake","地震監視","openQuake()"],
 ];
-function smRun(act){
+/* ===== recent apps ===== */
+const RECENT_KEY = "smRecent";
+function getRecent(){
+  try{ return JSON.parse(localStorage.getItem(RECENT_KEY))||[]; }catch(e){ return []; }
+}
+function noteRecent(label, act, icon){
+  if(!label || !act) return;
+  const list = getRecent().filter(r=>r.label!==label);
+  list.unshift({label:label, act:act, icon:icon||"apps"});
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0,6)));
+}
+function renderRecents(){
+  const wrap = document.getElementById("smRecentWrap");
+  const box = document.getElementById("smRecent");
+  const list = getRecent();
+  box.innerHTML = list.map((r,i)=>
+    `<button class="sm-recent" data-i="${i}">`+
+    `<img src="icons/${esc(r.icon)}.svg" alt="">`+
+    `<span>${esc(r.label)}</span></button>`
+  ).join("");
+  box.querySelectorAll(".sm-recent").forEach(b=>{
+    b.onclick = ()=>{
+      const r = getRecent()[+b.dataset.i];
+      if(r){ closeStart(); try{ new Function(r.act)(); }catch(e){} }
+    };
+  });
+  wrap.style.display = list.length ? "" : "none";
+}
+function fillSmUser(){
+  const n = ME || "ゲスト";
+  document.getElementById("smAvatar").textContent = n.charAt(0).toUpperCase();
+  document.getElementById("smUserName").textContent = n;
+}
+async function smLogout(){
+  if(!confirm("ログアウトしますか？")) return;
+  try{ await api("/api/logout", {method:"POST"}); }catch(e){}
+  location.href = "/login";
+}
+function runAct(act){
   closeStart();
   try{ new Function(act)(); }catch(e){ console.log(e); }
 }
-function renderStart(){
+function smRunItem(it){ noteRecent(it[1], it[2], it[0]); runAct(it[2]); }
+let smBuilt = false;
+function buildSmGrid(){
   const grid = document.getElementById("smGrid");
   const customs = (tbLayout().custom||[]);
-  grid.innerHTML = SM_ITEMS.map(it=>
+  grid.innerHTML = SM_ITEMS.map((it,i)=>
     `<button class="sm-tile" data-name="${esc(it[1])}">`+
     `<img src="icons/${it[0]}.svg" alt="">`+
     `<span>${esc(it[1])}</span></button>`
@@ -1823,15 +1903,22 @@ function renderStart(){
     `<span>${esc(c.label)}</span></button>`
   ).join("");
   grid.querySelectorAll(".sm-tile").forEach((t,i)=>{
-    const total = SM_ITEMS.length;
     t.onclick = ()=>{
-      if(i < total) smRun(SM_ITEMS[i][2]);
+      if(i < SM_ITEMS.length) smRunItem(SM_ITEMS[i]);
       else {
-        const c = customs[i-total];
-        if(c){ closeStart(); openBrowser(c.url); }
+        const c = customs[i-SM_ITEMS.length];
+        if(c){ noteRecent(c.label, "openBrowser('" + String(c.url).replace(/'/g,"\\'") + "')", "browser"); runAct("openBrowser('" + String(c.url).replace(/'/g,"\\'") + "')"); }
       }
     };
   });
+}
+function refreshSmDynamic(){
+  renderRecents();
+  loadMe().then(fillSmUser);
+}
+function renderStart(){
+  if(!smBuilt){ buildSmGrid(); smBuilt = true; }
+  refreshSmDynamic();
   document.getElementById("smQ").value = "";
   smFilter();
 }
@@ -2526,6 +2613,7 @@ loadWallpaper();
 prepTbButtons();
 applyTbLayout();
 applyIconOrder();
+renderStart();
 loadMe();
 loadShortcuts();
 </script>
