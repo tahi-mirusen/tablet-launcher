@@ -3,6 +3,7 @@ package com.example.tabletlauncher
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
 import android.util.Base64
 import fi.iki.elonen.NanoHTTPD
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
@@ -160,6 +161,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/logout" && session.method == Method.POST -> apiLogout(session)
             path == "api/users" -> apiUsers(session)
             path == "api/reset" && session.method == Method.POST -> apiReset(session)
+            path == "api/about" -> apiAbout()
             path == "api/inbox" && session.method == Method.GET -> apiInboxGet(session)
             path == "api/inbox" && session.method == Method.POST -> apiInboxPost(session)
             path == "api/exec" && session.method == Method.POST -> apiExec(session)
@@ -1745,6 +1747,26 @@ async function send(){
         r.addHeader("Set-Cookie",
             newSessionCookie(u.optString("name"), u.optString("role")))
         return r
+    }
+
+    private fun apiAbout(): Response {
+        var ramMB = 0L
+        try {
+            File("/proc/meminfo").readLines().forEach { l ->
+                if (l.startsWith("MemTotal:")) {
+                    ramMB = l.split(Regex("\\s+"))[1].toLong() / 1024
+                }
+            }
+        } catch (e: Exception) {}
+        return json(JSONObject()
+            .put("name", "WinTabOS")
+            .put("version", BuildConfig.VERSION_NAME)
+            .put("build", BuildConfig.VERSION_CODE)
+            .put("device", Prefs.deviceName(ctx))
+            .put("model", Build.MODEL)
+            .put("android", Build.VERSION.RELEASE)
+            .put("sdk", Build.VERSION.SDK_INT)
+            .put("ramMB", ramMB))
     }
 
     private fun apiReset(session: IHTTPSession): Response {

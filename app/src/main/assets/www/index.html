@@ -840,6 +840,21 @@
     </div>
   </div>
 
+  <!-- WinTabOS バージョン情報 (winver風) -->
+  <div class="win" id="winAbout" style="left:calc(50% - 190px);top:110px;width:380px;height:310px">
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/about.svg" alt="">WinTabOS について</span>
+      <div class="btns"><button class="wbtn" onclick="closeWin('winAbout')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+      <img src="icon-192.png" style="width:72px;height:72px;border-radius:16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.25)" alt="">
+      <div style="font-size:20px;font-weight:600">WinTabOS</div>
+      <div class="meta" id="aboutVer" style="margin:4px 0 10px">-</div>
+      <table class="tm-info" id="aboutInfo" style="width:100%"></table>
+      <div class="meta" style="margin-top:10px;font-size:10px">Copyright © WinTabOS Project</div>
+      <button class="act" style="margin-top:12px" onclick="closeWin('winAbout')">OK</button>
+    </div>
+  </div>
+
   <!-- Python (Alpine) -->
   <div class="win" id="winPy" style="left:400px;top:80px;width:600px;height:580px">
     <div class="titlebar"><span class="t"><img class="tic" src="icons/python.svg" alt="">Python Webアプリ</span>
@@ -2050,6 +2065,22 @@ async function logoutUser(){
   location.href = "/login";
 }
 
+async function openAbout(){
+  openWin("winAbout");
+  try{
+    const j = await (await api("/api/about")).json();
+    document.getElementById("aboutVer").textContent =
+      "Version " + j.version + " (Build " + j.build + ")";
+    const ram = j.ramMB >= 1024 ? (j.ramMB/1024).toFixed(1)+" GB" : j.ramMB+" MB";
+    document.getElementById("aboutInfo").innerHTML = [
+      ["デバイス名", j.device],
+      ["モデル", j.model],
+      ["Android", j.android + " (SDK " + j.sdk + ")"],
+      ["メモリ", ram],
+    ].map(r=>`<tr><td>${r[0]}</td><td style="text-align:left">${esc(r[1]||"-")}</td></tr>`).join("");
+  }catch(e){}
+}
+
 async function factoryReset(){
   if(!confirm("本当に初期化しますか？\n\nユーザー・設定・壁紙・ショートカット等が全て消え、初期設定画面に戻ります。\n/sdcard以下の個人ファイルは削除されません。")) return;
   if(!confirm("最終確認: この操作は取り消せません。続行しますか？")) return;
@@ -2261,6 +2292,7 @@ const SM_ITEMS = [
   ["qr","QRコード","showQr()"],
   ["qr","QR送信","showQr('send')"],
   ["quake","地震監視","openQuake()"],
+  ["about","WinTabOSについて","openAbout()"],
 ];
 /* ===== recent apps ===== */
 const RECENT_KEY = "smRecent";

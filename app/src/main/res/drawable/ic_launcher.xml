@@ -4,22 +4,22 @@
     android:height="48dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 背景: 青グラデーションの角丸スクエア -->
+    <!-- 背景: WinTabOSブルー→インディゴのグラデーション角丸スクエア -->
     <path android:pathData="M30,4h48a26,26 0 0 1 26,26v48a26,26 0 0 1 -26,26h-48a26,26 0 0 1 -26,-26v-48a26,26 0 0 1 26,-26z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:startColor="#42A5F5"
-                android:centerColor="#1E88E5"
-                android:endColor="#0D47A1"
+                android:centerColor="#3949AB"
+                android:endColor="#1A237E"
                 android:angle="45" />
         </aapt:attr>
     </path>
-    <!-- T モノグラム（白） -->
+    <!-- W モノグラム（白）: ウィンドウ4分割をモチーフにしたW -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,32h36v10h-14v34h-8v-34h-14z" />
-    <!-- 右下アクセントドット（シアン） -->
+        android:pathData="M28,34h9l7,22 7,-22h9l-13,36h-6z" />
+    <!-- タブレット/ウィンドウのアンダーラインアクセント（シアン） -->
     <path
         android:fillColor="#80D8FF"
-        android:pathData="M74,74m-6,0a6,6 0 1,1 12,0a6,6 0 1,1 -12,0" />
+        android:pathData="M30,80h48v6h-48z" />
 </vector>
