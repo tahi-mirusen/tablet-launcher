@@ -625,6 +625,31 @@
         </div>
         <table style="margin-top:6px"><tbody id="tbCustomList"></tbody></table>
       </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">ユーザー管理</div>
+        <div class="meta" id="userMe" style="margin-bottom:6px">ログイン: 確認中...</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px">
+          <tbody id="userList"></tbody>
+        </table>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input id="uName" type="text" placeholder="ユーザー名" style="width:110px;padding:4px">
+          <input id="uPass" type="password" placeholder="パスワード" style="width:110px;padding:4px">
+          <select id="uRole" style="padding:4px">
+            <option value="user">ユーザー</option>
+            <option value="admin">管理者</option>
+          </select>
+          <button class="ghost" onclick="addUser()">追加</button>
+        </div>
+        <div style="margin-top:10px">
+          <div style="font-weight:600;margin-bottom:4px">パスワード変更（自分）</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <input id="uNewPass" type="password" placeholder="新しいパスワード" style="flex:1;min-width:120px;padding:4px">
+            <button class="ghost" onclick="changeMyPass()">変更</button>
+            <button class="ghost" onclick="logoutUser()">ログアウト</button>
+          </div>
+        </div>
+        <div class="meta" style="margin-top:4px">管理者はユーザーの追加・削除・パスワード変更ができます。初回アクセス時は /login で初期設定（管理者作成）を行います</div>
+      </div>
       <div style="display:flex;gap:8px">
         <button class="act" onclick="saveSettings()">保存</button>
         <button class="ghost" onclick="closeWin('winSettings')">閉じる</button>
@@ -1504,6 +1529,61 @@ function loadSettings(){
   loadBackup();
   loadWallpaper();
   renderTbEdit();
+  loadUsers();
+}
+
+/* ===== user management ===== */
+let ME = null;
+async function loadUsers(){
+  try{
+    const a = await (await api("/api/auth")).json();
+    ME = a.user || null;
+    document.getElementById("userMe").textContent =
+      "ログイン: " + (ME ? ME + (a.role === "admin" ? "（管理者）" : "（ユーザー）") : "なし（認証OFFまたは未ログイン）");
+    const r = await api("/api/users");
+    const tb = document.getElementById("userList");
+    if(r.status === 403){
+      tb.innerHTML = `<tr><td class="meta">ユーザー管理は管理者のみ</td></tr>`;
+      return;
+    }
+    const d = await r.json();
+    tb.innerHTML = (d.users||[]).map(u=>
+      `<tr><td>${esc(u.name)}${u.name===ME?"（自分）":""}</td>`+
+      `<td style="width:70px">${u.role==="admin"?"管理者":"ユーザー"}</td>`+
+      `<td style="width:30px">${u.name===ME?"":`<a href="#" style="color:#e53935" onclick="delUser('${esc(u.name)}');return false">×</a>`}</td></tr>`
+    ).join("") || `<tr><td class="meta">ユーザーがいません</td></tr>`;
+  }catch(e){}
+}
+async function addUser(){
+  const name = document.getElementById("uName").value.trim();
+  const pass = document.getElementById("uPass").value;
+  const role = document.getElementById("uRole").value;
+  if(!name || !pass){ alert("ユーザー名とパスワードを入力してください"); return; }
+  const r = await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"add", name:name, pass:pass, role:role})});
+  if(!r.ok){ const j=await r.json().catch(()=>({})); alert(j.error||"追加に失敗しました"); return; }
+  document.getElementById("uName").value = ""; document.getElementById("uPass").value = "";
+  loadUsers();
+}
+async function delUser(name){
+  if(!confirm(name + " を削除しますか？")) return;
+  const r = await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"remove", name:name})});
+  if(!r.ok){ const j=await r.json().catch(()=>({})); alert(j.error||"削除に失敗しました"); }
+  loadUsers();
+}
+async function changeMyPass(){
+  const pass = document.getElementById("uNewPass").value;
+  if(!ME){ alert("ログインしていません"); return; }
+  if(!pass){ alert("新しいパスワードを入力してください"); return; }
+  const r = await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"pass", name:ME, pass:pass})});
+  if(r.ok){ document.getElementById("uNewPass").value = ""; alert("パスワードを変更しました"); }
+  else { const j=await r.json().catch(()=>({})); alert(j.error||"変更に失敗しました"); }
+}
+async function logoutUser(){
+  await api("/api/logout", {method:"POST"});
+  location.href = "/login";
 }
 
 /* ===== wallpaper ===== */

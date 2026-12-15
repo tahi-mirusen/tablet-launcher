@@ -31,6 +31,8 @@ object Prefs {
     private const val KEY_BACKUP_LAST_MSG = "backup_last_msg"
     private const val KEY_SCHED_REBOOT = "sched_reboot"
     private const val KEY_SCHED_DIM = "sched_dim"
+    private const val KEY_USERS = "users_json"
+    private const val KEY_SETUP_DONE = "setup_done"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -44,6 +46,101 @@ object Prefs {
             .putString(KEY_USER, user)
             .putString(KEY_PASS, pass)
             .apply()
+    }
+
+    // ---------- users (multi-user auth) ----------
+
+    private fun hashPass(salt: String, pass: String): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val d = md.digest("$salt:$pass".toByteArray(Charsets.UTF_8))
+        return d.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun userArray(c: Context): org.json.JSONArray {
+        val s = sp(c).getString(KEY_USERS, "[]") ?: "[]"
+        return try { org.json.JSONArray(s) } catch (e: Exception) { org.json.JSONArray() }
+    }
+
+    private fun saveUsers(c: Context, a: org.json.JSONArray) {
+        sp(c).edit().putString(KEY_USERS, a.toString()).apply()
+    }
+
+    fun userList(c: Context): List<org.json.JSONObject> {
+        val a = userArray(c)
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+    }
+
+    fun userCount(c: Context) = userArray(c).length()
+
+    fun setupDone(c: Context) = sp(c).getBoolean(KEY_SETUP_DONE, false)
+    fun setSetupDone(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_SETUP_DONE, v).apply()
+    }
+
+    private fun findUserIdx(c: Context, name: String): Int {
+        val a = userArray(c)
+        for (i in 0 until a.length()) {
+            if (a.optJSONObject(i)?.optString("name") == name) return i
+        }
+        return -1
+    }
+
+    // 認証成功時はユーザーJSONObject、失敗時null
+    fun verifyUser(c: Context, name: String, pass: String): org.json.JSONObject? {
+        val a = userArray(c)
+        for (i in 0 until a.length()) {
+            val u = a.optJSONObject(i) ?: continue
+            if (u.optString("name") != name) continue
+            val salt = u.optString("salt")
+            if (hashPass(salt, pass) == u.optString("hash")) return u
+            return null
+        }
+        return null
+    }
+
+    fun addUser(c: Context, name: String, pass: String, role: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty() || pass.isEmpty() || findUserIdx(c, n) >= 0) return false
+        val salt = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+        val u = org.json.JSONObject()
+            .put("name", n).put("salt", salt)
+            .put("hash", hashPass(salt, pass))
+            .put("role", if (role == "admin") "admin" else "user")
+        val a = userArray(c)
+        a.put(u)
+        saveUsers(c, a)
+        return true
+    }
+
+    fun removeUser(c: Context, name: String): Boolean {
+        val idx = findUserIdx(c, name)
+        if (idx < 0) return false
+        val a = userArray(c)
+        val list = (0 until a.length()).filter { it != idx }
+            .mapNotNull { a.optJSONObject(it) }
+        saveUsers(c, org.json.JSONArray(list))
+        return true
+    }
+
+    fun setUserPass(c: Context, name: String, pass: String): Boolean {
+        val idx = findUserIdx(c, name)
+        if (idx < 0 || pass.isEmpty()) return false
+        val a = userArray(c)
+        val u = a.optJSONObject(idx) ?: return false
+        val salt = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+        u.put("salt", salt).put("hash", hashPass(salt, pass))
+        a.put(idx, u)
+        saveUsers(c, a)
+        return true
+    }
+
+    // 存在すればパスワード更新、なければ追加（タブレット側設定との同期用）
+    fun upsertUser(c: Context, name: String, pass: String, role: String) {
+        if (findUserIdx(c, name.trim()) >= 0) {
+            setUserPass(c, name, pass)
+        } else {
+            addUser(c, name, pass, role)
+        }
     }
 
     fun batteryPrompted(c: Context) = sp(c).getBoolean(KEY_BATTERY_PROMPTED, false)

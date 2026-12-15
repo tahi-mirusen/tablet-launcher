@@ -347,6 +347,17 @@ class SettingsFragment : Fragment() {
         Prefs.setShowHidden(ctx, swHidden.isChecked)
         Prefs.setKeepScreenOn(ctx, swScreenOn.isChecked)
         Prefs.setAutoStart(ctx, swAutoStart.isChecked)
+        // Web認証ユーザーへ同期（初回はadminとして登録）
+        val uname = etUser.text.toString().trim()
+        val upass = etPass.text.toString()
+        if (uname.isNotEmpty() && upass.isNotEmpty()) {
+            if (Prefs.userCount(ctx) == 0) {
+                Prefs.addUser(ctx, uname, upass, "admin")
+                Prefs.setSetupDone(ctx, true)
+            } else {
+                Prefs.upsertUser(ctx, uname, upass, "admin")
+            }
+        }
         toast("設定を保存しました")
         (activity as? MainActivity)?.onSettingsApplied()
         setupUrl(view!!)

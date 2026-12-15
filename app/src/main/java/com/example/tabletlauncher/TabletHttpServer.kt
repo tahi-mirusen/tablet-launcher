@@ -37,21 +37,73 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     private fun authorized(session: IHTTPSession): Boolean {
         if (!Prefs.authEnabled(ctx)) return true
         if (isLoopback(session.remoteIpAddress ?: "")) return true
-        val header = session.headers["authorization"] ?: return false
-        if (!header.startsWith("Basic ", ignoreCase = true)) return false
-        return try {
-            val decoded = String(Base64.decode(header.substring(6), Base64.DEFAULT), utf8)
-            val idx = decoded.indexOf(':')
-            if (idx < 0) return false
-            decoded.substring(0, idx) == Prefs.authUser(ctx) &&
-                decoded.substring(idx + 1) == Prefs.authPass(ctx)
-        } catch (e: Exception) { false }
+        // Basic認証フォールバック（API/スクリプト用。登録ユーザーで検証）
+        val header = session.headers["authorization"]
+        if (header != null && header.startsWith("Basic ", ignoreCase = true)) {
+            try {
+                val decoded = String(Base64.decode(header.substring(6), Base64.DEFAULT), utf8)
+                val idx = decoded.indexOf(':')
+                if (idx >= 0 && Prefs.verifyUser(ctx,
+                        decoded.substring(0, idx), decoded.substring(idx + 1)) != null) {
+                    return true
+                }
+            } catch (e: Exception) { }
+        }
+        return sessionUser(session) != null
     }
 
     private fun unauthorized(): Response {
-        val r = newFixedLengthResponse(Status.UNAUTHORIZED, "text/plain", "Authentication required")
+        val r = newFixedLengthResponse(Status.UNAUTHORIZED, "application/json",
+            JSONObject().put("error", "auth required").toString())
         r.addHeader("WWW-Authenticate", "Basic realm=\"Tablet Server\"")
         return r
+    }
+
+    // ---------- session (cookie auth) ----------
+
+    private data class Sess(val name: String, val role: String, val exp: Long)
+    private val sessions = java.util.concurrent.ConcurrentHashMap<String, Sess>()
+
+    private fun cookieToken(session: IHTTPSession): String? {
+        val c = session.headers["cookie"] ?: return null
+        c.split(';').map { it.trim() }.forEach {
+            if (it.startsWith("tl_session=")) return it.substringAfter('=')
+        }
+        return null
+    }
+
+    private fun sessionUser(session: IHTTPSession): Sess? {
+        val t = cookieToken(session) ?: return null
+        val s = sessions[t] ?: return null
+        if (s.exp < System.currentTimeMillis()) {
+            sessions.remove(t)
+            return null
+        }
+        return s
+    }
+
+    private fun isAdmin(session: IHTTPSession): Boolean {
+        if (!Prefs.authEnabled(ctx)) return true
+        if (isLoopback(session.remoteIpAddress ?: "")) return true
+        return sessionUser(session)?.role == "admin"
+    }
+
+    private fun newSessionCookie(name: String, role: String): String {
+        val token = java.util.UUID.randomUUID().toString().replace("-", "") +
+            java.util.UUID.randomUUID().toString().replace("-", "").take(8)
+        sessions[token] = Sess(name, role, System.currentTimeMillis() + 7L * 24 * 3600 * 1000)
+        return "tl_session=$token; Path=/; HttpOnly; Max-Age=604800; SameSite=Lax"
+    }
+
+    private fun clearSessionCookie(session: IHTTPSession): String {
+        val t = cookieToken(session)
+        if (t != null) sessions.remove(t)
+        return "tl_session=; Path=/; HttpOnly; Max-Age=0"
+    }
+
+    private fun loginRedirect(): Response {
+        return newFixedLengthResponse(Status.OK, "text/html; charset=utf-8",
+            "<!DOCTYPE html><meta http-equiv='refresh' content='0;url=/login'>")
     }
 
     // ---------- entry ----------
@@ -59,9 +111,12 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     override fun serve(session: IHTTPSession): Response {
         return try {
             val raw = session.uri.removePrefix("/").substringBefore("?")
-            // QR送信用ページと受信APIはトークン認証（Basic認証不要）
-            if (!authorized(session) && raw != "send" && raw != "api/inbox") {
-                return unauthorized()
+            // QR送信・ログイン関連はトークン/Cookie認証（事前認証不要）
+            val exempt = raw == "send" || raw == "api/inbox" || raw == "login" ||
+                raw == "login.html" || raw == "api/auth" || raw == "api/login" ||
+                raw == "api/setup" || raw == "api/logout"
+            if (!authorized(session) && !exempt) {
+                return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
             }
             route(session)
         } catch (e: SecurityException) {
@@ -95,6 +150,12 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/zip" && session.method == Method.GET -> apiZip(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
             path == "send" -> serveSend()
+            path == "login" || path == "login.html" -> serveStatic("login.html")
+            path == "api/auth" -> apiAuth(session)
+            path == "api/login" && session.method == Method.POST -> apiLogin(session)
+            path == "api/setup" && session.method == Method.POST -> apiSetup(session)
+            path == "api/logout" && session.method == Method.POST -> apiLogout(session)
+            path == "api/users" -> apiUsers(session)
             path == "api/inbox" && session.method == Method.GET -> apiInboxGet(session)
             path == "api/inbox" && session.method == Method.POST -> apiInboxPost(session)
             path == "api/exec" && session.method == Method.POST -> apiExec(session)
@@ -1605,6 +1666,118 @@ async function send(){
         try { x11Proc?.destroy() } catch (e: Exception) { }
         x11Proc = null
         super.stop()
+    }
+
+    // ---------- auth api ----------
+
+    private fun apiAuth(session: IHTTPSession): Response {
+        val u = sessionUser(session)
+        val names = JSONArray()
+        Prefs.userList(ctx).forEach { names.put(it.optString("name")) }
+        return json(JSONObject()
+            .put("setupDone", Prefs.setupDone(ctx))
+            .put("enabled", Prefs.authEnabled(ctx))
+            .put("device", Prefs.deviceName(ctx))
+            .put("users", names)
+            .put("user", u?.name ?: JSONObject.NULL)
+            .put("role", u?.role ?: JSONObject.NULL))
+    }
+
+    private fun apiLogin(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val name = j.optString("user").trim()
+        val pass = j.optString("pass")
+        val u = if (name.isEmpty() || pass.isEmpty()) null
+            else Prefs.verifyUser(ctx, name, pass)
+        if (u == null) return jsonError(Status.UNAUTHORIZED, "invalid user or password")
+        val r = json(JSONObject().put("ok", true)
+            .put("user", u.optString("name"))
+            .put("role", u.optString("role")))
+        r.addHeader("Set-Cookie",
+            newSessionCookie(u.optString("name"), u.optString("role")))
+        return r
+    }
+
+    private fun apiSetup(session: IHTTPSession): Response {
+        if (Prefs.setupDone(ctx)) return jsonError(Status.FORBIDDEN, "already setup")
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val name = j.optString("user").trim()
+        val pass = j.optString("pass")
+        if (name.isEmpty() || pass.length < 4) {
+            return jsonError(Status.BAD_REQUEST, "ユーザー名と4文字以上のパスワードを入力してください")
+        }
+        Prefs.addUser(ctx, name, pass, "admin")
+        Prefs.setSetupDone(ctx, true)
+        val r = json(JSONObject().put("ok", true).put("user", name).put("role", "admin"))
+        r.addHeader("Set-Cookie", newSessionCookie(name, "admin"))
+        return r
+    }
+
+    private fun apiLogout(session: IHTTPSession): Response {
+        val r = json(JSONObject().put("ok", true))
+        r.addHeader("Set-Cookie", clearSessionCookie(session))
+        return r
+    }
+
+    private fun usersListJson(me: String?): JSONObject {
+        val arr = JSONArray()
+        Prefs.userList(ctx).forEach { u ->
+            arr.put(JSONObject()
+                .put("name", u.optString("name"))
+                .put("role", u.optString("role")))
+        }
+        return JSONObject()
+            .put("users", arr)
+            .put("me", me ?: JSONObject.NULL)
+            .put("setupDone", Prefs.setupDone(ctx))
+    }
+
+    private fun apiUsers(session: IHTTPSession): Response {
+        val me = sessionUser(session)?.name
+        if (session.method == Method.GET) {
+            if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+            return json(usersListJson(me))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val action = j.optString("action")
+        val name = j.optString("name").trim()
+        // 自分のパスワード変更は一般ユーザーも可
+        val selfPass = action == "pass" && name.isNotEmpty() && name == me
+        if (!isAdmin(session) && !selfPass) {
+            return jsonError(Status.FORBIDDEN, "admin only")
+        }
+        when (action) {
+            "add" -> {
+                if (!Prefs.addUser(ctx, name, j.optString("pass"),
+                        j.optString("role", "user"))) {
+                    return jsonError(Status.BAD_REQUEST, "追加失敗（重複または入力不足）")
+                }
+            }
+            "remove" -> {
+                if (name == me) {
+                    return jsonError(Status.BAD_REQUEST, "自分自身は削除できません")
+                }
+                val list = Prefs.userList(ctx)
+                val target = list.firstOrNull { it.optString("name") == name }
+                val admins = list.count { it.optString("role") == "admin" }
+                if (target?.optString("role") == "admin" && admins <= 1) {
+                    return jsonError(Status.BAD_REQUEST, "最後の管理者は削除できません")
+                }
+                if (!Prefs.removeUser(ctx, name)) {
+                    return jsonError(Status.NOT_FOUND, "not found")
+                }
+            }
+            "pass" -> {
+                if (!Prefs.setUserPass(ctx, name, j.optString("pass"))) {
+                    return jsonError(Status.BAD_REQUEST, "変更失敗")
+                }
+            }
+            else -> return jsonError(Status.BAD_REQUEST, "unknown action")
+        }
+        return json(usersListJson(me))
     }
 
     // ---------- system ----------

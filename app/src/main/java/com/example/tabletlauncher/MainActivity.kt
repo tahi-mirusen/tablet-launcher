@@ -496,6 +496,16 @@ class MainActivity : AppCompatActivity() {
                 Prefs.setAuth(ctx, toggle.isChecked,
                     etUser.text.toString().ifBlank { "admin" },
                     etPass.text.toString().ifBlank { "admin" })
+                val uname = etUser.text.toString().trim()
+                val upass = etPass.text.toString()
+                if (toggle.isChecked && uname.isNotEmpty() && upass.isNotEmpty()) {
+                    if (Prefs.userCount(ctx) == 0) {
+                        Prefs.addUser(ctx, uname, upass, "admin")
+                        Prefs.setSetupDone(ctx, true)
+                    } else {
+                        Prefs.upsertUser(ctx, uname, upass, "admin")
+                    }
+                }
                 Toast.makeText(ctx, "保存しました", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("キャンセル", null)
