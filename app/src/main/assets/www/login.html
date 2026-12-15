@@ -3,102 +3,147 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ログイン - タブレットサーバー</title>
+<title>サインイン</title>
 <style>
   * { box-sizing:border-box; }
   body {
     margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
-    font-family:-apple-system,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
-    background:linear-gradient(180deg,#5AC8FA 0%,#0A84FF 45%,#BF5AF2 100%);
+    font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:#f3f3f3;
     padding:20px;
   }
   .card {
-    width:100%; max-width:360px; background:rgba(250,250,252,.95);
-    border-radius:20px; padding:28px 24px;
-    box-shadow:0 16px 50px rgba(0,0,0,.35);
+    width:100%; max-width:400px; background:#fff;
+    border-radius:8px; padding:36px 40px 28px;
+    box-shadow:0 8px 30px rgba(0,0,0,.12);
   }
-  h1 { font-size:20px; margin:0 0 4px; color:#1C1C1E; text-align:center; }
-  .sub { font-size:13px; color:#8E8E93; text-align:center; margin-bottom:20px; }
-  label { display:block; font-size:13px; color:#3C3C43; margin:12px 0 4px; font-weight:600; }
-  input, select {
-    width:100%; padding:12px 14px; font-size:16px; border-radius:12px;
-    border:1px solid #D1D1D6; background:#fff; outline:none;
+  .brand { display:flex; align-items:center; gap:10px; margin-bottom:22px; }
+  .logo {
+    width:28px; height:28px; border-radius:6px;
+    background:linear-gradient(135deg,#42A5F5,#1565C0);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:700; font-size:15px;
   }
-  input:focus, select:focus { border-color:#007AFF; box-shadow:0 0 0 3px rgba(0,122,255,.15); }
-  button {
-    width:100%; margin-top:20px; padding:13px; font-size:16px; font-weight:600;
-    color:#fff; background:#007AFF; border:none; border-radius:12px; cursor:pointer;
+  .brand .t { font-size:15px; font-weight:600; color:#1b1b1b; }
+  .brand .d { font-size:12px; color:#616161; }
+  h1 { font-size:20px; font-weight:600; color:#1b1b1b; margin:0 0 18px; }
+  label { display:block; font-size:13px; color:#424242; margin:14px 0 5px; }
+  input {
+    width:100%; padding:10px 12px; font-size:15px;
+    border:1px solid #8a8886; border-radius:4px; outline:none;
+    font-family:inherit;
   }
-  button:active { background:#0062CC; }
-  .err { color:#FF3B30; font-size:13px; margin-top:12px; text-align:center; min-height:18px; }
-  .setup-note { font-size:12px; color:#8E8E93; margin-top:16px; text-align:center; line-height:1.5; }
+  input:focus { border-color:#0067C0; box-shadow:0 0 0 1px #0067C0; }
+  .next-btn, .signin-btn {
+    width:100%; margin-top:22px; padding:11px;
+    font-size:15px; font-weight:600; color:#fff;
+    background:#0067C0; border:none; border-radius:4px; cursor:pointer;
+    font-family:inherit;
+  }
+  .next-btn:hover, .signin-btn:hover { background:#005da6; }
+  .links { margin-top:18px; font-size:13px; }
+  .links a { color:#0067C0; text-decoration:none; cursor:pointer; }
+  .links a:hover { text-decoration:underline; }
+  .err { color:#d13438; font-size:13px; margin-top:12px; min-height:18px; }
+  .who { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .avatar {
+    width:40px; height:40px; border-radius:50%;
+    background:#e0e0e0; color:#616161;
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px; font-weight:600; flex:none;
+  }
+  .who .name { font-size:15px; font-weight:600; color:#1b1b1b; }
+  .who .sub { font-size:12px; color:#616161; }
+  .setup-note { font-size:12px; color:#616161; margin-top:16px; line-height:1.6; }
+  .hidden { display:none !important; }
 </style>
 </head>
 <body>
 <div class="card">
-  <h1 id="title">ログイン</h1>
-  <div class="sub" id="device"></div>
-
-  <div id="loginForm" style="display:none">
-    <label for="user">ユーザー</label>
-    <select id="user"></select>
-    <label for="pass">パスワード</label>
-    <input id="pass" type="password" autocomplete="current-password">
-    <button onclick="doLogin()">ログイン</button>
-    <div class="err" id="err"></div>
+  <div class="brand">
+    <div class="logo">T</div>
+    <div>
+      <div class="t">Tablet Launcher</div>
+      <div class="d" id="device"></div>
+    </div>
   </div>
 
-  <div id="setupForm" style="display:none">
+  <!-- ステップ1: ユーザー名 -->
+  <div id="stepUser">
+    <h1>サインイン</h1>
+    <label for="user">ユーザー名</label>
+    <input id="user" type="text" autocomplete="username" list="userList" autofocus>
+    <datalist id="userList"></datalist>
+    <button class="next-btn" onclick="toPass()">次へ</button>
+    <div class="err" id="err1"></div>
+  </div>
+
+  <!-- ステップ2: パスワード -->
+  <div id="stepPass" class="hidden">
+    <div class="who">
+      <div class="avatar" id="avatar">?</div>
+      <div>
+        <div class="name" id="whoName"></div>
+        <div class="sub">パスワードを入力してください</div>
+      </div>
+    </div>
+    <label for="pass">パスワード</label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <button class="signin-btn" onclick="doLogin()">サインイン</button>
+    <div class="links"><a onclick="backUser()">← 別のユーザー</a></div>
+    <div class="err" id="err2"></div>
+  </div>
+
+  <!-- 初期設定 -->
+  <div id="setupForm" class="hidden">
+    <h1>初期設定</h1>
     <label for="sUser">管理者ユーザー名</label>
     <input id="sUser" type="text" autocomplete="username">
     <label for="sPass">パスワード（4文字以上）</label>
     <input id="sPass" type="password" autocomplete="new-password">
     <label for="sPass2">パスワード（確認）</label>
     <input id="sPass2" type="password" autocomplete="new-password">
-    <button onclick="doSetup()">初期設定を完了</button>
-    <div class="err" id="err2"></div>
+    <button class="signin-btn" onclick="doSetup()">完了</button>
+    <div class="err" id="err3"></div>
     <div class="setup-note">初回起動時のセットアップです。<br>ここで作成したアカウントが管理者（admin）になります。</div>
   </div>
 </div>
 <script>
-let MODE = "login";
-async function init(){
-  try{
-    const j = await (await fetch("/api/auth")).json();
-    document.getElementById("device").textContent = j.device || "";
-    if(j.user){ location.href = "/"; return; }
-    if(!j.setupDone){
-      MODE = "setup";
-      document.getElementById("title").textContent = "初期設定";
-      document.getElementById("setupForm").style.display = "block";
-      return;
-    }
-    const sel = document.getElementById("user");
-    (j.users||[]).forEach(n=>{
-      const o = document.createElement("option");
-      o.value = n; o.textContent = n; sel.appendChild(o);
-    });
-    if(!sel.options.length){
-      document.getElementById("err").textContent = "ユーザーが登録されていません";
-      return;
-    }
-    document.getElementById("loginForm").style.display = "block";
-  }catch(e){
-    document.getElementById("device").textContent = "サーバーに接続できません";
+let USERS = [];
+function show(id){
+  ["stepUser","stepPass","setupForm"].forEach(s=>
+    document.getElementById(s).classList.toggle("hidden", s!==id));
+}
+function toPass(){
+  const u = document.getElementById("user").value.trim();
+  const err = document.getElementById("err1");
+  err.textContent = "";
+  if(!u){ err.textContent = "ユーザー名を入力してください"; return; }
+  if(USERS.length && !USERS.includes(u)){
+    err.textContent = "登録されていないユーザーです"; return;
   }
+  document.getElementById("whoName").textContent = u;
+  document.getElementById("avatar").textContent = u.charAt(0).toUpperCase();
+  show("stepPass");
+  setTimeout(()=>document.getElementById("pass").focus(), 50);
+}
+function backUser(){
+  document.getElementById("pass").value = "";
+  document.getElementById("err2").textContent = "";
+  show("stepUser");
 }
 async function doLogin(){
-  const err = document.getElementById("err");
+  const err = document.getElementById("err2");
   err.textContent = "";
   const r = await fetch("/api/login", {method:"POST",
     headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({user:document.getElementById("user").value,
+    body: JSON.stringify({user:document.getElementById("user").value.trim(),
       pass:document.getElementById("pass").value})});
   if(r.ok){ location.href = "/"; }
-  else { err.textContent = "ユーザー名またはパスワードが違います"; }
+  else { err.textContent = "パスワードが正しくありません"; }
 }
 async function doSetup(){
-  const err = document.getElementById("err2");
+  const err = document.getElementById("err3");
   err.textContent = "";
   const p1 = document.getElementById("sPass").value;
   if(p1 !== document.getElementById("sPass2").value){
@@ -112,8 +157,27 @@ async function doSetup(){
   if(r.ok){ location.href = "/"; }
   else { err.textContent = j.error || "セットアップに失敗しました"; }
 }
+document.getElementById("user").addEventListener("keydown", e=>{ if(e.key==="Enter") toPass(); });
 document.getElementById("pass").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
 document.getElementById("sPass2").addEventListener("keydown", e=>{ if(e.key==="Enter") doSetup(); });
+async function init(){
+  try{
+    const j = await (await fetch("/api/auth")).json();
+    document.getElementById("device").textContent = j.device || "";
+    if(j.user){ location.href = "/"; return; }
+    USERS = j.users || [];
+    const dl = document.getElementById("userList");
+    USERS.forEach(n=>{ const o=document.createElement("option"); o.value=n; dl.appendChild(o); });
+    if(!j.setupDone){
+      show("setupForm");
+      document.querySelector("#setupForm h1").textContent = "初期設定";
+      return;
+    }
+    show("stepUser");
+  }catch(e){
+    document.getElementById("device").textContent = "サーバーに接続できません";
+  }
+}
 init();
 </script>
 </body>
