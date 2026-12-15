@@ -85,6 +85,17 @@ object Prefs {
         return -1
     }
 
+    // ユーザー専用フォルダ /sdcard/users/<name>（自動作成）
+    fun userDir(c: Context, name: String): java.io.File {
+        val safe = name.trim()
+            .replace(Regex("[^\\w\\-ぁ-んァ-ヶ一-龥]"), "_")
+            .ifBlank { "user" }
+        val f = java.io.File(
+            android.os.Environment.getExternalStorageDirectory(), "users/$safe")
+        f.mkdirs()
+        return f
+    }
+
     // 認証成功時はユーザーJSONObject、失敗時null
     fun verifyUser(c: Context, name: String, pass: String): org.json.JSONObject? {
         val a = userArray(c)
@@ -109,6 +120,7 @@ object Prefs {
         val a = userArray(c)
         a.put(u)
         saveUsers(c, a)
+        userDir(c, n)
         return true
     }
 

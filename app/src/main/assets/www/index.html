@@ -1045,7 +1045,10 @@ async function loadFolders(){
   try{
     const j = await (await api("/api/folders")).json();
     const bar = document.getElementById("shareBar");
-    bar.innerHTML = (j.folders||[]).map(f=>
+    const myChip = ME ?
+      `<span class="ghost" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer;background:#e3f2fd;border-color:#90caf9" `+
+      `onclick="openMyFolder()" title="/sdcard/users/${esc(ME)}">👤 ${esc(ME)}</span>` : "";
+    bar.innerHTML = myChip + (j.folders||[]).map(f=>
       `<span class="ghost" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer" `+
       `onclick="loadFiles('${esc(f.path)}')" title="${esc(f.path)}">`+
       `${esc(f.name)}${f.primary?' ★':''}`+
@@ -1534,6 +1537,22 @@ function loadSettings(){
 
 /* ===== user management ===== */
 let ME = null;
+async function loadMe(){
+  try{
+    const a = await (await api("/api/auth")).json();
+    ME = a.user || null;
+  }catch(e){}
+}
+function myFolderPath(){ return ME ? "/sdcard/users/" + ME : ""; }
+async function openMyFolder(){
+  const p = myFolderPath();
+  if(!p) return;
+  // 共有範囲外でも開けるよう自動で共有登録（既にあれば無害）
+  try{ await api("/api/folders", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({add: p})}); }catch(e){}
+  loadFiles(p);
+  loadFolders();
+}
 async function loadUsers(){
   try{
     const a = await (await api("/api/auth")).json();
@@ -2507,6 +2526,7 @@ loadWallpaper();
 prepTbButtons();
 applyTbLayout();
 applyIconOrder();
+loadMe();
 loadShortcuts();
 </script>
 <div id="toasts"></div>

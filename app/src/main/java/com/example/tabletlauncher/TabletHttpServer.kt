@@ -89,6 +89,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     }
 
     private fun newSessionCookie(name: String, role: String): String {
+        Prefs.userDir(ctx, name) // ユーザーフォルダを自動作成
         val token = java.util.UUID.randomUUID().toString().replace("-", "") +
             java.util.UUID.randomUUID().toString().replace("-", "").take(8)
         sessions[token] = Sess(name, role, System.currentTimeMillis() + 7L * 24 * 3600 * 1000)
