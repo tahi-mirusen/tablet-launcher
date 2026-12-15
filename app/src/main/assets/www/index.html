@@ -814,6 +814,11 @@
           <button class="act" onclick="addShortcut()">追加</button>
         </div>
       </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">初期化</div>
+        <div class="meta" style="margin-bottom:8px">ユーザー・設定・壁紙・ショートカットなどを全て初期状態に戻します。<b>/sdcard以下の個人ファイルは削除されません。</b>実行後は初期設定画面に戻ります。</div>
+        <button class="act" style="background:#c62828;border-color:#c62828" onclick="factoryReset()">初期化する</button>
+      </div>
       </div>
       </div>
       </div>
@@ -2027,6 +2032,17 @@ async function changeMyPass(){
 async function logoutUser(){
   await api("/api/logout", {method:"POST"});
   location.href = "/login";
+}
+
+async function factoryReset(){
+  if(!confirm("本当に初期化しますか？\n\nユーザー・設定・壁紙・ショートカット等が全て消え、初期設定画面に戻ります。\n/sdcard以下の個人ファイルは削除されません。")) return;
+  if(!confirm("最終確認: この操作は取り消せません。続行しますか？")) return;
+  try{
+    const r = await api("/api/reset", {method:"POST"});
+    if(!r.ok){ alert("初期化に失敗しました（管理者権限が必要です）"); return; }
+  }catch(e){ alert("初期化に失敗しました: "+e.message); return; }
+  try{ localStorage.clear(); }catch(e){}
+  location.href = "/login?setup=1";
 }
 
 /* ===== wallpaper ===== */

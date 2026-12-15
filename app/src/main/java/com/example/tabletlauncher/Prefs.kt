@@ -1,6 +1,7 @@
 package com.example.tabletlauncher
 
 import android.content.Context
+import java.io.File
 
 object Prefs {
     private const val NAME = "server_prefs"
@@ -75,6 +76,13 @@ object Prefs {
     fun setupDone(c: Context) = sp(c).getBoolean(KEY_SETUP_DONE, false)
     fun setSetupDone(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(KEY_SETUP_DONE, v).apply()
+    }
+
+    // 全設定を初期化（/sdcard以下の個人ファイルは削除しない）
+    fun resetAll(c: Context) {
+        val wall = sp(c).getString(KEY_WALL_IMAGE, null)
+        sp(c).edit().clear().apply()
+        wall?.let { try { File(it).delete() } catch (e: Exception) {} }
     }
 
     private fun findUserIdx(c: Context, name: String): Int {

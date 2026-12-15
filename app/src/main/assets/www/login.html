@@ -94,24 +94,36 @@
     <div class="err" id="err2"></div>
   </div>
 
-  <!-- 初期設定 -->
-  <div id="setupForm" class="hidden">
-    <h1>初期設定</h1>
-    <label for="sUser">管理者ユーザー名</label>
+  <!-- 初期設定: ウェルカム -->
+  <div id="setupWelcome" class="hidden" style="text-align:center">
+    <h1>Tablet Launcher へようこそ</h1>
+    <p class="setup-note" style="text-align:left;margin:0 0 8px">
+      初期設定を行います。<br>
+      ・管理者アカウントの作成<br>
+      ・追加ユーザーは後から設定画面で作成できます<br>
+      ・/sdcard以下のファイルはそのまま残ります
+    </p>
+    <button class="next-btn" onclick="show('setupAccount')">次へ</button>
+  </div>
+
+  <!-- 初期設定: アカウント作成 -->
+  <div id="setupAccount" class="hidden">
+    <h1>アカウントの作成</h1>
+    <label for="sUser">ユーザー名</label>
     <input id="sUser" type="text" autocomplete="username">
     <label for="sPass">パスワード（4文字以上）</label>
     <input id="sPass" type="password" autocomplete="new-password">
     <label for="sPass2">パスワード（確認）</label>
     <input id="sPass2" type="password" autocomplete="new-password">
-    <button class="signin-btn" onclick="doSetup()">完了</button>
+    <button class="signin-btn" onclick="doSetup()">作成して完了</button>
     <div class="err" id="err3"></div>
-    <div class="setup-note">初回起動時のセットアップです。<br>ここで作成したアカウントが管理者（admin）になります。</div>
+    <div class="links"><a onclick="show('setupWelcome')">← 戻る</a></div>
   </div>
 </div>
 <script>
 let USERS = [];
 function show(id){
-  ["stepUser","stepPass","setupForm"].forEach(s=>
+  ["stepUser","stepPass","setupWelcome","setupAccount"].forEach(s=>
     document.getElementById(s).classList.toggle("hidden", s!==id));
 }
 function toPass(){
@@ -169,8 +181,7 @@ async function init(){
     const dl = document.getElementById("userList");
     USERS.forEach(n=>{ const o=document.createElement("option"); o.value=n; dl.appendChild(o); });
     if(!j.setupDone){
-      show("setupForm");
-      document.querySelector("#setupForm h1").textContent = "初期設定";
+      show("setupWelcome");
       return;
     }
     show("stepUser");

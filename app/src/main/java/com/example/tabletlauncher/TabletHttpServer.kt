@@ -159,6 +159,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/setup" && session.method == Method.POST -> apiSetup(session)
             path == "api/logout" && session.method == Method.POST -> apiLogout(session)
             path == "api/users" -> apiUsers(session)
+            path == "api/reset" && session.method == Method.POST -> apiReset(session)
             path == "api/inbox" && session.method == Method.GET -> apiInboxGet(session)
             path == "api/inbox" && session.method == Method.POST -> apiInboxPost(session)
             path == "api/exec" && session.method == Method.POST -> apiExec(session)
@@ -1743,6 +1744,15 @@ async function send(){
             .put("role", u.optString("role")))
         r.addHeader("Set-Cookie",
             newSessionCookie(u.optString("name"), u.optString("role")))
+        return r
+    }
+
+    private fun apiReset(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        Prefs.resetAll(ctx)
+        sessions.clear()
+        val r = json(JSONObject().put("ok", true))
+        r.addHeader("Set-Cookie", clearSessionCookie(session))
         return r
     }
 
