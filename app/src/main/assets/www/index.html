@@ -1046,6 +1046,18 @@ document.querySelectorAll(".titlebar").forEach(tb=>{
   tb.addEventListener("dblclick", e=>{
     if(!e.target.classList.contains("wbtn")) toggleMax(tb.parentElement.id);
   });
+  tb.addEventListener("contextmenu", e=>{
+    if(e.target.classList.contains("wbtn")) return;
+    e.preventDefault();
+    const id = tb.parentElement.id;
+    const w = document.getElementById(id);
+    const maxed = w && w.classList.contains("max");
+    showCtx(e.clientX, e.clientY, [
+      {label: maxed ? "元に戻す" : "最大化", fn:()=>toggleMax(id)},
+      "-",
+      {label:"閉じる", danger:true, fn:()=>closeWin(id)},
+    ]);
+  });
 });
 // focus raise
 document.querySelectorAll(".win").forEach(w=>{
@@ -1223,6 +1235,80 @@ document.getElementById("desktop").addEventListener("contextmenu", e=>{
   ]);
 });
 
+/* taskbar context menu */
+document.getElementById("taskbar").addEventListener("contextmenu", e=>{
+  const b = e.target.closest(".tb-btn");
+  if(!b) return;
+  e.preventDefault();
+  if(b.dataset.ci !== undefined){
+    const i = +b.dataset.ci;
+    const l = tbLayout();
+    const c = (l.custom||[])[i];
+    showCtx(e.clientX, e.clientY, [
+      {label:"開く", fn:()=>c && openBrowser(c.url)},
+      "-",
+      {label:"削除", danger:true, fn:()=>delTbCustom(i)},
+    ]);
+    return;
+  }
+  const id = b.id;
+  if(!TB_IDS.includes(id)) return;
+  const l = tbLayout();
+  const pinned = (l.pinned || TB_IDS.slice()).includes(id);
+  showCtx(e.clientX, e.clientY, [
+    {label:"ピン留め/ピン解除", fn:()=>tbPin(id)},
+    pinned ? {label:"非表示", fn:()=>tbToggle(id,false)} : null,
+    "-",
+    {label:"タスクバーカスタマイズ", fn:()=>{ openWin("winSettings"); loadSettings(); showSetPage("personal"); }},
+  ].filter(Boolean));
+});
+
+/* app list context menu */
+document.getElementById("appList").addEventListener("contextmenu", e=>{
+  const row = e.target.closest("[data-pkg]");
+  if(!row) return;
+  e.preventDefault();
+  const pkg = row.dataset.pkg;
+  showCtx(e.clientX, e.clientY, [
+    {label:"起動", fn:()=>launchApp(pkg)},
+    {label:"パッケージ名をコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(pkg); }},
+  ]);
+});
+
+/* process list context menu */
+document.getElementById("procList").addEventListener("contextmenu", e=>{
+  const tr = e.target.closest("tr[data-pid]");
+  if(!tr) return;
+  e.preventDefault();
+  const pid = tr.dataset.pid;
+  showCtx(e.clientX, e.clientY, [
+    {label:"プロセスを終了", danger:true, fn:()=>killProc(+pid)},
+    {label:"PIDをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(pid); }},
+  ]);
+});
+
+/* inbox item context menu */
+document.getElementById("inboxList").addEventListener("contextmenu", e=>{
+  const it = e.target.closest("[data-i]");
+  if(!it) return;
+  e.preventDefault();
+  const m = inboxItems[+it.dataset.i];
+  if(!m) return;
+  showCtx(e.clientX, e.clientY, [
+    {label:"テキストをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(m.text||""); }},
+  ]);
+});
+
+/* notification list context menu */
+document.getElementById("nfList").addEventListener("contextmenu", e=>{
+  e.preventDefault();
+  const item = e.target.closest("div[style*='border-bottom']");
+  const items = [];
+  if(item) items.push({label:"内容をコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(item.innerText); }});
+  items.push("-", {label:"すべてクリア", danger:true, fn:clearNotif});
+  showCtx(e.clientX, e.clientY, items);
+});
+
 /* ===== multi select ===== */
 function updSel(){
   const boxes = document.querySelectorAll("#fileList .selc");
@@ -1296,16 +1382,29 @@ async function loadFolders(){
     const j = await (await api("/api/folders")).json();
     const bar = document.getElementById("shareBar");
     const myChip = ME ?
-      `<span class="ghost" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer;background:#e3f2fd;border-color:#90caf9" `+
+      `<span class="ghost" data-path="/sdcard/users/${esc(ME)}" data-mine="1" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer;background:#e3f2fd;border-color:#90caf9" `+
       `onclick="openMyFolder()" title="/sdcard/users/${esc(ME)}">👤 ${esc(ME)}</span>` : "";
     bar.innerHTML = myChip + (j.folders||[]).map(f=>
-      `<span class="ghost" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer" `+
+      `<span class="ghost" data-path="${esc(f.path)}" data-usb="${f.usb?1:0}" style="padding:2px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center;cursor:pointer" `+
       `onclick="loadFiles('${esc(f.path)}')" title="${esc(f.path)}">`+
       `${esc(f.name)}${f.primary?' ★':''}`+
       (f.usb?'':`<a href="#" style="color:#e53935" onclick="event.stopPropagation();removeShare('${esc(f.path)}');return false">×</a>`)+
       `</span>`
     ).join("") +
       `<span class="ghost" style="padding:2px 8px;font-size:11px;cursor:pointer" onclick="addSharePrompt()">＋ 共有追加</span>`;
+    bar.oncontextmenu = e=>{
+      const c = e.target.closest("[data-path]");
+      if(!c) return;
+      e.preventDefault();
+      const p = c.dataset.path;
+      const items = [
+        {label:"開く", fn:()=>loadFiles(p)},
+        {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(p); }},
+      ];
+      if(c.dataset.mine !== "1" && c.dataset.usb !== "1")
+        items.push("-", {label:"共有を解除", danger:true, fn:()=>removeShare(p)});
+      showCtx(e.clientX, e.clientY, items);
+    };
   }catch(e){}
 }
 async function addShare(path){
@@ -1573,6 +1672,7 @@ function renderApps(){
       row.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #eceff1";
       row.innerHTML = `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.label)}</span>` +
         `<button class="act" onclick="launchApp('${esc(a.pkg)}')">起動</button>`;
+      row.dataset.pkg = a.pkg;
       el.appendChild(row);
     });
   if(!el.children.length) el.innerHTML = '<div class="meta" style="padding:10px">アプリがありません</div>';
@@ -1678,7 +1778,7 @@ async function loadProcs(){
     tb.innerHTML = (j.procs || []).map(p=>{
       const mb = (p.memKB/1024).toFixed(0);
       const imp = p.imp >= 0 ? (IMP[p.imp] || p.imp) : "-";
-      return `<tr><td class="nm">${esc(p.name)}</td><td>${p.pid}</td><td>${mb} MB</td><td>${imp}</td>`+
+      return `<tr data-pid="${p.pid}"><td class="nm">${esc(p.name)}</td><td>${p.pid}</td><td>${mb} MB</td><td>${imp}</td>`+
         `<td><button class="mini danger" onclick="killProc(${p.pid})">終了</button></td></tr>`;
     }).join("") || `<tr><td colspan="5">プロセスなし</td></tr>`;
   }catch(e){
@@ -1953,8 +2053,8 @@ function applyTbLayout(){
     frag.appendChild(el);
   });
   custom.innerHTML = (l.custom||[]).map((c,i)=>
-    `<button class="tb-btn" onclick="openBrowser('${String(c.url).replace(/'/g,"\\'")}')"><img class="tbi" src="icons/apps.svg" alt=""><span class="tb-lbl">${esc(c.label)}</span></button>`+
-    `<button class="tb-btn" style="padding:0 8px;font-size:14px" title="削除" onclick="delTbCustom(${i})">×</button>`
+    `<button class="tb-btn" data-ci="${i}" data-url="${esc(c.url)}" onclick="openBrowser('${String(c.url).replace(/'/g,"\\'")}')"><img class="tbi" src="icons/apps.svg" alt=""><span class="tb-lbl">${esc(c.label)}</span></button>`+
+    `<button class="tb-btn" data-ci="${i}" style="padding:0 8px;font-size:14px" title="削除" onclick="delTbCustom(${i})">×</button>`
   ).join("");
   frag.appendChild(custom);
   sep.parentNode.insertBefore(frag, sep);
@@ -2644,12 +2744,14 @@ setInterval(loadSys, 5000);
 /* ===== inbox (QR text receive) ===== */
 let inboxLast = 0;
 let inboxPrimed = false;
+let inboxItems = [];
 async function loadInbox(){
   try{
     const j = await (await api("/api/inbox?since=0")).json();
     const list = (j.list||[]).slice().reverse();
-    document.getElementById("inboxList").innerHTML = list.map(m=>
-      `<div style="border:1px solid #eceff1;border-radius:6px;padding:8px;margin-bottom:6px">`+
+    inboxItems = list;
+    document.getElementById("inboxList").innerHTML = list.map((m,i)=>
+      `<div data-i="${i}" style="border:1px solid #eceff1;border-radius:6px;padding:8px;margin-bottom:6px">`+
       `<div class="meta">${new Date(m.at).toLocaleString()}</div>`+
       `<div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(m.text)}</div></div>`
     ).join("") || `<div class="meta">まだ何も届いていません</div>`;
