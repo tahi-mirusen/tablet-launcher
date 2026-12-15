@@ -33,3 +33,16 @@ rooted Android 7.0+ (arm64) 向けに開発・実機検証済み。
 
 - `minSdk 24` / Kotlin / NanoHTTPD / OkHttp
 - `su` (Magisk) によるroot操作を一部機能で使用（省電力・Alpine管理・通知設定画面起動など）
+
+## ライセンス
+
+MIT License — 詳細は [LICENSE](LICENSE) を参照。
+
+## クレジット / オープンソースライブラリ
+
+| ライブラリ | ライセンス | 用途 |
+|---|---|---|
+| [NanoHTTPD](https://github.com/NanoHttpd/nanohttpd) | Apache-2.0 | HTTPサーバー |
+| [ZXing](https://github.com/zxing/zxing) | Apache-2.0 | QRコード生成 |
+| [OkHttp](https://github.com/square/okhttp) | Apache-2.0 | WebSocketクライアント（地震P2P） |
+| [AndroidX](https://developer.android.com/jetpack/androidx) | Apache-2.0 | Androidサポートライブラリ |

@@ -74,6 +74,15 @@
   }
   .titlebar .wbtn:hover { background:rgba(255,255,255,.25); }
   .win-body { flex:1; overflow:auto; padding:10px; position:relative; }
+  .win .rz {
+    position:absolute; right:0; bottom:0; width:20px; height:20px;
+    cursor:nwse-resize; z-index:6; touch-action:none;
+    background:
+      linear-gradient(135deg, transparent 0 45%, #90a4ae 45% 55%, transparent 55% 65%,
+        #90a4ae 65% 75%, transparent 75% 85%, #90a4ae 85% 95%, transparent 95%);
+    border-bottom-right-radius:5px;
+  }
+  .win.max .rz { display:none; }
 
   /* ===== taskbar ===== */
   #taskbar {
@@ -851,7 +860,8 @@
       <div style="font-size:20px;font-weight:600">WinTabOS</div>
       <div class="meta" id="aboutVer" style="margin:4px 0 10px">-</div>
       <table class="tm-info" id="aboutInfo" style="width:100%"></table>
-      <div class="meta" style="margin-top:10px;font-size:10px">Copyright © WinTabOS Project</div>
+      <div class="meta" style="margin-top:10px;font-size:10px">© 2025 tahi-mirusen — MIT License</div>
+      <div class="meta" style="font-size:10px;margin-top:2px">NanoHTTPD / ZXing / OkHttp / AndroidX (Apache-2.0)</div>
       <button class="act" style="margin-top:12px" onclick="closeWin('winAbout')">OK</button>
     </div>
   </div>
@@ -1130,6 +1140,29 @@ document.querySelectorAll(".titlebar").forEach(tb=>{
 // focus raise
 document.querySelectorAll(".win").forEach(w=>{
   w.addEventListener("mousedown", ()=>{ w.style.zIndex = ++zTop; });
+});
+
+/* window resize (右下ハンドル) */
+document.querySelectorAll(".win").forEach(w=>{
+  const rz = document.createElement("div");
+  rz.className = "rz";
+  w.appendChild(rz);
+  rz.addEventListener("pointerdown", e=>{
+    if(w.classList.contains("max")) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = w.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY, sw = r.width, sh = r.height;
+    function mv(ev){
+      w.style.width  = Math.max(280, sw + ev.clientX - sx) + "px";
+      w.style.height = Math.max(160, sh + ev.clientY - sy) + "px";
+    }
+    function up(){
+      document.removeEventListener("pointermove", mv);
+      document.removeEventListener("pointerup", up);
+    }
+    document.addEventListener("pointermove", mv);
+    document.addEventListener("pointerup", up);
+  });
 });
 
 /* ===== files ===== */
