@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>WinTabOS 取扱説明書</title>
+<style>
+  @page { size:A4; margin:18mm 16mm; }
+  * { box-sizing:border-box; }
+  body {
+    font-family:"Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;
+    color:#222; font-size:10.5pt; line-height:1.75; margin:0;
+  }
+  h1 { font-size:22pt; color:#0D47A1; border-bottom:3px solid #1E88E5; padding-bottom:8px; }
+  h2 { font-size:15pt; color:#1565C0; margin-top:26px; border-left:5px solid #1E88E5; padding-left:10px; page-break-after:avoid; }
+  h3 { font-size:12pt; color:#37474F; margin-top:18px; page-break-after:avoid; }
+  p { margin:6px 0; }
+  ul,ol { margin:6px 0 6px 22px; }
+  li { margin:3px 0; }
+  table { width:100%; border-collapse:collapse; margin:10px 0; font-size:9.5pt; }
+  th,td { border:1px solid #bbb; padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:#E3F2FD; }
+  code, .mono { font-family:Consolas,monospace; background:#f0f4f8; padding:1px 5px; border-radius:3px; font-size:9pt; }
+  .note { background:#FFF8E1; border:1px solid #F0C36D; border-radius:6px; padding:10px 14px; margin:12px 0; }
+  .warn { background:#FFEBEE; border:1px solid #E57373; border-radius:6px; padding:10px 14px; margin:12px 0; }
+  .ok { background:#E8F5E9; border:1px solid #81C784; border-radius:6px; padding:10px 14px; margin:12px 0; }
+  .cover { text-align:center; padding-top:120px; page-break-after:always; }
+  .cover img { width:90px; height:90px; border-radius:20px; }
+  .cover h1 { border:none; font-size:30pt; margin:20px 0 6px; }
+  .cover .sub { font-size:14pt; color:#546E7A; }
+  .cover .ver { margin-top:40px; font-size:11pt; color:#78909C; }
+  .toc { page-break-after:always; }
+  .toc ol { font-size:11pt; }
+  .pagebreak { page-break-before:always; }
+  .small { font-size:9pt; color:#546E7A; }
+  .kbd { border:1px solid #999; border-bottom-width:2px; border-radius:4px; padding:0 6px; font-size:9pt; background:#fff; }
+</style>
+</head>
+<body>
+
+<!-- ============ 表紙 ============ -->
+<div class="cover">
+  <img src="icon-192.png" alt="WinTabOS">
+  <h1>WinTabOS</h1>
+  <div class="sub">取扱説明書</div>
+  <div class="ver">Version 2.0 / 対象: Android 7.0+ (arm64) / root必須</div>
+</div>
+
+<!-- ============ 目次 ============ -->
+<div class="toc">
+  <h1 style="font-size:20pt">目次</h1>
+  <ol>
+    <li>はじめに</li>
+    <li>動作環境・必要なもの</li>
+    <li>インストールと初期設定</li>
+    <li>基本操作（Web UI）</li>
+    <li>デスクトップとウィンドウ</li>
+    <li>タスクバーとスタートメニュー</li>
+    <li>ファイルエクスプローラー</li>
+    <li>タスクマネージャー</li>
+    <li>アプリ・画面共有・VNC</li>
+    <li>ターミナル・Linux・Python</li>
+    <li>Minecraftサーバー管理</li>
+    <li>地震監視</li>
+    <li>通知・受信ボックス（INBOX）</li>
+    <li>ユーザー管理とログイン</li>
+    <li>設定項目一覧</li>
+    <li>初期化（工場出荷状態に戻す）</li>
+    <li>トラブルシューティング</li>
+    <li>APIリファレンス（概要）</li>
+    <li>付録：ショートカットキー・用語</li>
+  </ol>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1. はじめに</h2>
+<p>WinTabOS は、root化した Android タブレットを <b>Windows ライクなデスクトップOS</b> に変えるランチャーアプリです。</p>
+<p>タブレット上で動く Android アプリに加え、内蔵の HTTP サーバー（ポート 8080）を通じて、PC・スマホのブラウザからも同じデスクトップ環境を操作できます。</p>
+<ul>
+  <li>デスクトップ・ウィンドウ・タスクバー・スタートメニューを備えた Web UI</li>
+  <li>ファイル管理・タスクマネージャー・アプリ起動・画面共有</li>
+  <li>Alpine Linux (proot)・Python 実行環境</li>
+  <li>Minecraft サーバー管理・地震監視・通知集約</li>
+  <li>複数ユーザー・権限管理・初期設定ウィザード</li>
+</ul>
+<div class="note">本書は WinTabOS v2.0 の機能を対象としています。旧バージョン（Tablet Launcher / Tablet Server）からのアップデートもそのまま利用できます。</div>
+
+<!-- ============ 2 ============ -->
+<h2>2. 動作環境・必要なもの</h2>
+<table>
+  <tr><th>項目</th><th>内容</th></tr>
+  <tr><td>OS</td><td>Android 7.0 以降 (API 24+) / arm64</td></tr>
+  <tr><td>root</td><td><b>必須</b>（Magisk 等）。省電力・Alpine管理・一部設定で su を使用</td></tr>
+  <tr><td>ネットワーク</td><td>Wi-Fi接続推奨（PC/スマホと同一LAN）</td></tr>
+  <tr><td>ストレージ</td><td>/sdcard 以下の読み書き権限（Android標準）</td></tr>
+  <tr><td>推奨スペック</td><td>RAM 2GB以上・ストレージ 8GB以上（Linux環境利用時はさらに余裕があると快適）</td></tr>
+</table>
+<div class="warn">root化されていない端末では一部機能（省電力モード・Alpine・通知設定画面の起動など）が動作しません。</div>
+
+<!-- ============ 3 ============ -->
+<h2>3. インストールと初期設定</h2>
+<h3>3.1 インストール</h3>
+<ol>
+  <li>GitHub Releases から <code>wintabos-x.x.x.apk</code> をダウンロード</li>
+  <li>タブレットに転送し、ファイルマネージャーからインストール（「提供元不明のアプリ」を許可）</li>
+  <li>ホームアプリに設定して常時起動させる（設定 → 「ホームアプリにする」）</li>
+</ol>
+<h3>3.2 初期設定ウィザード</h3>
+<p>ユーザーが0人の状態で Web UI（<code>http://&lt;タブレットIP&gt;:8080</code>）にアクセスすると、<b>初期設定画面</b>が自動的に表示されます。</p>
+<ol>
+  <li><b>「WinTabOS へようこそ」</b> → 「次へ」</li>
+  <li><b>アカウントの作成</b>：ユーザー名とパスワード（4文字以上・確認入力）を設定</li>
+  <li>「作成して完了」で自動ログイン → デスクトップが表示されます</li>
+</ol>
+<div class="note">作成した最初のアカウントが <b>管理者（admin）</b> になります。追加ユーザーは後から設定画面で作成できます。</div>
+
+<!-- ============ 4 ============ -->
+<h2>4. 基本操作（Web UI）</h2>
+<h3>4.1 アクセス方法</h3>
+<p>ブラウザで <code>http://&lt;タブレットのIPアドレス&gt;:8080</code> を開きます。例：<code>http://192.168.2.100:8080</code></p>
+<ul>
+  <li><b>PC</b>：幅720px以上 → Windows 11 風デスクトップ</li>
+  <li><b>スマホ</b>：幅720px未満 → iOS 風コンパクトUI（設定で手動切替も可）</li>
+  <li><b>PWA</b>：スマホブラウザで「ホーム画面に追加」するとアプリのように使えます</li>
+</ul>
+<h3>4.2 ログイン</h3>
+<ol>
+  <li>ユーザー名を入力 → 「次へ」</li>
+  <li>パスワードを入力 → 「サインイン」</li>
+</ol>
+<p>セッションは Cookie で7日間保持されます。「← 別のユーザー」でユーザー名入力に戻れます。</p>
+
+<!-- ============ 5 ============ -->
+<h2>5. デスクトップとウィンドウ</h2>
+<h3>5.1 デスクトップ</h3>
+<ul>
+  <li>デフォルト壁紙：青系オーロラグラデーション。設定で画像壁紙に変更可能（Web UIとタブレット両方に適用）</li>
+  <li>右下に時計・日付ウィジェット</li>
+  <li>アイコン：ファイル / 共有メモ / ターミナル / Linux / QRコード / アプリ / 画面 / VNC / タスク / ブラウザ / 受信 / 設定 / Python / コンソール ＋ カスタムショートカット</li>
+</ul>
+<h3>5.2 アイコンの並び替え</h3>
+<p>アイコンを <b>約0.5秒長押し</b> してドラッグすると並び替えできます。順序はブラウザに保存されます。</p>
+<h3>5.3 右クリックメニュー</h3>
+<table>
+  <tr><th>場所</th><th>メニュー項目</th></tr>
+  <tr><td>デスクトップ背景</td><td>新規フォルダ / ファイルをアップロード / 壁紙を変更</td></tr>
+  <tr><td>デスクトップアイコン</td><td>開く / 削除（ショートカット）/ 使い方</td></tr>
+  <tr><td>ウィンドウのタイトルバー</td><td>最大化/元に戻す / 閉じる</td></tr>
+</table>
+<h3>5.4 ウィンドウ操作</h3>
+<ul>
+  <li>タイトルバーをドラッグで移動、ダブルクリックで最大化/復元</li>
+  <li>右上の <span class="kbd">□</span> <span class="kbd">×</span> ボタン</li>
+</ul>
+
+<!-- ============ 6 ============ -->
+<h2>6. タスクバーとスタートメニュー</h2>
+<h3>6.1 タスクバー</h3>
+<ul>
+  <li>左端：<b>スタートボタン</b>（Windowsロゴ）</li>
+  <li>中央〜左：ピン留めした機能ボタン（アイコンのみ表示）</li>
+  <li>右端：アップロード / フォルダ / 時計</li>
+</ul>
+<h3>6.2 スタートメニュー</h3>
+<ul>
+  <li>検索ボックスで機能を絞り込み</li>
+  <li><b>最近使った項目</b>（最大6件）と<b>すべてのアプリ</b>一覧</li>
+  <li>下部にログインユーザー表示とログアウトボタン</li>
+</ul>
+<h3>6.3 カスタマイズ（設定 → パーソナライズ → タスクバー）</h3>
+<ul>
+  <li><b>ピン留め/ピン解除</b>：ボタンの表示を切替（外したものはスタートメニューから起動）</li>
+  <li><b>並び替え</b>：↑↓ボタンで順序変更</li>
+  <li><b>表示/非表示</b>：チェックボックスで個別に切替</li>
+  <li><b>カスタムボタン</b>：名前＋URLを登録するとタスクバーに追加（クリックでブラウザで開く）</li>
+</ul>
+<div class="note">タスクバー設定はブラウザ（localStorage）ごとに保存されます。PCとスマホで別々の設定が可能です。</div>
+
+<!-- ============ 7 ============ -->
+<div class="pagebreak"></div>
+<h2>7. ファイルエクスプローラー</h2>
+<h3>7.1 共有フォルダ</h3>
+<p>ファイルウィンドウ上部のバーから共有フォルダをワンクリックで開けます。</p>
+<ul>
+  <li><b>👤 ユーザー名</b>：各ユーザー専用フォルダ <code>/sdcard/users/&lt;名前&gt;</code>（自動作成）</li>
+  <li><b>★</b>：プライマリフォルダ / <b>USB</b>：USBメモリ（挿入時に自動共有）</li>
+  <li>「＋ 共有追加」で任意フォルダを追加、「×」で解除</li>
+</ul>
+<h3>7.2 一覧操作</h3>
+<ul>
+  <li><b>ソート</b>：列ヘッダー（名前/サイズ/更新日時）クリックで昇順⇄降順。フォルダは常に先頭</li>
+  <li><b>複数選択</b>：チェックボックスで選択 → 「選択をZIP」で一括ダウンロード</li>
+  <li><b>アップロード</b>：ファイルをドラッグ＆ドロップ、または「アップロード」ボタン</li>
+  <li><b>パスコピー</b>：パスバーをクリックでフルパスをコピー</li>
+</ul>
+<h3>7.3 右クリックメニュー（ファイル/フォルダ）</h3>
+<table>
+  <tr><th>対象</th><th>項目</th></tr>
+  <tr><td>フォルダ</td><td>開く / ZIPダウンロード / 共有フォルダに追加</td></tr>
+  <tr><td>ファイル</td><td>表示 / 編集 / ▶Python実行 / ダウンロード</td></tr>
+  <tr><td>共通</td><td>名前の変更 / パスをコピー / 削除</td></tr>
+</table>
+<h3>7.4 その他</h3>
+<ul>
+  <li>「..」で親フォルダへ（隠しファイルは設定で表示切替）</li>
+  <li>「＋ フォルダ」で新規フォルダ作成</li>
+</ul>
+
+<!-- ============ 8 ============ -->
+<h2>8. タスクマネージャー</h2>
+<p>Windows のタスクマネージャー「パフォーマンス」タブ風のUIです。</p>
+<h3>8.1 パフォーマンスタブ</h3>
+<p>左サイドバーで項目を選択。大きな数値＋リアルタイムグラフ＋詳細情報を表示します。</p>
+<table>
+  <tr><th>項目</th><th>表示内容</th></tr>
+  <tr><td>CPU</td><td>使用率・プロセッサ名・コア数</td></tr>
+  <tr><td>メモリ</td><td>使用率・搭載/使用可能/使用中（GB/MB自動）</td></tr>
+  <tr><td>温度</td><td>現在温度・最高・最低（熱センサー）</td></tr>
+  <tr><td>ネットワーク</td><td>受信/送信/合計速度（KB/s）</td></tr>
+</table>
+<h3>8.2 プロセスタブ</h3>
+<ul>
+  <li>プロセス名・PID・メモリ・重要度の一覧（5秒自動更新）</li>
+  <li>「終了」ボタン：バックグラウンド強制終了＋su kill</li>
+  <li>右クリック：プロセスを終了 / PIDをコピー</li>
+</ul>
+
+<!-- ============ 9 ============ -->
+<h2>9. アプリ・画面共有・VNC</h2>
+<h3>9.1 アプリ一覧</h3>
+<p>タブレットにインストールされた起動可能アプリを一覧表示。実際のアプリアイコン付きで「起動」できます。右クリックでパッケージ名コピーも可能。</p>
+<h3>9.2 画面共有（リモート）</h3>
+<ul>
+  <li>タブレットの画面をWeb UIにストリーム表示（JPEGポーリング / WebSocket）</li>
+  <li>タップ・スワイプ等の入力をリモート送信可能</li>
+</ul>
+<h3>9.3 VNC</h3>
+<p>VNCクライアントからタブレット画面を操作できます（ScreenStreamServer が WebSocket↔TCP ブリッジ）。</p>
+
+<!-- ============ 10 ============ -->
+<h2>10. ターミナル・Linux・Python</h2>
+<h3>10.1 ターミナル</h3>
+<p>タブレット上で Android シェルコマンドを実行するターミナルウィンドウ。</p>
+<h3>10.2 Linux（Alpine / proot）</h3>
+<ul>
+  <li>Alpine Linux を proot で実行。初回は自動セットアップ</li>
+  <li>「Linux」：GUIアプリ用 X11 環境（Xvfb + x11vnc + noVNC）</li>
+  <li>「コンソール」：Alpine のシェルコンソール</li>
+</ul>
+<h3>10.3 Python</h3>
+<ul>
+  <li><code>/sdcard/python/</code> に .py ファイルを置くと実行可能</li>
+  <li>「Python Webアプリ」：PythonスクリプトをWebアプリとして起動</li>
+  <li>ファイル一覧の「▶実行」からも起動可</li>
+</ul>
+
+<!-- ============ 11 ============ -->
+<h2>11. Minecraftサーバー管理</h2>
+<p>Alpine 内の Minecraft サーバーを Web UI から操作します（<code>/root/mcctl.sh</code> 経由）。</p>
+<ul>
+  <li><b>起動 / 停止 / 再起動</b>ボタン</li>
+  <li><b>コマンド入力</b>：<code>say hello</code> <code>list</code> <code>op 名前</code> などを送信</li>
+  <li><b>ログ表示</b>：サーバーログの tail</li>
+  <li>状態表示（起動中/停止中）</li>
+</ul>
+
+<!-- ============ 12 ============ -->
+<h2>12. 地震監視</h2>
+<ul>
+  <li>P2P地震情報 WebSocket でリアルタイム受信（気象庁ポーリングにフォールバック）</li>
+  <li>震度1以上・EEW（緊急地震速報）・津波警報を通知</li>
+  <li>EEW警報音のON/OFF・地域フィルタ（設定 → 地震・通知）</li>
+  <li>受信履歴をローカル保存</li>
+</ul>
+
+<!-- ============ 13 ============ -->
+<h2>13. 通知・受信ボックス（INBOX）</h2>
+<h3>13.1 通知</h3>
+<ul>
+  <li>Android の全アプリ通知を収集して一覧表示（要「通知へのアクセス」許可）</li>
+  <li>Web Pushトースト：通知・地震・受信テキストが画面右上にポップアップ</li>
+</ul>
+<h3>13.2 受信ボックス（INBOX）</h3>
+<ul>
+  <li><b>QR送信</b>：QRコードをスマホで読み取り→テキスト入力→タブレットのINBOXに届く</li>
+  <li>5秒ごと自動更新＋トースト通知</li>
+  <li>右クリックでテキストコピー</li>
+</ul>
+<h3>13.3 共有メモ（クリップボード）</h3>
+<p>テキストを入力するとタブレットと同期される共有クリップボード。URL・コマンドの受け渡しに便利。</p>
+
+<!-- ============ 14 ============ -->
+<div class="pagebreak"></div>
+<h2>14. ユーザー管理とログイン</h2>
+<h3>14.1 ユーザー種別</h3>
+<table>
+  <tr><th>ロール</th><th>権限</th></tr>
+  <tr><td>管理者 (admin)</td><td>全機能＋ユーザー管理・設定変更・初期化</td></tr>
+  <tr><td>ユーザー</td><td>デスクトップ利用・自分のパスワード変更のみ</td></tr>
+</table>
+<h3>14.2 ユーザー管理（設定 → アカウント）</h3>
+<ul>
+  <li>ユーザー追加（名前・パスワード・ロール）</li>
+  <li>パスワード変更・ユーザー削除</li>
+  <li>自分自身・最後の管理者は削除不可</li>
+</ul>
+<h3>14.3 ユーザーフォルダ</h3>
+<p>各ユーザーに <code>/sdcard/users/&lt;ユーザー名&gt;</code> が自動作成され、ファイルエクスプローラーから専用フォルダを開けます。</p>
+<h3>14.4 ログアウト</h3>
+<p>スタートメニュー下部の ⏻ ボタン、または設定 → アカウント →「ログアウト」。</p>
+
+<!-- ============ 15 ============ -->
+<h2>15. 設定項目一覧</h2>
+<p>設定画面は Windows 11 風の2ペイン構成（左：カテゴリ / 右：内容）。開いていたページは記憶されます。</p>
+<table>
+  <tr><th>ページ</th><th>項目</th></tr>
+  <tr><td>一般</td><td>ブラウザ起動URL / テーマ（自動・ライト・ダーク）/ 表示モード（自動・PC・スマホ）</td></tr>
+  <tr><td>システム</td><td>電源・省電力 / スケジュール電源（自動再起動・省電力時間帯）/ USB自動バックアップ</td></tr>
+  <tr><td>地震・通知</td><td>地震速報ON/OFF / EEW警報音 / 地域フィルタ / 通知アクセス許可</td></tr>
+  <tr><td>パーソナライズ</td><td>壁紙（画像選択・解除）/ タスクバー（ピン・並び・カスタムボタン）</td></tr>
+  <tr><td>アカウント</td><td>ユーザー一覧・追加・削除 / パスワード変更 / ログアウト</td></tr>
+  <tr><td>その他</td><td>デスクトップショートカット / 初期化</td></tr>
+</table>
+
+<!-- ============ 16 ============ -->
+<h2>16. 初期化（工場出荷状態に戻す）</h2>
+<p>設定 → その他 →「初期化」ボタン（二重確認あり）。</p>
+<table>
+  <tr><th>消えるもの</th><th>残るもの</th></tr>
+  <tr><td>ユーザー・パスワード・共有フォルダ・壁紙・ショートカット・タスクバーカスタマイズ等の全設定</td><td><b>/sdcard 以下の個人ファイル（写真・書類・DL等）</b>・USBメモリの中身</td></tr>
+</table>
+<p>実行後は全セッションが無効になり、初期設定ウィザードに戻ります。</p>
+<div class="warn">この操作は取り消せません。必要なデータは事前にバックアップしてください。</div>
+
+<!-- ============ 17 ============ -->
+<h2>17. トラブルシューティング</h2>
+<table>
+  <tr><th>症状</th><th>対処</th></tr>
+  <tr><td>Web UIに接続できない</td><td>同一Wi-Fiか確認 / <code>http://&lt;IP&gt;:8080</code> のIPが正しいか / タブレットでサーバーが起動しているか（通知領域のWinTabOSアイコン）</td></tr>
+  <tr><td>ログインできない</td><td>ユーザー名・パスワードを確認 / CapsLock・全角に注意 / パスワードを忘れた場合は管理者にリセット依頼</td></tr>
+  <tr><td>通知が表示されない</td><td>設定 → 通知で「通知へのアクセス」を許可</td></tr>
+  <tr><td>地震情報が来ない</td><td>設定 → 地震・通知で有効化 / 地域フィルタを確認</td></tr>
+  <tr><td>ファイルが見えない</td><td>共有フォルダに追加されているか / 「隠しファイルを表示」設定</td></tr>
+  <tr><td>Alpine/Linuxが起動しない</td><td>root(su)が有効か確認 / 初回セットアップ完了まで待つ</td></tr>
+  <tr><td>画面が暗い/省電力になる</td><td>設定 → システムで省電力モード・スケジュール電源を確認</td></tr>
+  <tr><td>アイコンが崩れる/真っ白</td><td>ブラウザのキャッシュを消去して再読み込み / タブレット再起動</td></tr>
+  <tr><td>パスワードを全員分忘れた</td><td>管理者以外なら管理者にリセット依頼。全員忘れた場合は初期化（個人ファイルは残ります）</td></tr>
+</table>
+
+<!-- ============ 18 ============ -->
+<h2>18. APIリファレンス（概要）</h2>
+<p>サーバーは <code>http://&lt;タブレットIP&gt;:8080</code> でHTTP APIを公開しています。認証はセッションCookieまたはBasic認証。</p>
+<table>
+  <tr><th>カテゴリ</th><th>主なエンドポイント</th></tr>
+  <tr><td>認証</td><td><code>/api/auth</code> <code>/api/login</code> <code>/api/logout</code> <code>/api/setup</code> <code>/api/users</code> <code>/api/reset</code></td></tr>
+  <tr><td>ファイル</td><td><code>/api/files</code> <code>/api/file</code> <code>/api/upload</code> <code>/api/delete</code> <code>/api/rename</code> <code>/api/zip</code> <code>/api/zipmulti</code> <code>/api/folders</code></td></tr>
+  <tr><td>システム</td><td><code>/api/system</code> <code>/api/stats</code> <code>/api/procs</code> <code>/api/kill</code> <code>/api/power</code> <code>/api/battery</code> <code>/api/schedule</code></td></tr>
+  <tr><td>アプリ/画面</td><td><code>/api/apps</code> <code>/api/launch</code> <code>/api/screen</code> <code>/api/input</code> <code>/api/windows</code></td></tr>
+  <tr><td>実行系</td><td><code>/api/exec</code>（Alpine）<code>/api/py/*</code> <code>/api/su</code></td></tr>
+  <tr><td>その他</td><td><code>/api/clipboard</code> <code>/api/shortcut</code> <code>/api/quake*</code> <code>/api/notif*</code> <code>/api/inbox</code> <code>/api/wallpaper</code> <code>/api/backup</code> <code>/api/about</code></td></tr>
+</table>
+<p class="small">詳細はリポジトリの <code>docs/WINTABOS.md</code>（詳細仕様書）を参照してください。</p>
+
+<!-- ============ 19 ============ -->
+<h2>19. 付録</h2>
+<h3>19.1 主な操作まとめ</h3>
+<table>
+  <tr><th>操作</th><th>方法</th></tr>
+  <tr><td>ウィンドウを開く</td><td>デスクトップアイコン / スタートメニュー / タスクバー</td></tr>
+  <tr><td>ウィンドウを移動</td><td>タイトルバーをドラッグ</td></tr>
+  <tr><td>ウィンドウを最大化</td><td>タイトルバーをダブルクリック / □ボタン</td></tr>
+  <tr><td>並び替え（アイコン）</td><td>長押し→ドラッグ</td></tr>
+  <tr><td>ファイルをアップロード</td><td>ドラッグ＆ドロップ / アップロードボタン</td></tr>
+  <tr><td>パスをコピー</td><td>パスバーをクリック</td></tr>
+  <tr><td>スタートメニューを閉じる</td><td>外側クリック / Esc</td></tr>
+</table>
+<h3>19.2 用語</h3>
+<table>
+  <tr><th>用語</th><th>意味</th></tr>
+  <tr><td>proot</td><td>Android上でLinuxを動かすユーザー空間エミュレータ</td></tr>
+  <tr><td>su</td><td>root権限でコマンドを実行する仕組み（Magisk等）</td></tr>
+  <tr><td>EEW</td><td>緊急地震速報（Earthquake Early Warning）</td></tr>
+  <tr><td>PWA</td><td>Progressive Web App。ブラウザをアプリ化する技術</td></tr>
+  <tr><td>NanoHTTPD</td><td>Android向け軽量HTTPサーバーライブラリ</td></tr>
+</table>
+
+<div class="note" style="margin-top:30px">
+  <b>WinTabOS 取扱説明書</b> — Version 2.0<br>
+  <span class="small">© WinTabOS Project — https://github.com/tahi-mirusen/tablet-launcher</span>
+</div>
+
+</body>
+</html>
