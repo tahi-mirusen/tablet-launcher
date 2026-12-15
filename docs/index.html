@@ -70,6 +70,19 @@
     background:var(--card); border-top:1px solid var(--line); }
   .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
 
+  .announce {
+    display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+    margin:26px 0 8px; padding:18px 22px; border-radius:14px;
+    background:linear-gradient(90deg,rgba(30,136,229,.18),rgba(57,73,171,.18));
+    border:1px solid rgba(66,165,245,.4);
+  }
+  .announce-badge {
+    background:linear-gradient(90deg,#1E88E5,#3949AB); color:#fff;
+    font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px;
+    letter-spacing:1px; flex:none;
+  }
+  .announce-sub { display:block; font-size:13px; color:var(--sub); margin-top:2px; }
+
   footer { border-top:1px solid var(--line); padding:28px 0; text-align:center;
     color:var(--sub); font-size:13px; }
   footer a { color:var(--acc2); text-decoration:none; }
@@ -88,6 +101,15 @@
 </header>
 
 <div class="wrap">
+
+<div class="announce">
+  <span class="announce-badge">NEW</span>
+  <div>
+    <b>WinTabOS v2.0 をリリースしました！</b>
+    <span class="announce-sub">マルチユーザー認証・Windows風タスクマネージャー・右クリックメニュー・PWA対応など多数の新機能。</span>
+  </div>
+  <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">ダウンロード</a>
+</div>
 
 <section>
   <h2>できること</h2>
