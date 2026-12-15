@@ -1691,7 +1691,8 @@ function renderApps(){
     .forEach(a=>{
       const row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #eceff1";
-      row.innerHTML = `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.label)}</span>` +
+      row.innerHTML = (a.icon ? `<img src="${a.icon}" style="width:28px;height:28px;border-radius:6px;flex:none" alt="">` : "") +
+        `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.label)}</span>` +
         `<button class="act" onclick="launchApp('${esc(a.pkg)}')">起動</button>`;
       row.dataset.pkg = a.pkg;
       el.appendChild(row);

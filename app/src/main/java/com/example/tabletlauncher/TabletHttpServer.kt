@@ -1,6 +1,8 @@
 package com.example.tabletlauncher
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.util.Base64
 import fi.iki.elonen.NanoHTTPD
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
@@ -891,6 +893,26 @@ async function send(){
 
     // ---------- app launch ----------
 
+    private val appIconCache = HashMap<String, String>()
+
+    private fun appIconDataUrl(ri: android.content.pm.ResolveInfo): String {
+        val pkg = ri.activityInfo.packageName
+        appIconCache[pkg]?.let { return it }
+        val url = try {
+            val d = ri.loadIcon(ctx.packageManager)
+            val size = 96
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            d.setBounds(0, 0, size, size)
+            d.draw(c)
+            val bos = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, bos)
+            "data:image/png;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) { "" }
+        appIconCache[pkg] = url
+        return url
+    }
+
     private fun apiApps(): Response {
         val pm = ctx.packageManager
         val intent = android.content.Intent(
@@ -904,7 +926,8 @@ async function send(){
                 .forEach { ri ->
                     arr.put(JSONObject()
                         .put("pkg", ri.activityInfo.packageName)
-                        .put("label", ri.loadLabel(pm).toString()))
+                        .put("label", ri.loadLabel(pm).toString())
+                        .put("icon", appIconDataUrl(ri)))
                 }
         } catch (e: Exception) { }
         return json(JSONObject().put("apps", arr))
