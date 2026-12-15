@@ -168,6 +168,26 @@
   .set-page { display:none; }
   .set-page.active { display:block; }
 
+  /* ===== context menu ===== */
+  #ctxMenu {
+    position:fixed; z-index:900; display:none; min-width:180px;
+    background:#fff; border:1px solid #90a4ae; border-radius:8px;
+    box-shadow:0 8px 30px rgba(0,0,0,.35); padding:4px;
+  }
+  #ctxMenu .ci {
+    display:flex; align-items:center; gap:8px; padding:8px 12px;
+    font-size:13px; cursor:pointer; border-radius:5px; color:#212121;
+  }
+  #ctxMenu .ci:hover { background:#e3f2fd; }
+  #ctxMenu .ci.danger { color:#e53935; }
+  #ctxMenu .ci.danger:hover { background:#fdecea; }
+  #ctxMenu .sep2 { height:1px; background:#e0e0e0; margin:4px 6px; }
+  #winFiles .win-body.drag {
+    outline:2px dashed #1e88e5; outline-offset:-8px; background:#f5fafe;
+  }
+  #fileList th.sortable { cursor:pointer; user-select:none; }
+  #fileList th.sortable:hover { background:#eceff1; }
+
   /* ===== shared controls ===== */
   button.act {
     background:#0078D7; color:#fff; border:0; border-radius:3px;
@@ -415,7 +435,7 @@
       <div class="btns"><button class="wbtn" onclick="toggleMax('winFiles')">□</button><button class="wbtn" onclick="closeWin('winFiles')">×</button></div>
     </div>
     <div class="win-body">
-      <div id="pathBar"></div>
+      <div id="pathBar" onclick="copyPath()" title="クリックでパスをコピー" style="cursor:pointer"></div>
       <div id="shareBar" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px"></div>
       <div id="selBar" style="display:none;gap:8px;align-items:center;margin-bottom:6px;padding:4px 8px;background:#e3f2fd;border:1px solid #90caf9;border-radius:4px">
         <span class="meta">選択: <b id="selCount">0</b>件</span>
@@ -423,7 +443,7 @@
         <button class="ghost" onclick="clearSel()">解除</button>
       </div>
       <table>
-        <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th>名前</th><th>サイズ</th><th>更新日時</th><th></th></tr></thead>
+        <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th class="sortable" onclick="sortFiles('name')">名前 <span id="sInd-name"></span></th><th class="sortable" onclick="sortFiles('size')" style="width:80px">サイズ <span id="sInd-size"></span></th><th class="sortable" onclick="sortFiles('mtime')" style="width:130px">更新日時 <span id="sInd-mtime"></span></th><th></th></tr></thead>
         <tbody id="fileList"></tbody>
       </table>
     </div>
@@ -1033,21 +1053,52 @@ document.querySelectorAll(".win").forEach(w=>{
 });
 
 /* ===== files ===== */
+let curDirAbs = "";
+let fileEntries = [];
+let curParent = null;
+let sortKey = "name", sortAsc = true;
+function sortFiles(key){
+  if(sortKey === key) sortAsc = !sortAsc; else { sortKey = key; sortAsc = true; }
+  ["name","size","mtime"].forEach(k=>{
+    document.getElementById("sInd-"+k).textContent = k===sortKey ? (sortAsc?"▲":"▼") : "";
+  });
+  renderFileRows();
+}
+function sortedEntries(){
+  const mul = sortAsc ? 1 : -1;
+  return fileEntries.slice().sort((a,b)=>{
+    if(a.dir !== b.dir) return a.dir ? -1 : 1;
+    let va, vb;
+    if(sortKey==="size"){ va=a.size||0; vb=b.size||0; }
+    else if(sortKey==="mtime"){ va=a.mtime||0; vb=b.mtime||0; }
+    else { va=(a.name||"").toLowerCase(); vb=(b.name||"").toLowerCase(); }
+    return (va<vb?-1:va>vb?1:0)*mul;
+  });
+}
 async function loadFiles(path){
   currentPath = path;
   document.getElementById("pathBar").textContent = path ? path : "（共有フォルダ）";
   loadFolders();
   const r = await api("/api/files?path="+encodeURIComponent(path));
   const data = await r.json();
-  document.getElementById("pathBar").textContent = data.dir || ("/sdcard/" + (path||""));
+  curDirAbs = data.dir || ("/sdcard/" + (path||""));
+  curParent = data.parent || null;
+  document.getElementById("pathBar").textContent = curDirAbs;
+  fileEntries = data.entries || [];
+  renderFileRows();
+  updSel();
+  loadSys();
+}
+function renderFileRows(){
   const tb = document.getElementById("fileList");
   tb.innerHTML = "";
-  if(data.parent){
+  if(curParent){
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td></td><td class="dir" onclick="loadFiles('${esc(data.parent)}')">.. (${esc((data.dir||"").split("/").filter(Boolean).pop()||"")})</td><td></td><td></td><td></td>`;
+    tr.innerHTML = `<td></td><td class="dir" onclick="loadFiles('${esc(curParent)}')">.. (${esc((curDirAbs||"").split("/").filter(Boolean).pop()||"")})</td><td></td><td></td><td></td>`;
     tb.appendChild(tr);
   }
-  (data.entries||[]).forEach(e=>{
+  const entries = sortedEntries();
+  entries.forEach((e,idx)=>{
     const tr = document.createElement("tr");
     const name = esc(e.name);
     const ext = e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : "";
@@ -1069,11 +1120,108 @@ async function loadFiles(path){
       : `<td class="file">${name}</td>`;
     tr.innerHTML = `<td><input type="checkbox" class="selc" value="${esc(e.apath)}"></td>`+
       `${cell}<td class="meta">${e.dir?"":fmtSize(e.size)}</td><td class="meta">${fmtTime(e.mtime)}</td><td>${actions}</td>`;
+    tr.dataset.i = idx;
+    tr.addEventListener("contextmenu", ev=>{
+      ev.preventDefault();
+      fileCtx(entries[idx], ev.clientX, ev.clientY);
+    });
     tb.appendChild(tr);
   });
-  updSel();
-  loadSys();
 }
+
+/* ===== context menu ===== */
+function showCtx(x,y,items){
+  const m = document.getElementById("ctxMenu");
+  m.innerHTML = items.map((it,i)=> it==="-" ? `<div class="sep2"></div>` :
+    `<div class="ci${it.danger?" danger":""}" data-i="${i}">${esc(it.label)}</div>`).join("");
+  m.style.display = "block";
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 8)) + "px";
+  m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 8)) + "px";
+  m.querySelectorAll(".ci").forEach(el=>{
+    el.onclick = ()=>{ hideCtx(); items[+el.dataset.i].fn(); };
+  });
+}
+function hideCtx(){ document.getElementById("ctxMenu").style.display = "none"; }
+document.addEventListener("click", e=>{
+  if(!e.target.closest("#ctxMenu")) hideCtx();
+});
+addEventListener("scroll", hideCtx, true);
+addEventListener("resize", hideCtx);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") hideCtx(); });
+
+function copyPath(){
+  if(curDirAbs && navigator.clipboard) navigator.clipboard.writeText(curDirAbs);
+}
+async function renameFile(path, oldName){
+  const n = prompt("新しい名前:", oldName);
+  if(!n || n === oldName) return;
+  await api("/api/rename?path="+encodeURIComponent(path)+"&name="+encodeURIComponent(n),{method:"POST"});
+  loadFiles(currentPath);
+}
+function fileCtx(e, x, y){
+  const p = e.path, name = e.name;
+  const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+  const canEdit = TEXT_EXT.includes(ext);
+  const items = [];
+  if(e.dir){
+    items.push({label:"開く", fn:()=>loadFiles(p)});
+    items.push({label:"ZIPダウンロード", fn:()=>{ location.href="/api/zip?path="+encodeURIComponent(p); }});
+    items.push({label:"共有フォルダに追加", fn:()=>addShare(e.apath)});
+  }else{
+    items.push({label:"表示", fn:()=>previewFile(p,name)});
+    if(canEdit) items.push({label:"編集", fn:()=>openEditor(p)});
+    if(ext==="py") items.push({label:"▶ Python実行", fn:()=>pyRunFile(p)});
+    items.push({label:"ダウンロード", fn:()=>{ location.href="/api/file?path="+encodeURIComponent(p); }});
+  }
+  items.push("-",
+    {label:"名前の変更", fn:()=>renameFile(p,name)},
+    {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(e.apath||p); }},
+    "-",
+    {label:"削除", danger:true, fn:()=>delFile(p,name)});
+  showCtx(x,y,items);
+}
+
+/* drag & drop upload */
+const filesBody = document.querySelector("#winFiles .win-body");
+if(filesBody){
+  filesBody.addEventListener("dragover", ev=>{ ev.preventDefault(); filesBody.classList.add("drag"); });
+  filesBody.addEventListener("dragleave", ev=>{
+    if(!filesBody.contains(ev.relatedTarget)) filesBody.classList.remove("drag");
+  });
+  filesBody.addEventListener("drop", ev=>{
+    ev.preventDefault();
+    filesBody.classList.remove("drag");
+    if(ev.dataTransfer.files.length) uploadFiles({files:ev.dataTransfer.files});
+  });
+}
+
+/* desktop icon / empty-area context menu */
+const iconsEl = document.getElementById("icons");
+iconsEl.addEventListener("contextmenu", e=>{
+  const ic = e.target.closest(".dicon");
+  if(!ic) return;
+  e.preventDefault();
+  const items = [{label:"開く", fn:()=>ic.click()}];
+  if(ic.classList.contains("scicon")){
+    const idx = +ic.dataset.sci;
+    items.push("-",
+      {label:"削除", danger:true, fn:()=>delShortcut(idx)},
+      {label:"使い方: 長押しで並び替え", fn:()=>alert("アイコンを約0.5秒長押ししてドラッグすると並び替えられます")});
+  }
+  showCtx(e.clientX, e.clientY, items);
+});
+document.getElementById("desktop").addEventListener("contextmenu", e=>{
+  if(e.target.closest(".dicon") || e.target.closest(".win") ||
+     e.target.closest("#startMenu") || e.target.closest("#taskbar")) return;
+  e.preventDefault();
+  showCtx(e.clientX, e.clientY, [
+    {label:"新規フォルダ", fn:()=>{ openWin("winFiles"); newFolder(); }},
+    {label:"ファイルをアップロード", fn:()=>document.getElementById("upFile").click()},
+    "-",
+    {label:"壁紙を変更", fn:()=>{ openWin("winSettings"); loadSettings(); showSetPage("personal"); }}
+  ]);
+});
 
 /* ===== multi select ===== */
 function updSel(){
@@ -2400,7 +2548,7 @@ function pyOpenBrowser(){
 let SC = [];
 function renderScIcons(sc){
   const html = sc.map((s,i)=>
-    `<div class="dicon scicon" data-sc="1" onclick="runShortcut(${i})">`+
+    `<div class="dicon scicon" data-sc="1" data-sci="${i}" onclick="runShortcut(${i})">`+
     `<img class="icon" src="icons/${s.type==="py"?"python":s.type==="quake"?"quake":"console"}.svg" alt="">`+
     `<div class="lbl">${esc(s.label)}</div></div>`
   ).join("");
@@ -2710,6 +2858,7 @@ renderStart();
 loadMe();
 loadShortcuts();
 </script>
+<div id="ctxMenu"></div>
 <div id="toasts"></div>
 </body>
 </html>
