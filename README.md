@@ -1,9 +1,9 @@
-# WinTabOS (旧 Tablet Launcher)
+# SevTabOS (旧 Tablet Launcher)
 
 Android タブレット用ホームランチャー + ローカルHTTPサーバー。
 rooted Android 7.0+ (arm64) 向けに開発・実機検証済み。
 
-📄 **[詳細仕様書 (docs/WINTABOS.md)](docs/WINTABOS.md)** — アーキテクチャ・全API・設定項目・機能一覧
+📄 **[詳細仕様書 (docs/SEVTABOS.md)](docs/SEVTABOS.md)** — アーキテクチャ・全API・設定項目・機能一覧
 
 ## クイックスタート
 

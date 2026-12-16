@@ -1772,7 +1772,7 @@ async function send(){
             }
         } catch (e: Exception) {}
         return json(JSONObject()
-            .put("name", "WinTabOS")
+            .put("name", "SevTabOS")
             .put("version", BuildConfig.VERSION_NAME)
             .put("build", BuildConfig.VERSION_CODE)
             .put("device", Prefs.deviceName(ctx))

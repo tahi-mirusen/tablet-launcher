@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>WinTabOS 取扱説明書</title>
+<title>SevTabOS 取扱説明書</title>
 <style>
   @page { size:A4; margin:18mm 16mm; }
   * { box-sizing:border-box; }
@@ -39,8 +39,8 @@
 
 <!-- ============ 表紙 ============ -->
 <div class="cover">
-  <img src="icon-192.png" alt="WinTabOS">
-  <h1>WinTabOS</h1>
+  <img src="icon-192.png" alt="SevTabOS">
+  <h1>SevTabOS</h1>
   <div class="sub">取扱説明書</div>
   <div class="ver">Version 2.0 / 対象: Android 7.0+ (arm64) / root必須</div>
 </div>
@@ -74,7 +74,7 @@
 
 <!-- ============ 1 ============ -->
 <h2>1. はじめに</h2>
-<p>WinTabOS は、root化した Android タブレットを <b>Windows ライクなデスクトップOS</b> に変えるランチャーアプリです。</p>
+<p>SevTabOS は、root化した Android タブレットを <b>Windows ライクなデスクトップOS</b> に変えるランチャーアプリです。</p>
 <p>タブレット上で動く Android アプリに加え、内蔵の HTTP サーバー（ポート 8080）を通じて、PC・スマホのブラウザからも同じデスクトップ環境を操作できます。</p>
 <ul>
   <li>デスクトップ・ウィンドウ・タスクバー・スタートメニューを備えた Web UI</li>
@@ -83,7 +83,7 @@
   <li>Minecraft サーバー管理・地震監視・通知集約</li>
   <li>複数ユーザー・権限管理・初期設定ウィザード</li>
 </ul>
-<div class="note">本書は WinTabOS v2.0 の機能を対象としています。旧バージョン（Tablet Launcher / Tablet Server）からのアップデートもそのまま利用できます。</div>
+<div class="note">本書は SevTabOS v2.0 の機能を対象としています。旧バージョン（Tablet Launcher / Tablet Server）からのアップデートもそのまま利用できます。</div>
 
 <!-- ============ 2 ============ -->
 <h2>2. 動作環境・必要なもの</h2>
@@ -101,12 +101,12 @@
 <h2>3. インストールと初期設定</h2>
 <h3>3.1 インストール</h3>
 <ol>
-  <li>GitHub Releases から <code>wintabos-x.x.x.apk</code> をダウンロード</li>
+  <li>GitHub Releases から <code>sevtabos-x.x.x.apk</code> をダウンロード</li>
   <li>タブレットに転送し、ファイルマネージャーからインストール（「提供元不明のアプリ」を許可）</li>
   <li>ホームアプリに設定して常時起動させる（設定 → 「ホームアプリにする」）</li>
 </ol>
 <h3>3.2 初期設定（公式サイト経由）</h3>
-<p>WinTabOS の初期セットアップは <b>公式サイトのセットアップページからのみ</b>実行できます。デバイスに直接アクセスした場合はセットアップ画面は表示されず、公式サイトへの案内が表示されます。</p>
+<p>SevTabOS の初期セットアップは <b>公式サイトのセットアップページからのみ</b>実行できます。デバイスに直接アクセスした場合はセットアップ画面は表示されず、公式サイトへの案内が表示されます。</p>
 <ol>
   <li>公式サイトの <a href="setup.html">セットアップページ</a> を開く</li>
   <li>タブレットの IP アドレスを入力して「セットアップを開始」</li>
@@ -337,7 +337,7 @@
 <h2>17. トラブルシューティング</h2>
 <table>
   <tr><th>症状</th><th>対処</th></tr>
-  <tr><td>Web UIに接続できない</td><td>同一Wi-Fiか確認 / <code>http://&lt;IP&gt;:8080</code> のIPが正しいか / タブレットでサーバーが起動しているか（通知領域のWinTabOSアイコン）</td></tr>
+  <tr><td>Web UIに接続できない</td><td>同一Wi-Fiか確認 / <code>http://&lt;IP&gt;:8080</code> のIPが正しいか / タブレットでサーバーが起動しているか（通知領域のSevTabOSアイコン）</td></tr>
   <tr><td>ログインできない</td><td>ユーザー名・パスワードを確認 / CapsLock・全角に注意 / パスワードを忘れた場合は管理者にリセット依頼</td></tr>
   <tr><td>通知が表示されない</td><td>設定 → 通知で「通知へのアクセス」を許可</td></tr>
   <tr><td>地震情報が来ない</td><td>設定 → 地震・通知で有効化 / 地域フィルタを確認</td></tr>
@@ -360,7 +360,7 @@
   <tr><td>実行系</td><td><code>/api/exec</code>（Alpine）<code>/api/py/*</code> <code>/api/su</code></td></tr>
   <tr><td>その他</td><td><code>/api/clipboard</code> <code>/api/shortcut</code> <code>/api/quake*</code> <code>/api/notif*</code> <code>/api/inbox</code> <code>/api/wallpaper</code> <code>/api/backup</code> <code>/api/about</code></td></tr>
 </table>
-<p class="small">詳細はリポジトリの <code>docs/WINTABOS.md</code>（詳細仕様書）を参照してください。</p>
+<p class="small">詳細はリポジトリの <code>docs/SEVTABOS.md</code>（詳細仕様書）を参照してください。</p>
 
 <!-- ============ 19 ============ -->
 <h2>19. 付録</h2>
@@ -388,10 +388,10 @@
 <!-- ============ 20 ============ -->
 <h2>20. ライセンス・クレジット</h2>
 <h3>20.1 ライセンス</h3>
-<p>WinTabOS は <b>MIT License</b> で公開されています。商用利用・改変・再配布が可能です。著作権表示の保持のみが条件です。</p>
+<p>SevTabOS は <b>MIT License</b> で公開されています。商用利用・改変・再配布が可能です。著作権表示の保持のみが条件です。</p>
 <p>全文: <code>LICENSE</code> ファイル（リポジトリルート）</p>
 <h3>20.2 オープンソースライブラリ</h3>
-<p>WinTabOS は以下のオープンソースライブラリを使用しています。各ライブラリの著作権はそれぞれの権利者に帰属します。</p>
+<p>SevTabOS は以下のオープンソースライブラリを使用しています。各ライブラリの著作権はそれぞれの権利者に帰属します。</p>
 <table>
   <tr><th>ライブラリ</th><th>ライセンス</th><th>用途</th></tr>
   <tr><td>NanoHTTPD</td><td>Apache License 2.0</td><td>HTTPサーバー（API・Web UI配信）</td></tr>
@@ -402,7 +402,7 @@
 <p class="small">Android OS・Kotlin・Gradle 等の各商標・著作権はそれぞれの権利者に帰属します。</p>
 
 <div class="note" style="margin-top:30px">
-  <b>WinTabOS 取扱説明書</b> — Version 2.0<br>
+  <b>SevTabOS 取扱説明書</b> — Version 2.0<br>
   <span class="small">© 2025 tahi-mirusen — MIT License — https://github.com/tahi-mirusen/tablet-launcher</span>
 </div>
 

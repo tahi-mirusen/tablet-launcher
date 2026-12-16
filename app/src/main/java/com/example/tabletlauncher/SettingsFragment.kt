@@ -61,7 +61,7 @@ class SettingsFragment : Fragment() {
         bindViews(v)
         fillFields()
         v.findViewById<TextView>(R.id.tv_version).text =
-            "WinTabOS v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+            "SevTabOS v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
         setupRootSpinner(v)
         setupWallpaper(v)
         setupBattery(v)

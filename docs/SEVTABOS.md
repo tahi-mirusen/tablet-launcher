@@ -1,4 +1,4 @@
-# WinTabOS 詳細仕様書
+# SevTabOS 詳細仕様書
 
 root化された Android タブレット上で動作する、Windows風デスクトップ環境＋Webサーバー統合ランチャー。
 旧称: Tablet Launcher / Tablet Server
@@ -13,7 +13,7 @@ root化された Android タブレット上で動作する、Windows風デスク
 
 ```
 ┌─────────────────────────────┐
-│  WinTabOS Android App       │
+│  SevTabOS Android App       │
 │  ├ MainActivity (ホーム画面) │
 │  │   ├ DesktopFragment      │ タブレット側ランチャーUI
 │  │   ├ ExplorerFragment     │ ファイルブラウザ
@@ -139,8 +139,8 @@ root化された Android タブレット上で動作する、Windows風デスク
 
 - `./gradlew assembleDebug` → `app-debug.apk`
 - GitHub Actions (`.github/workflows/build.yml`):
-  - master push → APKビルド＋Artifact保存（`wintabos-apk`）
-  - `v*` タグ push → Release自動作成（`wintabos-x.x.x.apk`）
+  - master push → APKビルド＋Artifact保存（`sevtabos-apk`）
+  - `v*` タグ push → Release自動作成（`sevtabos-x.x.x.apk`）
 - adb: `adb -s 192.168.2.100:5555 install -r app/build/outputs/apk/debug/app-debug.apk`
 
 ## 8. 今後の拡張候補

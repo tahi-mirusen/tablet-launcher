@@ -4,7 +4,7 @@
     android:height="48dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 背景: WinTabOSブルー→インディゴのグラデーション角丸スクエア -->
+    <!-- 背景: SevTabOSブルー→インディゴのグラデーション角丸スクエア -->
     <path android:pathData="M30,4h48a26,26 0 0 1 26,26v48a26,26 0 0 1 -26,26h-48a26,26 0 0 1 -26,-26v-48a26,26 0 0 1 26,-26z">
         <aapt:attr name="android:fillColor">
             <gradient
@@ -14,10 +14,13 @@
                 android:angle="45" />
         </aapt:attr>
     </path>
-    <!-- W モノグラム（白）: ウィンドウ4分割をモチーフにしたW -->
+    <!-- S モノグラム（白）: サーバー化を象徴するS字 -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M28,34h9l7,22 7,-22h9l-13,36h-6z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M66,36 C52,36 44,44 44,52 C44,60 50,64 58,66 C68,68 76,72 76,80 C76,88 68,92 56,92" />
     <!-- タブレット/ウィンドウのアンダーラインアクセント（シアン） -->
     <path
         android:fillColor="#80D8FF"
