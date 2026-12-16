@@ -1,0 +1,386 @@
+/* SevTabOS i18n — ja/en/zh/ko/ru */
+const I18N_LANGS = ["ja","en","zh","ko","ru"];
+const I18N_NAMES = {ja:"日本語",en:"English",zh:"中文（简体）",ko:"한국어",ru:"Русский"};
+const I18N_LOCALE = {ja:"ja-JP",en:"en-US",zh:"zh-CN",ko:"ko-KR",ru:"ru-RU"};
+
+const STR = {
+/* ===== window titles ===== */
+"ファイル エクスプローラー":["File Explorer","文件资源管理器","파일 탐색기","Проводник"],
+"エディタ":["Editor","编辑器","편집기","Редактор"],
+"共有メモ":["Shared Memo","共享记事","공유 메모","Общие заметки"],
+"アプリ":["Apps","应用","앱","Приложения"],
+"画面（リモート）":["Screen (Remote)","屏幕（远程）","화면(원격)","Экран (удалённо)"],
+"リモートデスクトップ":["Remote Desktop","远程桌面","원격 데스크톱","Удалённый рабочий стол"],
+"Linux GUI":["Linux GUI","Linux GUI","Linux GUI","Linux GUI"],
+"タスク マネージャー":["Task Manager","任务管理器","작업 관리자","Диспетчер задач"],
+"テキスト受信":["Text Inbox","文本接收","텍스트 수신","Входящие сообщения"],
+"ブラウザ":["Browser","浏览器","브라우저","Браузер"],
+"設定":["Settings","设置","설정","Параметры"],
+"SevTabOS について":["About SevTabOS","关于 SevTabOS","SevTabOS 정보","О SevTabOS"],
+"Python Webアプリ":["Python Web App","Python Web应用","Python 웹 앱","Python Web-приложение"],
+"ターミナル":["Terminal","终端","터미널","Терминал"],
+"Linux Console — Alpine":["Linux Console — Alpine","Linux 控制台 — Alpine","Linux 콘솔 — Alpine","Linux Console — Alpine"],
+"地震監視 — P2P地震情報":["Earthquake Monitor — P2P","地震监测 — P2P地震信息","지진 감시 — P2P 지진 정보","Мониторинг землетрясений — P2P"],
+"Minecraft サーバー管理":["Minecraft Server","Minecraft 服务器管理","Minecraft 서버 관리","Управление сервером Minecraft"],
+"タブレット通知":["Tablet Notifications","平板通知","태블릿 알림","Уведомления планшета"],
+
+/* ===== start menu ===== */
+"ファイル":["Files","文件","파일","Файлы"],
+"共有メモ":["Shared Memo","共享记事","공유 메모","Общие заметки"],
+"コンソール":["Console","控制台","콘솔","Консоль"],
+"画面":["Screen","屏幕","화면","Экран"],
+"タスク":["Tasks","任务","작업","Задачи"],
+"MCサーバー":["MC Server","MC服务器","MC 서버","MC-сервер"],
+"通知":["Notifications","通知","알림","Уведомления"],
+"受信ボックス":["Inbox","收件箱","받은 편지함","Входящие"],
+"QRコード":["QR Code","二维码","QR 코드","QR-код"],
+"QR送信":["QR Send","QR发送","QR 보내기","Отправить QR"],
+"地震監視":["Quake Monitor","地震监测","지진 감시","Мониторинг землетрясений"],
+"SevTabOSについて":["About SevTabOS","关于 SevTabOS","SevTabOS 정보","О SevTabOS"],
+"最近使った項目":["Recently used","最近使用","최근 사용","Недавние"],
+"すべてのアプリ":["All apps","所有应用","모든 앱","Все приложения"],
+"アプリがありません":["No apps","没有应用","앱이 없습니다","Нет приложений"],
+"ゲスト":["Guest","访客","게스트","Гость"],
+"ログアウト":["Log out","注销","로그아웃","Выйти"],
+"ログアウトしますか？":["Log out?","要注销吗？","로그아웃하시겠습니까?","Выйти из системы?"],
+"🔍 アプリや機能を検索...":["🔍 Search apps & features...","🔍 搜索应用和功能...","🔍 앱 및 기능 검색...","🔍 Поиск приложений и функций..."],
+"見つかりません":["Not found","未找到","찾을 수 없습니다","Не найдено"],
+"スタート":["Start","开始","시작","Пуск"],
+
+/* ===== taskbar / desktop ===== */
+"タスクバー":["Taskbar","任务栏","작업 표시줄","Панель задач"],
+"ホーム":["Home","主页","홈","Главная"],
+"画面共有":["Screen Share","屏幕共享","화면 공유","Демонстрация экрана"],
+"VNC":["VNC","VNC","VNC","VNC"],
+"タスク":["Tasks","任务","작업","Задачи"],
+"INBOX":["INBOX","INBOX","INBOX","INBOX"],
+"Python":["Python","Python","Python","Python"],
+"地震":["Quake","地震","지진","Землетрясения"],
+"MC":["MC","MC","MC","MC"],
+"QR":["QR","QR","QR","QR"],
+
+/* ===== common buttons ===== */
+"開く":["Open","打开","열기","Открыть"],
+"閉じる":["Close","关闭","닫기","Закрыть"],
+"保存":["Save","保存","저장","Сохранить"],
+"削除":["Delete","删除","삭제","Удалить"],
+"追加":["Add","添加","추가","Добавить"],
+"キャンセル":["Cancel","取消","취소","Отмена"],
+"OK":["OK","确定","확인","ОК"],
+"設定":["Settings","设置","설정","Параметры"],
+"名前":["Name","名称","이름","Имя"],
+"サイズ":["Size","大小","크기","Размер"],
+"更新日時":["Modified","修改日期","수정 날짜","Изменено"],
+"名前の変更":["Rename","重命名","이름 바꾸기","Переименовать"],
+"パスをコピー":["Copy path","复制路径","경로 복사","Копировать путь"],
+"ダウンロード":["Download","下载","다운로드","Скачать"],
+"共有フォルダに追加":["Add to shared folder","添加到共享文件夹","공유 폴더에 추가","В общую папку"],
+"新規フォルダ":["New folder","新建文件夹","새 폴더","Создать папку"],
+"ファイルをアップロード":["Upload file","上传文件","파일 업로드","Загрузить файл"],
+"壁紙を変更":["Change wallpaper","更换壁纸","배경화면 변경","Изменить обои"],
+"最大化":["Maximize","最大化","최대화","Развернуть"],
+"元に戻す":["Restore","还原","복원","Восстановить"],
+"ピン留め":["Pin","固定","고정","Закрепить"],
+"ピン留め/ピン解除":["Pin/Unpin","固定/取消固定","고정/고정 해제","Закрепить/Открепить"],
+"非表示":["Hide","隐藏","숨기기","Скрыть"],
+"カスタマイズ画面を開く":["Open customize","打开自定义","사용자 지정 열기","Открыть настройку"],
+"プロセスを終了":["End process","结束进程","프로세스 끝내기","Завершить процесс"],
+"PIDをコピー":["Copy PID","复制PID","PID 복사","Копировать PID"],
+"テキストをコピー":["Copy text","复制文本","텍스트 복사","Копировать 텍스트"],
+"すべてクリア":["Clear all","全部清除","모두 지우기","Очистить всё"],
+"起動":["Launch","启动","실행","Запустить"],
+"パッケージ名をコピー":["Copy package name","复制包名","패키지 이름 복사","Копировать имя пакета"],
+"表示":["View","查看","보기","Вид"],
+"編集":["Edit","编辑","편집","Изменить"],
+"停止":["Stop","停止","중지","Остановить"],
+"実行":["Run","运行","실행","Выполнить"],
+"戻る":["Back","返回","뒤로","Назад"],
+"変更":["Change","更改","변경","Изменить"],
+"解除":["Clear","解除","해제","Сбросить"],
+"送信":["Send","发送","보내기","Отправить"],
+"全消去":["Clear all","全部删除","모두 삭제","Очистить всё"],
+"再読込":["Reload","重新加载","새로고침","Обновить"],
+"最近":["Recent","最近","최근","Недавние"],
+"新しい順":["Newest","最新","최신순","Сначала новые"],
+"古い順":["Oldest","最早","오래된순","Сначала старые"],
+"件":["items","个","개","шт."],
+"ログ":["Log","日志","로그","Журнал"],
+"状態":["Status","状态","상태","Состояние"],
+"背景":["Background","背景","배경","Фон"],
+"前面":["Foreground","前台","포그라운드","На переднем плане"],
+"可視":["Visible","可见","표시","Видимые"],
+"稼働中":["Running","运行中","실행 중","Работает"],
+"実行中":["Running","运行中","실행 중","Выполняется"],
+"プロセス":["Processes","进程","프로세스","Процессы"],
+"パフォーマンス":["Performance","性能","성능","Быстродействие"],
+"メモリ":["Memory","内存","메모리","Память"],
+"ネットワーク":["Network","网络","네트워크","Сеть"],
+"温度":["Temperature","温度","온도","Температура"],
+"使用率":["Usage","使用率","사용률","Загрузка"],
+"使用中":["Used","已用","사용 중","Используется"],
+"使用可能":["Available","可用","사용 가능","Доступно"],
+"プロセッサ":["Processor","处理器","프로세서","Процессор"],
+"コア数":["Cores","核心数","코어 수","Ядро"],
+"受信速度":["Receive","接收速度","수신 속도","Приём"],
+"送信速度":["Send","发送速度","송신 속도","Передача"],
+"合計":["Total","总计","합계","Всего"],
+"現在の温度":["Current temp","当前温度","현재 온도","Текущая температура"],
+"最高":["Max","最高","최고","Макс"],
+"最低":["Min","最低","최저","Мин"],
+"最終検知":["Last detected","最后检测","마지막 검지","Последнее обнаружение"],
+"地震情報":["Earthquake info","地震信息","지진 정보","Сведения о землетрясении"],
+"地震・津波情報（全履歴）":["Earthquake & tsunami (all)","地震海啸信息（全部）","지진·쓰나미 정보(전체)","Землетрясения и цунами (все)"],
+"緊急地震速報（EEW）警報音":["EEW alert sound","地震速报（EEW）警报音","긴급 지진 속보(EEW) 경보음","Сигнал экстренного оповещения (EEW)"],
+"警報音テスト":["Test alarm","测试警报音","경보음 테스트","Тест сигнала"],
+"震度":["Intensity","震度","진도","Интенсивность"],
+"強震モニタ (kmoni) を開く":["Open kmoni","打开强震监视器","강진 모니터 열기","Открыть kmoni"],
+"地震速報":["Earthquake bulletin","地震速报","지진 속보","Сводки землетрясений"],
+"地震通知":["Earthquake alerts","地震通知","지진 알림","Оповещения о землетрясениях"],
+"テスト通知を送る":["Send test","发送测试","테스트 알림 보내기","Отправить тест"],
+"スケジュール電源":["Scheduled power","定时电源","예약 전원","По расписанию"],
+"毎日":["Daily","每天","매일","Ежедневно"],
+"壁紙":["Wallpaper","壁纸","배경화면","Обои"],
+"タスクバー":["Taskbar","任务栏","작업 표시줄","Панель задач"],
+"ユーザー":["Users","用户","사용자","Пользователи"],
+"ユーザー管理":["User management","用户管理","사용자 관리","Управление пользователями"],
+"アカウント":["Account","账户","계정","Учётная запись"],
+"パスワード":["Password","密码","비밀번호","Пароль"],
+"ユーザー名":["Username","用户名","사용자 이름","Имя пользователя"],
+"新しいパスワード":["New password","新密码","새 비밀번호","Новый пароль"],
+"パスワードを変更しました":["Password changed","密码已更改","비밀번호가 변경되었습니다","Пароль изменён"],
+"パスワード変更（自分）":["Change password (self)","更改密码（自己）","비밀번호 변경(본인)","Сменить пароль (свой)"],
+"ログインしていません":["Not logged in","未登录","로그인되지 않음","Не выполнен вход"],
+"ユーザーがいません":["No users","没有用户","사용자가 없습니다","Нет пользователей"],
+"管理者":["Admin","管理员","관리자","Администратор"],
+"ユーザー・設定・壁紙・ショートカットなどを全て初期状態に戻します。":["Resets all users, settings, wallpaper, shortcuts, etc. to defaults.","将所有用户、设置、壁纸、快捷方式等恢复为初始状态。","모든 사용자·설정·배경화면·바로가기를 초기 상태로 되돌립니다.","Сбрасывает всех пользователей, настройки, обои, ярлыки и т.д. до начального состояния."],
+"初期化":["Factory reset","初始化","초기화","Сброс"],
+"本当に初期化しますか？\n\nユーザー・設定・壁紙・ショートカット等が全て消え、初期設定画面に戻ります。\n/sdcard以下の個人ファイルは削除されません。":["Really factory reset?\n\nAll users, settings, wallpaper, shortcuts etc. will be erased and you will return to setup.\nPersonal files under /sdcard are NOT deleted.","确定要初始化吗？\n\n所有用户、设置、壁纸、快捷方式等将被清除，并返回初始设置画面。\n/sdcard下的个人文件不会被删除。","정말 초기화하시겠습니까?\n\n모든 사용자·설정·배경화면·바로가기가 삭제되고 초기 설정 화면으로 돌아갑니다.\n/sdcard 아래 개인 파일은 삭제되지 않습니다.","Выполнить сброс?\n\nВсе пользователи, настройки, обои и ярлыки будут удалены, вы вернётесь к начальной настройке.\nЛичные файлы в /sdcard НЕ удаляются."],
+"最終確認: この操作は取り消せません。続行しますか？":["Final confirmation: this cannot be undone. Continue?","最终确认：此操作无法撤销。继续吗？","최종 확인: 이 작업은 되돌릴 수 없습니다. 계속하시겠습니까?","Окончательное подтверждение: действие необратимо. Продолжить?"],
+"初期化に失敗しました（管理者権限が必要です）":["Reset failed (admin required)","初始化失败（需要管理员权限）","초기화 실패(관리자 권한 필요)","Сброс не удался (нужны права администратора)"],
+"初期化に失敗しました: ":["Reset failed: ","初始化失败：","초기화 실패:","Сброс не удался: "],
+"管理者はユーザーの追加・削除・パスワード変更ができます。初回セットアップは公式サイトのセットアップページから行います":["Admins can add/remove users and change passwords. Initial setup is done via the official site setup page.","管理员可以添加/删除用户和更改密码。首次设置请通过官方网站的设置页面进行。","관리자는 사용자 추가·삭제·비밀번호 변경이 가능합니다. 최초 설정은 공식 사이트의 설정 페이지에서 진행합니다.","Администраторы могут добавлять/удалять пользователей и менять пароли. Первоначальная настройка выполняется на странице настройки официального сайта."],
+"ユーザー管理は管理者のみ":["User management is admin-only","用户管理仅限管理员","사용자 관리는 관리자만 가능","Управление пользователями доступно только администраторам"],
+"共有を解除":["Unshare","取消共享","공유 해제","Отменить общий доступ"],
+"共有を解除しますか？\n":["Unshare?\n","取消共享？\n","공유를 해제하시겠습니까?\n","Отменить общий доступ?\n"],
+"共有するフォルダのパスを入力\n（例: /sdcard/Download, /sdcard/mcserver）":["Enter folder path to share\n(e.g. /sdcard/Download, /sdcard/mcserver)","输入要共享的文件夹路径\n（例如：/sdcard/Download、/sdcard/mcserver）","공유할 폴더 경로 입력\n(예: /sdcard/Download, /sdcard/mcserver)","Введите путь к папке для общего доступа\n(напр. /sdcard/Download, /sdcard/mcserver)"],
+"タブレットに「通知へのアクセス」設定画面が開きます。「SevTabOS」をONにしてください":["The tablet's notification access settings will open. Turn ON \"SevTabOS\".","平板将打开「通知访问」设置画面。请开启「SevTabOS」。","태블릿의 '알림 액세스' 설정 화면이 열립니다. 'SevTabOS'를 켜주세요.","Откроются настройки доступа к уведомлениям. Включите \"SevTabOS\"."],
+"通知アクセス: 未許可（下のボタンから設定してください）":["Notification access: not granted (use the button below)","通知访问：未授权（请使用下方按钮设置）","알림 액세스: 허용되지 않음(아래 버튼으로 설정)","Доступ к уведомлениям: не предоставлен (нажмите кнопку ниже)"],
+"通知アクセス: 許可済み":["Notification access: granted","通知访问：已授权","알림 액세스: 허용됨","Доступ к уведомлениям: предоставлен"],
+"通知へのアクセスを許可する":["Allow notification access","允许通知访问","알림 액세스 허용","Разрешить доступ к уведомлениям"],
+"USB自動バックアップ":["USB auto backup","USB自动备份","USB 자동 백업","Автобэкап на USB"],
+"バックアップ元（1行1パス、例:&#10;/sdcard/DCIM&#10;/sdcard/Documents&#10;※USBメモリが挿さっている時だけ実行":["Backup sources (one path per line, e.g.&#10;/sdcard/DCIM&#10;/sdcard/Documents&#10;*Runs only when USB drive is inserted"],
+"間隔":["Interval","间隔","간격","Интервал"],
+"分ごと（15〜10080）":["min (15-10080)","分钟（15〜10080）","분마다(15~10080)","мин (15–10080)"],
+"省電力時間帯":["Power saving hours","省电时段","절전 시간대","Часы энергосбережения"],
+"電源":["Power","电源","전원","Питание"],
+"バッテリー: 読込中...":["Battery: loading...","电池：加载中...","배터리: 불러오는 중...","Батарея: загрузка..."],
+"通知する残量閾値(%)":["Notify below level (%)","通知电量阈值(%)","알림 배터리 임계값(%)","Порог уведомления (%)"],
+"地震・通知":["Quake & Alerts","地震·通知","지진·알림","Землетрясения и оповещения"],
+"パーソナライズ":["Personalization","个性化","개인 설정","Персонализация"],
+"その他":["Other","其他","기타","Прочее"],
+"一般":["General","常规","일반","Общие"],
+"システム":["System","系统","시스템","Система"],
+"ブラウザ起動URL":["Browser start URL","浏览器启动URL","브라우저 시작 URL","URL запуска браузера"],
+"起動時に開くページ (URL)":["Page to open at startup (URL)","启动时打开的页面 (URL)","시작 시 열 페이지 (URL)","Страница при запуске (URL)"],
+"空欄の場合は about:blank。保存はこのブラウザにのみ適用されます。":["If empty, about:blank. Applies to this browser only.","留空则为 about:blank。仅对此浏览器生效。","비워두면 about:blank. 이 브라우저에만 적용됩니다.","Если пусто — about:blank. Действует только для этого браузера."],
+"テーマ":["Theme","主题","테마","Тема"],
+"自動（OSに合わせる）":["Auto (follow OS)","自动（跟随系统）","자동(OS에 맞춤)","Авто (как в ОС)"],
+"ライト":["Light","浅色","라이트","Светлая"],
+"ダーク":["Dark","深色","다크","Тёмная"],
+"ダークは画面全体を色反転して表示します":["Dark mode inverts colors on the whole screen","深色模式会反转整个屏幕的颜色","다크는 화면 전체의 색상을 반전합니다","Тёмная тема инвертирует цвета всего экрана"],
+"表示モード":["Display mode","显示模式","화면 모드","Режим отображения"],
+"自動（画面サイズで判定）":["Auto (by screen size)","自动（按屏幕尺寸判断）","자동(화면 크기로 판단)","Авто (по размеру экрана)"],
+"PC表示":["PC view","PC显示","PC 보기","Вид ПК"],
+"スマホ（iOS風）表示":["Mobile (iOS-style) view","手机（iOS风格）显示","모바일(iOS 스타일) 보기","Мобильный (iOS) вид"],
+"スマホ表示はアイコンのみのタスクバーとiOS風UIになります":["Mobile view shows icon-only taskbar and iOS-style UI","手机显示为仅图标任务栏和iOS风格UI","모바일 보기는 아이콘 전용 작업 표시줄과 iOS 스타일 UI입니다","Мобильный вид: панель только с значками и интерфейс в стиле iOS"],
+"デスクトップ ショートカット":["Desktop shortcuts","桌面快捷方式","바탕 화면 바로 가기","Ярлыки рабочего стола"],
+"ショートカットはありません":["No shortcuts","没有快捷方式","바로 가기가 없습니다","Нет ярлыков"],
+"言語":["Language","语言","언어","Язык"],
+"タイムゾーン":["Time zone","时区","시간대","Часовой пояс"],
+"このブラウザにのみ適用されます":["Applies to this browser only","仅对此浏览器生效","이 브라우저에만 적용됩니다","Действует только для этого браузера"],
+"デバイスのタイムゾーン（自動）":["Device time zone (auto)","设备时区（自动）","기기 시간대(자동)","Часовой пояс устройства (авто)"],
+
+/* ===== file explorer ===== */
+"すべてクリア":["Clear all","全部清除","모두 지우기","Очистить всё"],
+"名前で絞り込み":["Filter by name","按名称筛选","이름으로 필터","Фильтр по имени"],
+"フォルダ名:":["Folder name:","文件夹名称：","폴더 이름:","Имя папли"],
+"新しい名前:":["New name:","新名称：","새 이름:","Новое имя:"],
+"共有フォルダ":["Shared folders","共享文件夹","공유 폴더","Общие папки"],
+"表示用の絶対パス":["Absolute path","绝对路径","절대 경로","Абсолютный путь"],
+
+/* ===== task manager ===== */
+"タブレットのCPU・メモリ・温度・ネットワーク使用状況を表示します":["Shows CPU, memory, temperature and network usage","显示CPU、内存、温度和网络使用情况","CPU·메모리·온도·네트워크 사용량을 표시합니다","Показывает загрузку CPU, память, температуру и сеть"],
+
+/* ===== misc ===== */
+"なし（認証OFFまたは未ログイン）":["None (auth off or not logged in)","无（认证关闭或未登录）","없음(인증 OFF 또는 미로그인)","Нет (аутентификация выкл. или не выполнен вход)"],
+"アプリ名で絞り込み":["Filter by app name","按应用名筛选","앱 이름으로 필터","Фильтр по имени приложения"],
+"ブックマーク名":["Bookmark name","书签名称","북마크 이름","Имя закладки"],
+"現在のページをブックマーク":["Bookmark current page","收藏当前页面","현재 페이지 북마크","В закладки"],
+"ブラウザで開く":["Open in browser","在浏览器中打开","브라우저에서 열기","Открыть в браузере"],
+"端末で開く":["Open on device","在设备上打开","기기에서 열기","Открыть на устройстве"],
+"スマホからテキスト送信":["Send text from phone","从手机发送文本","휴대폰에서 텍스트 보내기","Отправить текст с телефона"],
+"スマホからアクセス":["Access from phone","从手机访问","휴대폰에서 접속","Доступ с телефона"],
+"読み取り → テキスト入力 → 送信（受信はINBOX）":["Read → type → send (received in INBOX)","读取 → 输入文本 → 发送（接收在INBOX）","읽기 → 텍스트 입력 → 전송(수신은 INBOX)","Чтение → ввод → отправка (входящие — INBOX)"],
+"コマンド入力 (例: ls -la, df -h, ip addr)":["Command (e.g. ls -la, df -h, ip addr)","命令（例：ls -la, df -h, ip addr）","명령어 입력(예: ls -la, df -h, ip addr)","Команда (напр. ls -la, df -h, ip addr)"],
+"コマンド入力...":["Enter command...","输入命令...","명령어 입력...","Введите команду..."],
+"コマンド":["Command","命令","명령","Команда"],
+"保存して実行":["Save & run","保存并运行","저장 후 실행","Сохранить и запустить"],
+"常駐シェル: cd等の状態が維持 / タイムアウト15秒":["Persistent shell: cd etc. state kept / 15s timeout","常驻Shell：保持cd等状态 / 超时15秒","상주 셸: cd 등의 상태 유지 / 타임아웃 15초","Постоянный shell: состояние cd и т.п. сохраняется / таймаут 15 с"],
+"実行中のPythonはありません":["No Python running","没有正在运行的Python","실행 중인 Python이 없습니다","Нет запущенных Python"],
+"サーバーコマンド（例: say hello, list, save-all）":["Server command (e.g. say hello, list, save-all)","服务器命令（例：say hello, list, save-all）","서버 명령(예: say hello, list, save-all)","Команда сервера (напр. say hello, list, save-all)"],
+"アプリが待ち受けているポート番号":["Port the app listens on","应用监听的端口号","앱이 수신 대기 중인 포트 번호","Порт, который слушает приложение"],
+"テキスト入力":["Text input","文本输入","텍스트 입력","Ввод текста"],
+"まだ何も届いていません":["Nothing received yet","还没有收到任何内容","아직 수신된 내용이 없습니다","Пока ничего не получено"],
+"通知はまだありません":["No notifications yet","还没有通知","알림이 아직 없습니다","Пока нет уведомлений"],
+"重要度":["Importance","重要性","중요도","Важность"],
+"外す":["Remove","移除","제거","Убрать"],
+"ボタンの表示/非表示・並び替え・カスタムボタン追加（このブラウザに保存）":["Show/hide, reorder & add custom buttons (saved in this browser)","显示/隐藏、排序、添加自定义按钮（保存在此浏览器）","버튼 표시/숨기기·정렬·사용자 지정 버튼 추가(이 브라우저에 저장)","Показ/скрытие, порядок и свои кнопки (сохраняется в этом браузере)"],
+"カスタムボタンはありません":["No custom buttons","没有自定义按钮","사용자 지정 버튼이 없습니다","Нет пользовательских кнопок"],
+"カスタムボタン（URLを開く）":["Custom button (opens URL)","自定义按钮（打开URL）","사용자 지정 버튼(URL 열기)","Своя кнопка (открывает URL)"],
+"使い方: 長押しで並び替え":["Tip: long-press to reorder","用法：长按排序","사용법: 길게 눌러 정렬","Совет: удерживайте для изменения порядка"],
+"アイコンを約0.5秒長押ししてドラッグすると並び替えられます":["Long-press an icon ~0.5s then drag to reorder","长按图标约0.5秒后拖动即可排序","아이콘을 약 0.5초 길게 눌러 드래그하면 정렬됩니다","Удерживайте значок ~0.5 с и перетащите для изменения порядка"],
+"選択: ":["Selected: ","已选：","선택:","Выбрано: "],
+"状態確認":["Check status","状态检查","상태 확인","Проверить состояние"],
+"発表時にアラーム音量で約20秒鳴動。地域は地震予報区名の一部で指定（「千葉」なら千葉県全域が対象）。空欄なら全国のEEWで鳴る":["Plays ~20s alarm at alarm volume on announcement. Regions match part of forecast area names (e.g. \"Chiba\" covers all Chiba). Empty = nationwide EEW.","发布时以警报音量响约20秒。地区按地震预报区名的一部分指定（如「千叶」覆盖千叶县全域）。留空则全国EEW都响。","발표 시 알람 음량으로 약 20초 울립니다. 지역은 지진 예보구 명칭 일부로 지정(예: '지바'는 지바현 전체). 비우면 전국 EEW에서 울림.","При объявлении звучит сигнал ~20 с на громкости будильника. Регионы задаются частью названия прогностического района (напр. «Chiba» — вся префектура). Пусто = все EEW по стране."],
+"地震・津波情報（全履歴）":["Earthquake & tsunami info (full history)","地震海啸信息（全部历史）","지진·쓰나미 정보(전체 기록)","Землетрясения и цунами (вся история)"],
+"タブレット通知":["Tablet notifications","平板通知","태블릿 알림","Уведомления планшета"],
+"タスクバー「QR送信」のQRをスマホで読み取って送信できます":["Scan the taskbar \"QR Send\" code with your phone to send text","用手机扫描任务栏「QR发送」的二维码即可发送文本","작업 표시줄 'QR 보내기' QR을 휴대폰으로 스캔해 전송할 수 있습니다","Отсканируйте QR «Отправить QR» на панели задач телефоном, чтобы отправить текст"],
+"※ X-Frame-Options/CSPで埋め込みを拒否するサイトは表示できません":["* Sites blocking embedding via X-Frame-Options/CSP cannot be shown","※ 拒绝嵌入的站点（X-Frame-Options/CSP）无法显示","* X-Frame-Options/CSP로 임베딩을 거부하는 사이트는 표시할 수 없습니다","* Сайты, запрещающие встраивание (X-Frame-Options/CSP), не отображаются"],
+"※ 保存するとタブレット側にも反映（数秒で自動同期）":["* Saved settings also sync to the tablet (auto, within seconds)","※ 保存后也会同步到平板（数秒内自动同步）","* 저장하면 태블릿에도 반영됩니다(몇 초 내 자동 동기화)","* Сохранённые настройки также синхронизируются с планшетом (автоматически, за секунды)"],
+"サーバーに接続できません":["Cannot connect to server","无法连接服务器","서버에 연결할 수 없습니다","Не удаётся подключиться к серверу"],
+
+/* ===== login / setup ===== */
+"サインイン":["Sign in","登录","로그인","Вход"],
+"次へ":["Next","下一步","다음","Далее"],
+"パスワードを入力してください":["Enter your password","请输入密码","비밀번호를 입력하세요","Введите пароль"],
+"← 別のユーザー":["← Different user","← 其他用户","← 다른 사용자","← Другой пользователь"],
+"← 戻る":["← Back","← 返回","← 뒤로","← Назад"],
+"アカウントの作成":["Create account","创建账户","계정 만들기","Создать учётную запись"],
+"パスワード（4文字以上）":["Password (4+ characters)","密码（4位以上）","비밀번호(4자 이상)","Пароль (мин. 4)"],
+"パスワード（確認）":["Confirm password","确认密码","비밀번호 확인","Подтвердите пароль"],
+"作成して完了":["Create & finish","创建并完成","만들고 완료","Создать и завершить"],
+"SevTabOS へようこそ":["Welcome to SevTabOS","欢迎使用 SevTabOS","SevTabOS에 오신 것을 환영합니다","Добро пожаловать в SevTabOS"],
+"初期設定を行います。":["Let's do the initial setup.","进行初始设置。","초기 설정을 진행합니다.","Выполните начальную настройку."],
+"・管理者アカウントの作成":["・Create an admin account","・创建管理员账户","・관리자 계정 만들기","・Создание учётной записи администратора"],
+"・追加ユーザーは後から設定画面で作成できます":["・Additional users can be created later in Settings","・可稍后在设置中创建其他用户","・추가 사용자는 나중에 설정에서 만들 수 있습니다","・Дополнительных пользователей можно создать позже в настройках"],
+"/sdcard以下のファイルはそのまま残ります":["Files under /sdcard are kept as-is","/sdcard下的文件将保留","/sdcard 아래 파일은 그대로 유지됩니다","Файлы в /sdcard сохраняются"],
+"初期セットアップが必要です":["Initial setup required","需要初始设置","초기 설정이 필요합니다","Требуется начальная настройка"],
+"このSevTabOSデバイスはまだセットアップされていません。":["This SevTabOS device has not been set up yet.","此SevTabOS设备尚未完成设置。","이 SevTabOS 기기는 아직 설정되지 않았습니다.","Это устройство SevTabOS ещё не настроено."],
+"セットアップは公式サイトの手順に従って行います。":["Setup is performed following the official site instructions.","请按照官方网站的步骤进行设置。","설정은 공식 사이트의 절차에 따라 진행합니다.","Настройка выполняется по инструкции с официального сайта."],
+"公式サイトのセットアップページを開く":["Open the official site setup page","打开官方网站设置页面","공식 사이트 설정 페이지 열기","Открыть страницу настройки на официальном сайте"],
+"ユーザー名を入力してください":["Please enter a username","请输入用户名","사용자 이름을 입력하세요","Введите имя пользователя"],
+"登録されていないユーザーです":["User not registered","用户未注册","등록되지 않은 사용자입니다","Пользователь не зарегистрирован"],
+"パスワードが正しくありません":["Incorrect password","密码不正确","비밀번호가 올바르지 않습니다","Неверный пароль"],
+"パスワードが一致しません":["Passwords do not match","两次输入的密码不一致","비밀번호가 일치하지 않습니다","Пароли не совпадают"],
+"セットアップに失敗しました":["Setup failed","设置失败","설정에 실패했습니다","Настройка не удалась"],
+"ユーザー名とパスワードを入力してください":["Please enter username and password","请输入用户名和密码","사용자 이름과 비밀번호를 입력하세요","Введите имя пользователя и пароль"],
+"言語 / Language":["言語 / Language","语言 / Language","언어 / Language","Язык / Language"],
+};
+
+function curLang(){
+  let l = null;
+  try{ l = localStorage.getItem("sevtabos_lang"); }catch(e){}
+  if(!l){
+    const n = (navigator.language||"ja").toLowerCase();
+    l = n.startsWith("zh")?"zh":n.startsWith("ko")?"ko":n.startsWith("ru")?"ru":n.startsWith("en")?"en":"ja";
+  }
+  return I18N_LANGS.includes(l)?l:"ja";
+}
+function T(s){
+  const l = curLang();
+  if(l==="ja"||s==null) return s;
+  const e = STR[s];
+  if(!e) return s;
+  const i = I18N_LANGS.indexOf(l)-1;
+  return e[i]!=null?e[i]:s;
+}
+function escT(s){ return T(s); }
+
+/* DOM全体のテキストを辞書で置き換え */
+function applyI18n(root){
+  const scope = root || document.body;
+  if(!scope) return;
+  scope.querySelectorAll("*").forEach(el=>{
+    if(el.children.length===0){
+      const t = el.textContent.trim();
+      if(t && STR[t]) el.textContent = T(t);
+    }
+    if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"){
+      const p = el.getAttribute("placeholder");
+      if(p && STR[p]) el.setAttribute("placeholder", T(p));
+    }
+    const ti = el.getAttribute("title");
+    if(ti && STR[ti]) el.setAttribute("title", T(ti));
+  });
+  /* 明示的な data-i18n 属性 */
+  scope.querySelectorAll("[data-i18n]").forEach(el=>{
+    const k = el.getAttribute("data-i18n");
+    if(k && STR[k]) el.textContent = T(k);
+  });
+  /* titlebar .t は img + テキストノード構成 */
+  scope.querySelectorAll(".titlebar .t").forEach(el=>{
+    el.childNodes.forEach(n=>{
+      if(n.nodeType===3){
+        const t = n.textContent.trim();
+        if(t && STR[t]) n.textContent = T(t);
+      }
+    });
+  });
+  if(document.title && STR[document.title]) document.title = T(document.title);
+}
+
+/* 言語切替（このブラウザのみ） */
+function setLang(l){
+  try{ localStorage.setItem("sevtabos_lang", l); }catch(e){}
+  location.reload();
+}
+
+/* ===== timezone ===== */
+function curTz(){
+  try{ return localStorage.getItem("sevtabos_tz")||""; }catch(e){ return ""; }
+}
+function setTz(z){
+  try{ localStorage.setItem("sevtabos_tz", z||""); }catch(e){}
+  if(typeof updateClock==="function") updateClock();
+}
+function fmtDT(d, withDate){
+  const lang = curLang(), tz = curTz()||undefined;
+  const loc = I18N_LOCALE[lang]||"ja-JP";
+  try{
+    if(withDate) return d.toLocaleDateString(loc,{timeZone:tz}) + " " + d.toLocaleTimeString(loc,{hour12:false,timeZone:tz});
+    return d.toLocaleTimeString(loc,{hour12:false,timeZone:tz});
+  }catch(e){
+    return d.toLocaleTimeString("ja-JP",{hour12:false});
+  }
+}
+
+/* 設定画面の言語/タイムゾーン選択肢を構築 */
+function initRegionUI(){
+  const langSel = document.getElementById("langSel");
+  if(langSel){
+    langSel.innerHTML = I18N_LANGS.map(l=>
+      `<option value="${l}"${l===curLang()?" selected":""}>${I18N_NAMES[l]}</option>`).join("");
+  }
+  const tzSel = document.getElementById("tzSel");
+  if(tzSel && typeof Intl!=="undefined" && Intl.supportedValuesOf){
+    const zones = Intl.supportedValuesOf("timeZone");
+    const groups = {};
+    zones.forEach(z=>{
+      const g = z.includes("/")?z.split("/")[0]:"Other";
+      (groups[g]=groups[g]||[]).push(z);
+    });
+    const cur = curTz();
+    let html = `<option value="">${T("デバイスのタイムゾーン（自動）")}</option>`;
+    Object.keys(groups).sort().forEach(g=>{
+      html += `<optgroup label="${g}">` + groups[g].map(z=>
+        `<option value="${z}"${z===cur?" selected":""}>${z.replace(/_/g," ")}</option>`).join("") + `</optgroup>`;
+    });
+    if(cur && !zones.includes(cur)) html += `<option value="${cur}" selected>${cur}</option>`;
+    tzSel.innerHTML = html;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  applyI18n();
+  initRegionUI();
+});

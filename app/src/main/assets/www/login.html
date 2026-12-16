@@ -100,10 +100,10 @@
 
   <!-- 初期設定ゲート: 公式サイト経由のみ -->
   <div id="setupGate" class="hidden" style="text-align:center">
-    <h1>初期セットアップが必要です</h1>
+    <h1 data-i18n="初期セットアップが必要です">初期セットアップが必要です</h1>
     <p class="setup-note" style="text-align:left;margin:0 0 8px">
-      このSevTabOSデバイスはまだセットアップされていません。<br>
-      セットアップは公式サイトの手順に従って行います。
+      <span data-i18n="このSevTabOSデバイスはまだセットアップされていません。">このSevTabOSデバイスはまだセットアップされていません。</span><br>
+      <span data-i18n="セットアップは公式サイトの手順に従って行います。">セットアップは公式サイトの手順に従って行います。</span>
     </p>
     <a class="signin-btn" style="display:block;text-decoration:none;line-height:44px"
        href="https://tahi-mirusen.github.io/tablet-launcher/setup.html" target="_blank">公式サイトのセットアップページを開く</a>
@@ -111,12 +111,12 @@
 
   <!-- 初期設定: ウェルカム -->
   <div id="setupWelcome" class="hidden" style="text-align:center">
-    <h1>SevTabOS へようこそ</h1>
+    <h1 data-i18n="SevTabOS へようこそ">SevTabOS へようこそ</h1>
     <p class="setup-note" style="text-align:left;margin:0 0 8px">
-      初期設定を行います。<br>
-      ・管理者アカウントの作成<br>
-      ・追加ユーザーは後から設定画面で作成できます<br>
-      ・/sdcard以下のファイルはそのまま残ります
+      <span data-i18n="初期設定を行います。">初期設定を行います。</span><br>
+      <span data-i18n="・管理者アカウントの作成">・管理者アカウントの作成</span><br>
+      <span data-i18n="・追加ユーザーは後から設定画面で作成できます">・追加ユーザーは後から設定画面で作成できます</span><br>
+      <span data-i18n="/sdcard以下のファイルはそのまま残ります">/sdcard以下のファイルはそのまま残ります</span>
     </p>
     <button class="next-btn" onclick="show('setupAccount')">次へ</button>
   </div>
@@ -134,7 +134,17 @@
     <div class="err" id="err3"></div>
     <div class="links"><a onclick="show('setupWelcome')">← 戻る</a></div>
   </div>
+
+  <div class="links" style="text-align:center;margin-top:20px;font-size:11px">
+    <span style="color:#9e9e9e">Language:</span>
+    <a onclick="setLang('ja')">日本語</a> ·
+    <a onclick="setLang('en')">English</a> ·
+    <a onclick="setLang('zh')">中文</a> ·
+    <a onclick="setLang('ko')">한국어</a> ·
+    <a onclick="setLang('ru')">Русский</a>
+  </div>
 </div>
+<script src="i18n.js"></script>
 <script>
 let USERS = [];
 function show(id){
@@ -145,9 +155,9 @@ function toPass(){
   const u = document.getElementById("user").value.trim();
   const err = document.getElementById("err1");
   err.textContent = "";
-  if(!u){ err.textContent = "ユーザー名を入力してください"; return; }
+  if(!u){ err.textContent = T("ユーザー名を入力してください"); return; }
   if(USERS.length && !USERS.includes(u)){
-    err.textContent = "登録されていないユーザーです"; return;
+    err.textContent = T("登録されていないユーザーです"); return;
   }
   document.getElementById("whoName").textContent = u;
   document.getElementById("avatar").textContent = u.charAt(0).toUpperCase();
@@ -167,14 +177,14 @@ async function doLogin(){
     body: JSON.stringify({user:document.getElementById("user").value.trim(),
       pass:document.getElementById("pass").value})});
   if(r.ok){ location.href = "/"; }
-  else { err.textContent = "パスワードが正しくありません"; }
+  else { err.textContent = T("パスワードが正しくありません"); }
 }
 async function doSetup(){
   const err = document.getElementById("err3");
   err.textContent = "";
   const p1 = document.getElementById("sPass").value;
   if(p1 !== document.getElementById("sPass2").value){
-    err.textContent = "パスワードが一致しません"; return;
+    err.textContent = T("パスワードが一致しません"); return;
   }
   const r = await fetch("/api/setup", {method:"POST",
     headers:{"Content-Type":"application/json"},
@@ -182,7 +192,7 @@ async function doSetup(){
       pass:p1})});
   const j = await r.json().catch(()=>({}));
   if(r.ok){ location.href = "/"; }
-  else { err.textContent = j.error || "セットアップに失敗しました"; }
+  else { err.textContent = j.error || T("セットアップに失敗しました"); }
 }
 document.getElementById("user").addEventListener("keydown", e=>{ if(e.key==="Enter") toPass(); });
 document.getElementById("pass").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
@@ -203,7 +213,7 @@ async function init(){
     }
     show("stepUser");
   }catch(e){
-    document.getElementById("device").textContent = "サーバーに接続できません";
+    document.getElementById("device").textContent = T("サーバーに接続できません");
   }
 }
 init();

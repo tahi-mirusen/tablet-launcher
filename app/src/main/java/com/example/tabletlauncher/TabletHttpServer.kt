@@ -129,8 +129,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             val raw = session.uri.removePrefix("/").substringBefore("?")
             // QR送信・ログイン関連はトークン/Cookie認証（事前認証不要）
             val exempt = raw == "send" || raw == "api/inbox" || raw == "login" ||
-                raw == "login.html" || raw == "setup" || raw == "api/auth" ||
-                raw == "api/login" || raw == "api/setup" || raw == "api/logout"
+                raw == "login.html" || raw == "i18n.js" || raw == "setup" ||
+                raw == "api/auth" || raw == "api/login" || raw == "api/setup" ||
+                raw == "api/logout"
             if (!authorized(session) && !exempt) {
                 return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
             }

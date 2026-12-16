@@ -686,6 +686,16 @@
         </select>
         <div class="meta" style="margin-top:4px">スマホ表示はアイコンのみのタスクバーとiOS風UIになります</div>
       </div>
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">言語</div>
+        <select id="langSel" onchange="setLang(this.value)" style="padding:4px;width:100%"></select>
+        <div class="meta" style="margin-top:4px">このブラウザにのみ適用されます</div>
+      </div>
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">タイムゾーン</div>
+        <select id="tzSel" onchange="setTz(this.value)" style="padding:4px;width:100%"></select>
+        <div class="meta" style="margin-top:4px">時計・デスクトップの時刻表示に使用。このブラウザにのみ適用されます</div>
+      </div>
       <div style="display:flex;gap:8px">
         <button class="act" onclick="saveSettings()">保存</button>
         <button class="ghost" onclick="closeWin('winSettings')">閉じる</button>
@@ -1062,6 +1072,7 @@
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script>
 let currentPath = "";
 let editingPath = "";
@@ -1245,7 +1256,7 @@ function renderFileRows(){
 function showCtx(x,y,items){
   const m = document.getElementById("ctxMenu");
   m.innerHTML = items.map((it,i)=> it==="-" ? `<div class="sep2"></div>` :
-    `<div class="ci${it.danger?" danger":""}" data-i="${i}">${esc(it.label)}</div>`).join("");
+    `<div class="ci${it.danger?" danger":""}" data-i="${i}">${esc(T(it.label))}</div>`).join("");
   m.style.display = "block";
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 8)) + "px";
@@ -2017,6 +2028,7 @@ function loadSettings(){
   document.getElementById("setStartUrl").value = localStorage.getItem(START_KEY)||"";
   document.getElementById("themeSel").value = themePref();
   document.getElementById("uiModeSel").value = localStorage.getItem("uiMode")||"auto";
+  initRegionUI();
   showSetPage(localStorage.getItem("setPage")||"general");
   loadScList();
   refreshPowerBtn();
@@ -2346,7 +2358,7 @@ function renderRecents(){
   box.innerHTML = list.map((r,i)=>
     `<button class="sm-recent" data-i="${i}">`+
     `<img src="icons/${esc(r.icon)}.svg" alt="">`+
-    `<span>${esc(r.label)}</span></button>`
+    `<span>${esc(T(r.label))}</span></button>`
   ).join("");
   box.querySelectorAll(".sm-recent").forEach(b=>{
     b.onclick = ()=>{
@@ -2357,7 +2369,7 @@ function renderRecents(){
   wrap.style.display = list.length ? "" : "none";
 }
 function fillSmUser(){
-  const n = ME || "ゲスト";
+  const n = ME || T("ゲスト");
   document.getElementById("smAvatar").textContent = n.charAt(0).toUpperCase();
   document.getElementById("smUserName").textContent = n;
 }
@@ -2376,9 +2388,9 @@ function buildSmGrid(){
   const grid = document.getElementById("smGrid");
   const customs = (tbLayout().custom||[]);
   grid.innerHTML = SM_ITEMS.map((it,i)=>
-    `<button class="sm-tile" data-name="${esc(it[1])}">`+
+    `<button class="sm-tile" data-name="${esc(T(it[1]))}">`+
     `<img src="icons/${it[0]}.svg" alt="">`+
-    `<span>${esc(it[1])}</span></button>`
+    `<span>${esc(T(it[1]))}</span></button>`
   ).join("") + customs.map((c,i)=>
     `<button class="sm-tile" data-name="${esc(c.label)}">`+
     `<img src="icons/browser.svg" alt="">`+
@@ -2902,17 +2914,19 @@ async function pollWindows(){
 setInterval(pollWindows, 4000);
 
 /* ===== clock ===== */
-function tick(){
+function updateClock(){
   const d = new Date();
-  document.getElementById("clock").textContent =
-    d.toLocaleDateString("ja-JP") + " " + d.toLocaleTimeString("ja-JP",{hour12:false});
+  document.getElementById("clock").textContent = fmtDT(d, true);
   const dt = document.getElementById("dcTime");
   if(dt){
-    dt.textContent = d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",hour12:false});
+    dt.textContent = d.toLocaleTimeString(I18N_LOCALE[curLang()]||"ja-JP",
+      {hour:"2-digit",minute:"2-digit",hour12:false,timeZone:curTz()||undefined});
     document.getElementById("dcDate").textContent =
-      d.toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short"});
+      d.toLocaleDateString(I18N_LOCALE[curLang()]||"ja-JP",
+        {month:"long",day:"numeric",weekday:"short",timeZone:curTz()||undefined});
   }
 }
+function tick(){ updateClock(); }
 tick(); setInterval(tick, 1000);
 // sysInfo removed from taskbar
 
