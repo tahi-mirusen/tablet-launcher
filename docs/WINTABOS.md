@@ -78,7 +78,7 @@ root化された Android タブレット上で動作する、Windows風デスク
 
 ## 3. 認証・ユーザー管理
 
-- **初期設定ウィザード**：ユーザー0人時に `/login` で管理者作成（2ステップ）
+- **初期設定ウィザード**：ユーザー0人時、**公式サイトのセットアップページ経由のみ** `/setup` で管理者作成（2ステップ）。Refererが公式サイトでない `/setup` アクセスは `/login` のゲート画面へリダイレクト
 - **サインイン**：Windows風2ステップ（ユーザー名→パスワード）、Cookieセッション7日
 - **複数ユーザー**：設定→アカウントで追加/削除/パスワード変更
   - ロール：`admin`（全権限）/ `user`（自分のPW変更のみ）
@@ -90,7 +90,7 @@ root化された Android タブレット上で動作する、Windows風デスク
 
 ## 4. HTTP API 一覧（:8080）
 
-認証必須（`authorized()`）：セッションCookie or Basic or ループバック。`/login`,`/send`,`/api/auth|login|setup|logout` は除外。
+認証必須（`authorized()`）：セッションCookie or Basic or ループバック。`/login`,`/setup`,`/send`,`/api/auth|login|setup|logout` は除外。
 
 | カテゴリ | エンドポイント |
 |---|---|

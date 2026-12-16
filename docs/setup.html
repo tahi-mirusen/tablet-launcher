@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>初期セットアップ — WinTabOS</title>
+<meta name="description" content="WinTabOSの初期セットアップ手順。デバイスのIPアドレスを入力してセットアップを開始します。">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  :root {
+    --bg:#0a1128; --bg2:#0e1a3a; --card:#131f42; --line:#24356a;
+    --txt:#e8eefc; --sub:#9db0d8; --acc:#42A5F5; --acc2:#80D8FF;
+  }
+  body {
+    font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--bg); color:var(--txt); line-height:1.7;
+    min-height:100vh; display:flex; flex-direction:column;
+  }
+  .wrap { max-width:640px; margin:0 auto; padding:0 20px; width:100%; }
+  header.top {
+    padding:22px 0; border-bottom:1px solid var(--line);
+    display:flex; align-items:center; gap:12px;
+  }
+  header.top img { width:36px; height:36px; border-radius:9px; }
+  header.top .name { font-size:18px; font-weight:700; }
+  header.top a.back { margin-left:auto; color:var(--acc2); font-size:13px; text-decoration:none; }
+  main { flex:1; padding:48px 0 64px; }
+  h1 { font-size:30px; margin-bottom:8px; }
+  .lead { color:var(--sub); margin-bottom:32px; }
+  .step {
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:20px 22px; margin-bottom:14px;
+  }
+  .step .n {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:26px; height:26px; border-radius:50%; flex:none;
+    background:linear-gradient(90deg,#1E88E5,#3949AB); color:#fff;
+    font-size:13px; font-weight:700; margin-right:10px;
+  }
+  .step h2 { display:inline; font-size:16px; vertical-align:middle; }
+  .step p { color:var(--sub); font-size:13px; margin-top:8px; }
+  label { display:block; font-size:13px; color:var(--sub); margin:6px 0 6px; }
+  .addr-row { display:flex; gap:8px; }
+  input.addr {
+    flex:1; padding:12px 14px; font-size:16px; font-family:ui-monospace,Consolas,monospace;
+    background:#0d1526; border:1px solid var(--line); border-radius:8px;
+    color:var(--txt); outline:none;
+  }
+  input.addr:focus { border-color:var(--acc); }
+  .port { color:var(--sub); align-self:center; font-family:ui-monospace,monospace; font-size:14px; }
+  .err { color:#ff8a80; font-size:13px; margin-top:8px; min-height:18px; }
+  .btn {
+    display:inline-block; width:100%; text-align:center;
+    padding:13px 0; border-radius:8px; font-size:16px; font-weight:600;
+    text-decoration:none; margin-top:18px; cursor:pointer; border:none;
+    background:linear-gradient(90deg,#1E88E5,#3949AB); color:#fff;
+    box-shadow:0 6px 20px rgba(30,136,229,.4); transition:.15s;
+    font-family:inherit;
+  }
+  .btn:hover { transform:translateY(-2px); }
+  .note {
+    margin-top:28px; padding:14px 18px; border-radius:10px; font-size:13px;
+    background:rgba(66,165,245,.1); border:1px solid rgba(66,165,245,.3); color:var(--sub);
+  }
+  .note b { color:var(--txt); }
+  footer { border-top:1px solid var(--line); padding:24px 0; text-align:center;
+    color:var(--sub); font-size:13px; }
+  footer a { color:var(--acc2); text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="icon-192.png" alt="WinTabOS">
+    <span class="name">WinTabOS</span>
+    <a class="back" href="index.html">← トップへ</a>
+  </header>
+
+  <main>
+    <h1>初期セットアップ</h1>
+    <p class="lead">WinTabOSの初期セットアップはこのページから行います。デバイスのアドレスを入力してください。</p>
+
+    <div class="step">
+      <span class="n">1</span><h2>デバイスのアドレスを入力</h2>
+      <p>タブレットと同じネットワークに接続した状態で、WinTabOSのIPアドレスを入力します（例: 192.168.2.100）。ポートは 8080 固定です。</p>
+      <label for="addr">IPアドレス / ホスト名</label>
+      <div class="addr-row">
+        <input class="addr" id="addr" type="text" placeholder="192.168.2.100"
+               autocomplete="off" spellcheck="false">
+        <span class="port">:8080</span>
+      </div>
+      <div class="err" id="err"></div>
+    </div>
+
+    <div class="step">
+      <span class="n">2</span><h2>セットアップ画面を開く</h2>
+      <p>ボタンを押すとデバイスのセットアップ画面が開きます。管理者アカウント（ユーザー名・パスワード）を作成すれば完了です。</p>
+      <button class="btn" onclick="start()">セットアップを開始</button>
+    </div>
+
+    <div class="step">
+      <span class="n">3</span><h2>ログインして利用開始</h2>
+      <p>作成したアカウントでサインインするとデスクトップが表示されます。追加ユーザーは設定画面から作成できます。</p>
+    </div>
+
+    <div class="note">
+      <b>注意：</b>セットアップはこの公式サイト経由でのみ実行できます。デバイスに直接アクセスした場合はセットアップ画面は表示されません。<br>
+      工場出荷状態・初期化後はユーザーが0件のため、再度この手順が必要です。/sdcard以下のファイルは初期化しても削除されません。
+    </div>
+  </main>
+
+  <footer>
+    WinTabOS Project — <a href="https://github.com/tahi-mirusen/tablet-launcher">GitHub</a> —
+    <a href="WinTabOS-Manual.pdf">取扱説明書</a>
+  </footer>
+</div>
+<script>
+function start(){
+  const err = document.getElementById("err");
+  err.textContent = "";
+  let host = document.getElementById("addr").value.trim();
+  if(!host){ err.textContent = "アドレスを入力してください"; return; }
+  host = host.replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
+  if(!/^[\w.\-]+$/.test(host) || host.indexOf("..") >= 0){
+    err.textContent = "アドレスの形式が正しくありません"; return;
+  }
+  window.open("http://" + host + ":8080/setup", "_blank");
+}
+document.getElementById("addr").addEventListener("keydown", e=>{ if(e.key==="Enter") start(); });
+</script>
+</body>
+</html>

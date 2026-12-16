@@ -110,6 +110,17 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             "<!DOCTYPE html><meta http-equiv='refresh' content='0;url=/login'>")
     }
 
+    // 初期セットアップは公式サイト経由のみ許可（Refererで判定）
+    private fun serveSetup(session: IHTTPSession): Response {
+        val ref = session.headers["referer"] ?: ""
+        return if (ref.contains("tahi-mirusen.github.io")) {
+            serveStatic("login.html")
+        } else {
+            newFixedLengthResponse(Status.OK, "text/html; charset=utf-8",
+                "<!DOCTYPE html><meta http-equiv='refresh' content='0;url=/login'>")
+        }
+    }
+
     // ---------- entry ----------
 
     override fun serve(session: IHTTPSession): Response {
@@ -117,8 +128,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             val raw = session.uri.removePrefix("/").substringBefore("?")
             // QR送信・ログイン関連はトークン/Cookie認証（事前認証不要）
             val exempt = raw == "send" || raw == "api/inbox" || raw == "login" ||
-                raw == "login.html" || raw == "api/auth" || raw == "api/login" ||
-                raw == "api/setup" || raw == "api/logout"
+                raw == "login.html" || raw == "setup" || raw == "api/auth" ||
+                raw == "api/login" || raw == "api/setup" || raw == "api/logout"
             if (!authorized(session) && !exempt) {
                 return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
             }
@@ -132,7 +143,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     }
 
     private fun route(session: IHTTPSession): Response {
-        val path = session.uri.removePrefix("/").ifEmpty { "index.html" }
+        val path = session.uri.removePrefix("/").substringBefore("?").ifEmpty { "index.html" }
         return when {
             path == "index.html" || path.isEmpty() -> serveIndex()
             path == "api/files" && session.method == Method.GET -> apiList(session)
@@ -154,6 +165,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/zip" && session.method == Method.GET -> apiZip(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
             path == "send" -> serveSend()
+            path == "setup" -> serveSetup(session)
             path == "login" || path == "login.html" -> serveStatic("login.html")
             path == "api/auth" -> apiAuth(session)
             path == "api/login" && session.method == Method.POST -> apiLogin(session)
