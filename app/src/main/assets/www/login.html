@@ -9,7 +9,11 @@
   body {
     margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
     font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;
-    background:#f3f3f3;
+    background:
+      radial-gradient(700px 400px at 20% 0%, rgba(66,165,245,.25), transparent 60%),
+      radial-gradient(700px 500px at 85% 20%, rgba(57,73,171,.35), transparent 60%),
+      linear-gradient(180deg,#0a1f4d,#0a1128);
+    background-attachment:fixed;
     padding:20px;
   }
   .card {
