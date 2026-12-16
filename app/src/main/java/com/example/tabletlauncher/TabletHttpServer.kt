@@ -110,10 +110,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             "<!DOCTYPE html><meta http-equiv='refresh' content='0;url=/login'>")
     }
 
-    // 初期セットアップは公式サイト経由のみ許可（Refererで判定）
+    // 初期セットアップは公式サイト経由のみ許可（Refererまたは ?via=site で判定）
     private fun serveSetup(session: IHTTPSession): Response {
         val ref = session.headers["referer"] ?: ""
-        return if (ref.contains("tahi-mirusen.github.io")) {
+        val viaSite = session.parameters["via"]?.contains("site") == true
+        return if (ref.contains("tahi-mirusen.github.io") || viaSite) {
             serveStatic("login.html")
         } else {
             newFixedLengthResponse(Status.OK, "text/html; charset=utf-8",

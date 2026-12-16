@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>初期セットアップ — WinTabOS</title>
 <meta name="description" content="WinTabOSの初期セットアップ手順。デバイスのIPアドレスを入力してセットアップを開始します。">
+<meta name="referrer" content="origin">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
@@ -126,7 +127,7 @@ function start(){
   if(!/^[\w.\-]+$/.test(host) || host.indexOf("..") >= 0){
     err.textContent = "アドレスの形式が正しくありません"; return;
   }
-  window.open("http://" + host + ":8080/setup", "_blank");
+  window.open("http://" + host + ":8080/setup?via=site", "_blank");
 }
 document.getElementById("addr").addEventListener("keydown", e=>{ if(e.key==="Enter") start(); });
 </script>
