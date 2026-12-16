@@ -249,6 +249,84 @@ const STR = {
 "※ 保存するとタブレット側にも反映（数秒で自動同期）":["* Saved settings also sync to the tablet (auto, within seconds)","※ 保存后也会同步到平板（数秒内自动同步）","* 저장하면 태블릿에도 반영됩니다(몇 초 내 자동 동기화)","* Сохранённые настройки также синхронизируются с планшетом (автоматически, за секунды)"],
 "サーバーに接続できません":["Cannot connect to server","无法连接服务器","서버에 연결할 수 없습니다","Не удаётся подключиться к серверу"],
 
+/* ===== settings deep-dive / status / icons ===== */
+"/root/mcctl.sh 経由でAlpineシェルを操作。コンソール入力はFIFO経由でサーバーに届きます":["Operate the Alpine shell via /root/mcctl.sh. Console input reaches the server via FIFO","通过 /root/mcctl.sh 操作 Alpine shell。控制台输入经由 FIFO 送达服务器","/root/mcctl.sh를 통해 Alpine 셸을 조작합니다. 콘솔 입력은 FIFO를 통해 서버에 전달됩니다","Управление оболочкой Alpine через /root/mcctl.sh. Ввод консоли попадает на сервер через FIFO"],
+"/sdcard以下の個人ファイルは削除されません。":["Personal files under /sdcard are not deleted.","/sdcard下的个人文件不会被删除。","/sdcard 아래 개인 파일은 삭제되지 않습니다.","Личные файлы в /sdcard не удаляются."],
+"0=通知なし。常時接続時の充電切り忘れ防止用":["0 = no notification. Prevents forgetting to unplug when always connected","0=不通知。用于防止常时连接时忘记拔掉充电器","0=알림 없음. 상시 연결 시 충전기를 꽂아두는 것을 방지","0 = без уведомления. Защита от забытой зарядки при постоянном подключении"],
+"5秒ごと自動更新 / 「終了」はバックグラウンド強制終了＋su kill":["Auto-refresh every 5s / \"End\" force-kills in background + su kill","每5秒自动刷新 / 「结束」为后台强制结束＋su kill","5초마다 자동 새로고침 / '종료'는 백그라운드 강제 종료+su kill","Автообновление каждые 5 с / «Завершить» — принудительное завершение в фоне + su kill"],
+"AP アプリ":["AP Apps","AP 应用","AP 앱","AP Приложения"],
+"CON コンソール":["CON Console","CON 控制台","CON 콘솔","CON Консоль"],
+"EEW警報音: 確認中...":["EEW alarm: checking...","EEW警报音：检查中...","EEW 경보음: 확인 중...","EEW-сигнал: проверка..."],
+"Flask導入":["Install Flask","安装Flask","Flask 설치","Установить Flask"],
+"INBOX 受信":["INBOX Receive","INBOX 接收","INBOX 수신","INBOX Приём"],
+"MC サーバー":["MC Server","MC 服务器","MC 서버","MC Сервер"],
+"NT 通知":["NT Notify","NT 通知","NT 알림","NT Уведомления"],
+"ONでCPUガバナーをpowersaveに変更（発熱・消費電力を抑制。重い処理は遅くなります）":["When ON, sets CPU governor to powersave (reduces heat & power. Heavy tasks get slower)","开启后将CPU调速器设为powersave（降低发热和功耗，繁重任务会变慢）","ON이면 CPU 가버너를 powersave로 변경(발열·전력 절감. 무거운 작업은 느려짐)","При включении задаёт governor powersave (меньше нагрев и энергопотребление; тяжёлые задачи медленнее)"],
+"P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知":["Monitors P2P earthquake data via WebSocket in real time (falls back to 30s JMA polling on disconnect). Notifies intensity 1+, EEW and tsunami warnings","通过WebSocket实时监测P2P地震信息（断线时切换为气象厅数据30秒轮询）。震度1以上・EEW・海啸警报会通知","P2P 지진 정보를 WebSocket으로 실시간 감시(끊기면 기상청 데이터 30초 폴링으로 전환). 진도1 이상·EEW·쓰나미 경보 알림","Мониторинг P2P-данных о землетрясениях через WebSocket в реальном времени (при обрыве — опрос JMA каждые 30 с). Уведомления: интенсивность 1+, EEW и цунами"],
+"Python3+pip導入":["Install Python3+pip","安装Python3+pip","Python3+pip 설치","Установить Python3+pip"],
+"Pythonスクリプト(/sdcard/python/)やAlpineコマンドをデスクトップアイコン化。コマンドはバックグラウンド推奨（末尾に & を付ける）。":["Turn Python scripts (/sdcard/python/) and Alpine commands into desktop icons. Background recommended for commands (append &).","将Python脚本（/sdcard/python/）和Alpine命令做成桌面图标。命令建议后台运行（末尾加 &）。","Python 스크립트(/sdcard/python/)와 Alpine 명령을 바탕 화면 아이콘으로 만듭니다. 명령은 백그라운드 권장(끝에 & 추가).","Превращает Python-скрипты (/sdcard/python/) и команды Alpine в значки рабочего стола. Команды рекомендуется запускать в фоне (добавьте & в конец)."],
+"SCR 画面":["SCR Screen","SCR 屏幕","SCR 화면","SCR Экран"],
+"Streamlit導入":["Install Streamlit","安装Streamlit","Streamlit 설치","Установить Streamlit"],
+"TM タスク":["TM Tasks","TM 任务","TM 작업","TM Задачи"],
+"Tkinter/X11導入":["Install Tkinter/X11","安装Tkinter/X11","Tkinter/X11 설치","Установить Tkinter/X11"],
+"USB: 確認中... / 最終実行: -":["USB: checking... / Last run: -","USB：检查中... / 最后执行：-","USB: 확인 중... / 마지막 실행: -","USB: проверка... / Последний запуск: -"],
+"USBメモリ（/storage/XXXX-XXXX）が挿さっている時だけ動作。コピーは差分（新規・更新ファイルのみ）。フォルダ構造を維持してコピーします":["Runs only when a USB drive (/storage/XXXX-XXXX) is inserted. Copies only new/changed files, preserving folder structure","仅在插入USB存储器（/storage/XXXX-XXXX）时运行。仅复制新增/更新的文件，保持文件夹结构","USB 메모리(/storage/XXXX-XXXX)가 연결된 경우에만 동작. 새·업데이트 파일만 복사하며 폴더 구조 유지","Работает только при подключённой USB-флешке (/storage/XXXX-XXXX). Копируются только новые/изменённые файлы с сохранением структуры"],
+"WEB ブラウザ":["WEB Browser","WEB 浏览器","WEB 브라우저","WEB Браузер"],
+"Web UIのデスクトップ背景とタブレットの壁紙の両方に適用されます（最大10MB）":["Applied to both the Web UI desktop background and tablet wallpaper (max 10MB)","同时应用于Web UI桌面背景和平板壁纸（最大10MB）","Web UI 바탕 화면 배경과 태블릿 배경화면 모두에 적용됩니다(최대 10MB)","Применяется и к фону Web UI, и к обоям планшета (макс. 10 МБ)"],
+"WebSocket: 確認中...":["WebSocket: checking...","WebSocket：检查中...","WebSocket: 확인 중...","WebSocket: проверка..."],
+"X11画面":["X11 display","X11画面","X11 화면","Экран X11"],
+"_ 端末":["_ Terminal","_ 终端","_ 터미널","_ Терминал"],
+"↻ 再起動":["↻ Reboot","↻ 重启","↻ 재부팅","↻ Перезагрузка"],
+"⇅ ネットワーク":["⇅ Network","⇅ 网络","⇅ 네트워크","⇅ Сеть"],
+"■ 停止":["■ Stop","■ 停止","■ 중지","■ Стоп"],
+"▣ ファイル":["▣ Files","▣ 文件","▣ 파일","▣ Файлы"],
+"▤ メモリ":["▤ Memory","▤ 内存","▤ 메모리","▤ Память"],
+"▶ 起動":["▶ Launch","▶ 启动","▶ 실행","▶ Запуск"],
+"▶実行":["▶ Run","▶ 运行","▶ 실행","▶ Выполнить"],
+"⚡ システム":["⚡ System","⚡ 系统","⚡ 시스템","⚡ Система"],
+"✎ メモ":["✎ Memo","✎ 记事","✎ 메모","✎ Заметка"],
+"⬆ アップロード":["⬆ Upload","⬆ 上传","⬆ 업로드","⬆ Загрузка"],
+"に自動再起動":["reboot","自动重启","자동 재부팅","автоперезагрузка"],
+"まだ検知なし":["None detected yet","尚未检测","아직 검지 없음","Пока не обнаружено"],
+"アイコンのみ表示（ラベル非表示・コンパクト）":["Icons only (no labels, compact)","仅显示图标（无标签・紧凑）","아이콘만 표시(라벨 숨김·콤팩트)","Только значки (без подписей, компактно)"],
+"クリア":["Clear","清除","지우기","Очистить"],
+"クリックでタップ / su権限が必要です / WebSocket接続時は約2.5fpsで低遅延配信（未接続時は1.5秒ポーリング）":["Click to tap / su required / ~2.5fps low-latency over WebSocket (1.5s polling when disconnected)","点击发送触摸 / 需要su权限 / WebSocket连接时约2.5fps低延迟（未连接时1.5秒轮询）","클릭으로 탭 / su 권한 필요 / WebSocket 연결 시 약 2.5fps 저지연(미연결 시 1.5초 폴링)","Нажатие = касание / нужны права su / ~2,5 к/с при WebSocket (иначе опрос 1,5 с)"],
+"コピー":["Copy","复制","복사","Копировать"],
+"スケジュール保存":["Save schedule","保存计划","일정 저장","Сохранить расписание"],
+"テスト通知":["Test notification","测试通知","테스트 알림","Тестовое уведомление"],
+"バックアップ: 確認中...":["Backup: checking...","备份：检查中...","백업: 확인 중...","Бэкап: проверка..."],
+"プロセスなし":["No processes","没有进程","프로세스 없음","Нет процессов"],
+"ログイン: 確認中...":["Login: checking...","登录：检查中...","로그인: 확인 중...","Вход: проверка..."],
+"今すぐ実行":["Run now","立即执行","지금 실행","Запустить сейчас"],
+"共有":["Share","共享","공유","Общий доступ"],
+"初期化する":["Reset","初始化","초기화","Сбросить"],
+"取得失敗":["Fetch failed","获取失败","가져오기 실패","Ошибка получения"],
+"受信":["Receive","接收","수신","Приём"],
+"地震通知: 確認中...":["Quake alerts: checking...","地震通知：检查中...","지진 알림: 확인 중...","Оповещения о землетрясениях: проверка..."],
+"壁紙を解除":["Remove wallpaper","移除壁纸","배경화면 제거","Убрать обои"],
+"実行後は初期設定画面に戻ります。":["After running, you will return to the initial setup screen.","执行后将返回初始设置画面。","실행 후 초기 설정 화면으로 돌아갑니다.","После выполнения вы вернётесь к начальному экрану настройки."],
+"時計・デスクトップの時刻表示に使用。このブラウザにのみ適用されます":["Used for clock & desktop time display. Applies to this browser only","用于时钟和桌面时间显示。仅对此浏览器生效","시계·바탕 화면 시간 표시에 사용. 이 브라우저에만 적용됩니다","Используется для часов и времени на рабочем столе. Действует только для этого браузера"],
+"更新":["Refresh","刷新","새로고침","Обновить"],
+"最終検知: -":["Last detected: -","最后检测：-","마지막 검지: -","Последнее обнаружение: -"],
+"状態: 確認中...":["Status: checking...","状态：检查中...","상태: 확인 중...","Состояние: проверка..."],
+"画像を選択して設定":["Select an image to set","选择图片进行设置","이미지를 선택해 설정","Выберите изображение"],
+"省電力: 確認中...":["Power saving: checking...","省电：检查中...","절전: 확인 중...","Энергосбережение: проверка..."],
+"確認中...":["Checking...","检查中...","확인 중...","Проверка..."],
+"移動":["Move","移动","이동","Переместить"],
+"終了":["End","结束","종료","Завершить"],
+"自動再起動はsu rebootを使用（要root）。省電力時間帯は画面輝度を20に下げ、終了時に元の輝度へ戻します":["Auto-reboot uses su reboot (root required). Power-saving hours dim screen to 20 and restore brightness after.","自动重启使用su reboot（需要root）。省电时段将屏幕亮度降至20，结束时恢复原亮度","자동 재부팅은 su reboot 사용(root 필요). 절전 시간대는 화면 밝기를 20으로 낮추고 종료 시 원래 밝기로 복원","Автоперезагрузка использует su reboot (нужен root). В часы энергосбережения яркость снижается до 20 и восстанавливается после."],
+"選択:":["Selected:","已选：","선택:","Выбрано:"],
+"（画面輝度を下げます。日付またぎOK）":["(dims screen brightness. Overnight OK)","（降低屏幕亮度。可跨天）","(화면 밝기 감소. 자정 넘김 OK)","(снижает яркость экрана. Через полночь — ОК)"],
+"＋ フォルダ":["＋ Folder","＋ 文件夹","＋ 폴더","＋ Папка"],
+"＋ 共有追加":["＋ Add share","＋ 添加共享","＋ 공유 추가","＋ Добавить доступ"],
+"🌊 地震・通知":["🌊 Quake & Alerts","🌊 地震·通知","🌊 지진·알림","🌊 Землетрясения и оповещения"],
+"🌡 温度":["🌡 Temperature","🌡 温度","🌡 온도","🌡 Температура"],
+"🎨 パーソナライズ":["🎨 Personalization","🎨 个性化","🎨 개인 설정","🎨 Персонализация"],
+"👤 アカウント":["👤 Account","👤 账户","👤 계정","👤 Учётная запись"],
+"📦 選択をZIP":["📦 ZIP selection","📦 选中项ZIP","📦 선택을 ZIP","📦 ZIP выбранного"],
+"🖥 一般":["🖥 General","🖥 常规","🖥 일반","🖥 Общие"],
+"🧩 その他":["🧩 Other","🧩 其他","🧩 기타","🧩 Прочее"],
+
 /* ===== login / setup ===== */
 "サインイン":["Sign in","登录","로그인","Вход"],
 "次へ":["Next","下一步","다음","Далее"],
@@ -300,7 +378,10 @@ function escT(s){ return T(s); }
 function applyI18n(root){
   const scope = root || document.body;
   if(!scope) return;
-  scope.querySelectorAll("*").forEach(el=>{
+  const els = [];
+  if(scope.nodeType===1) els.push(scope);
+  scope.querySelectorAll("*").forEach(el=>els.push(el));
+  els.forEach(el=>{
     if(el.children.length===0){
       const t = el.textContent.trim();
       if(t && STR[t]) el.textContent = T(t);
@@ -383,4 +464,17 @@ function initRegionUI(){
 document.addEventListener("DOMContentLoaded", ()=>{
   applyI18n();
   initRegionUI();
+  /* JSで後から挿入される要素も自動翻訳（MutationObserver・バッチ処理） */
+  let pending = [];
+  const flush = ()=>{
+    const nodes = pending; pending = [];
+    nodes.forEach(n=>{ try{ applyI18n(n); }catch(e){} });
+  };
+  const mo = new MutationObserver(muts=>{
+    for(const m of muts){
+      m.addedNodes.forEach(n=>{ if(n.nodeType===1) pending.push(n); });
+    }
+    if(pending.length) requestAnimationFrame(flush);
+  });
+  mo.observe(document.body, {childList:true, subtree:true});
 });
