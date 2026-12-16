@@ -72,6 +72,12 @@
     </div>
   </div>
 
+  <div style="margin-bottom:16px">
+    <label for="langSel" style="font-size:12px;color:#616161">言語 / Language</label>
+    <select id="langSel" onchange="setLang(this.value)"
+      style="width:100%;padding:8px 10px;font-size:14px;border:1px solid #8a8886;border-radius:4px;margin-top:4px;font-family:inherit"></select>
+  </div>
+
   <!-- ステップ1: ユーザー名 -->
   <div id="stepUser">
     <h1>サインイン</h1>
@@ -130,19 +136,19 @@
     <input id="sPass" type="password" autocomplete="new-password">
     <label for="sPass2">パスワード（確認）</label>
     <input id="sPass2" type="password" autocomplete="new-password">
+    <label for="tzSel">タイムゾーン</label>
+    <select id="tzSel" style="width:100%;padding:10px 12px;font-size:14px;border:1px solid #8a8886;border-radius:4px;margin-top:4px;font-family:inherit"></select>
+    <label for="regionSel">居住地域</label>
+    <select id="regionSel" style="width:100%;padding:10px 12px;font-size:14px;border:1px solid #8a8886;border-radius:4px;margin-top:4px;font-family:inherit">
+      <option value="JP">日本</option>
+      <option value="OTHER">日本以外（EEW無効）</option>
+    </select>
+    <div class="setup-note" id="regionNote" style="margin-top:6px">EEW（緊急地震速報）は日本国内のみ有効です</div>
     <button class="signin-btn" onclick="doSetup()">作成して完了</button>
     <div class="err" id="err3"></div>
     <div class="links"><a onclick="show('setupWelcome')">← 戻る</a></div>
   </div>
 
-  <div class="links" style="text-align:center;margin-top:20px;font-size:11px">
-    <span style="color:#9e9e9e">Language:</span>
-    <a onclick="setLang('ja')">日本語</a> ·
-    <a onclick="setLang('en')">English</a> ·
-    <a onclick="setLang('zh')">中文</a> ·
-    <a onclick="setLang('ko')">한국어</a> ·
-    <a onclick="setLang('ru')">Русский</a>
-  </div>
 </div>
 <script src="i18n.js"></script>
 <script>
@@ -189,15 +195,43 @@ async function doSetup(){
   const r = await fetch("/api/setup", {method:"POST",
     headers:{"Content-Type":"application/json"},
     body: JSON.stringify({user:document.getElementById("sUser").value,
-      pass:p1})});
+      pass:p1, region:document.getElementById("regionSel").value})});
   const j = await r.json().catch(()=>({}));
   if(r.ok){ location.href = "/"; }
   else { err.textContent = j.error || T("セットアップに失敗しました"); }
+}
+function updRegionNote(){
+  const other = document.getElementById("regionSel").value === "OTHER";
+  document.getElementById("regionNote").textContent = other
+    ? T("EEWは無効です（居住地域が日本以外に設定されています）")
+    : T("EEW（緊急地震速報）は日本国内のみ有効です。日本以外を選ぶと自動的に無効になります");
+}
+function initRegionSelects(){
+  const ls = document.getElementById("langSel");
+  ls.innerHTML = I18N_LANGS.map(l=>
+    `<option value="${l}"${l===curLang()?" selected":""}>${I18N_NAMES[l]}</option>`).join("");
+  const tz = document.getElementById("tzSel");
+  if(tz && Intl.supportedValuesOf){
+    const zones = Intl.supportedValuesOf("timeZone");
+    const groups = {};
+    zones.forEach(z=>{ const g = z.includes("/")?z.split("/")[0]:"Other"; (groups[g]=groups[g]||[]).push(z); });
+    const cur = curTz();
+    let html = `<option value="">${T("デバイスのタイムゾーン（自動）")}</option>`;
+    Object.keys(groups).sort().forEach(g=>{
+      html += `<optgroup label="${g}">` + groups[g].map(z=>
+        `<option value="${z}"${z===cur?" selected":""}>${z.replace(/_/g," ")}</option>`).join("") + `</optgroup>`;
+    });
+    tz.innerHTML = html;
+  }
+  tz.addEventListener("change", e=> setTz(e.target.value));
+  document.getElementById("regionSel").addEventListener("change", updRegionNote);
+  updRegionNote();
 }
 document.getElementById("user").addEventListener("keydown", e=>{ if(e.key==="Enter") toPass(); });
 document.getElementById("pass").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
 document.getElementById("sPass2").addEventListener("keydown", e=>{ if(e.key==="Enter") doSetup(); });
 async function init(){
+  initRegionSelects();
   try{
     const j = await (await fetch("/api/auth")).json();
     document.getElementById("device").textContent = j.device || "";

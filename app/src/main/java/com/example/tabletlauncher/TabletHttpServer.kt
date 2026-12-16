@@ -131,7 +131,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             val exempt = raw == "send" || raw == "api/inbox" || raw == "login" ||
                 raw == "login.html" || raw == "i18n.js" || raw == "setup" ||
                 raw == "api/auth" || raw == "api/login" || raw == "api/setup" ||
-                raw == "api/logout"
+                raw == "api/logout" || raw == "api/lang"
             if (!authorized(session) && !exempt) {
                 return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
             }
@@ -205,6 +205,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/quake/history" -> apiQuakeHistory()
             path == "api/quake/test" && session.method == Method.POST -> apiQuakeTest()
             path == "api/quake/eewtest" && session.method == Method.POST -> apiQuakeEewTest()
+            path == "api/lang" -> apiLang(session)
             path == "api/notif" -> apiNotif(session)
             path == "api/notif/clear" && session.method == Method.POST -> apiNotifClear()
             path == "api/notif/open" && session.method == Method.POST -> apiNotifOpen()
@@ -867,7 +868,7 @@ async function send(){
             .put("id", id).put("text", text).put("at", id))
         while (inbox.size > 100) inbox.removeAt(0)
         try {
-            Quake.notify(ctx, "テキスト受信", text.take(80))
+            Quake.notify(ctx, I18n.t(ctx, "テキスト受信"), text.take(80))
         } catch (e: Exception) { }
         return json(JSONObject().put("ok", true).put("id", id))
     }
@@ -1428,6 +1429,7 @@ async function send(){
                 .put("enabled", Prefs.quakeEnabled(ctx))
                 .put("eewSound", Prefs.quakeEewSound(ctx))
                 .put("eewRegions", Prefs.quakeEewRegions(ctx))
+                .put("region", Prefs.region(ctx))
                 .put("ws", P2P.connected)
                 .put("last", Quake.lastReport ?: JSONObject.NULL)
                 .put("recent", Quake.recentReports)
@@ -1445,11 +1447,28 @@ async function send(){
         if (j.has("eewRegions")) {
             Prefs.setQuakeEewRegions(ctx, j.optString("eewRegions"))
         }
+        if (j.has("region")) {
+            Prefs.setRegion(ctx, j.optString("region"))
+        }
+        // 居住地域が日本以外の場合はEEWを強制OFF
+        if (Prefs.region(ctx) != "JP" && j.optBoolean("eewSound", false)) {
+            Prefs.setQuakeEewSound(ctx, false)
+        }
         return json(JSONObject()
             .put("ok", true)
             .put("enabled", Prefs.quakeEnabled(ctx))
             .put("eewSound", Prefs.quakeEewSound(ctx))
-            .put("eewRegions", Prefs.quakeEewRegions(ctx)))
+            .put("eewRegions", Prefs.quakeEewRegions(ctx))
+            .put("region", Prefs.region(ctx)))
+    }
+
+    private fun apiLang(session: IHTTPSession?): Response {
+        if (session != null && session.method == Method.POST) {
+            val body = String(readBody(session), utf8)
+            val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+            j.optString("lang").takeIf { it.isNotEmpty() }?.let { Prefs.setLang(ctx, it) }
+        }
+        return json(JSONObject().put("lang", Prefs.lang(ctx)))
     }
 
     private fun apiQuakeHistory(): Response {
@@ -1457,15 +1476,15 @@ async function send(){
     }
 
     private fun apiQuakeTest(): Response {
-        Quake.notify(ctx, "地震速報テスト",
-            "震度1以上の地震を検知するとこのように通知されます（テスト）")
+        Quake.notify(ctx, I18n.t(ctx, "地震速報テスト"),
+            I18n.t(ctx, "震度1以上の地震を検知するとこのように通知されます（テスト）"))
         return json(JSONObject().put("ok", true))
     }
 
     private fun apiQuakeEewTest(): Response {
-        Quake.eewNotify(ctx, "緊急地震速報 — 震度7（テスト）",
-            "テスト：対象地域のEEW発表時はこの警報＋アラーム音が鳴ります")
-        Quake.eewAlarm(ctx)
+        Quake.eewNotify(ctx, I18n.t(ctx, "緊急地震速報 — 震度7（テスト）"),
+            I18n.t(ctx, "テスト：対象地域のEEW発表時はこの警報＋アラーム音が鳴ります"))
+        if (Prefs.region(ctx) == "JP") Quake.eewAlarm(ctx)
         return json(JSONObject().put("ok", true))
     }
 
@@ -1803,6 +1822,7 @@ async function send(){
         }
         Prefs.addUser(ctx, name, pass, "admin")
         Prefs.setSetupDone(ctx, true)
+        j.optString("region").takeIf { it == "OTHER" }?.let { Prefs.setRegion(ctx, it) }
         val r = json(JSONObject().put("ok", true).put("user", name).put("role", "admin"))
         r.addHeader("Set-Cookie", newSessionCookie(name, "admin"))
         return r

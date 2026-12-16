@@ -306,25 +306,27 @@ class ServerService : Service() {
             }
             if (!quakeSeen.contains(eid)) {
                 quakeSeen.add(eid)
-                val shindo = "震度" + Quake.intensityText(maxi)
+                val shindo = I18n.intensity(this, Quake.intensityText(maxi))
                 if (isDetail) {
                     quakeDetailSent.add(eid)
                     val anm = e.optString("anm")
                     val mag = e.optString("mag")
                     val text = buildString {
-                        append("${anm}  M${mag}  最大${shindo}")
-                        if (at.isNotEmpty()) append("  ($at 発生)")
+                        append(anm).append("  M").append(mag).append("  ")
+                            .append(I18n.tf(this@ServerService, "最大{0}", shindo))
+                        if (at.isNotEmpty()) append("  ").append(I18n.tf(this@ServerService, "({0} 発生)", at))
                     }
                     Quake.record(JSONObject()
                         .put("at", at).put("anm", anm).put("mag", mag)
                         .put("maxi", Quake.intensityText(maxi)).put("ttl", ttl).put("src", "poll"))
-                    Quake.notify(this, "地震情報 — $shindo", text)
+                    Quake.notify(this, I18n.tf(this, "地震情報 — {0}", shindo), text)
                 } else {
                     Quake.record(JSONObject()
                         .put("at", at).put("anm", "").put("mag", e.optString("mag"))
                         .put("maxi", Quake.intensityText(maxi)).put("ttl", ttl).put("src", "poll"))
-                    Quake.notify(this, "地震速報 — $shindo",
-                        "${ttl} 最大$shindo を検知${if (at.isNotEmpty()) "（$at）" else ""}")
+                    val suffix = if (at.isNotEmpty()) " " + I18n.tf(this, "（{0}）", at) else ""
+                    Quake.notify(this, I18n.tf(this, "地震速報 — {0}", shindo),
+                        I18n.tf(this, "{0} 最大{1} を検知{2}", ttl, shindo, suffix))
                 }
             } else if (isDetail && !quakeDetailSent.contains(eid)) {
                 quakeDetailSent.add(eid)
@@ -333,8 +335,10 @@ class ServerService : Service() {
                 Quake.record(JSONObject()
                     .put("at", at).put("anm", anm).put("mag", mag)
                     .put("maxi", Quake.intensityText(maxi)).put("ttl", ttl).put("src", "poll"))
-                Quake.notify(this, "地震情報 — 震度" + Quake.intensityText(maxi),
-                    "${anm}  M${mag}  最大震度${Quake.intensityText(maxi)}${if (at.isNotEmpty()) "  ($at 発生)" else ""}")
+                val sh2 = I18n.intensity(this, Quake.intensityText(maxi))
+                Quake.notify(this, I18n.tf(this, "地震情報 — {0}", sh2),
+                    "${anm}  M${mag}  " + I18n.tf(this, "最大震度{0}", I18n.scaleWord(this, Quake.intensityText(maxi))) +
+                        (if (at.isNotEmpty()) "  " + I18n.tf(this, "({0} 発生)", at) else ""))
             }
         }
     }

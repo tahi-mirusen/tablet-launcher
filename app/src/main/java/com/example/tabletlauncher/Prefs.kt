@@ -34,6 +34,8 @@ object Prefs {
     private const val KEY_SCHED_DIM = "sched_dim"
     private const val KEY_USERS = "users_json"
     private const val KEY_SETUP_DONE = "setup_done"
+    private const val KEY_REGION = "region"
+    private const val KEY_UI_LANG = "ui_lang"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -247,6 +249,19 @@ object Prefs {
     fun quakeEewRegions(c: Context) = sp(c).getString(KEY_QUAKE_EEW_REGIONS, "") ?: ""
     fun setQuakeEewRegions(c: Context, v: String) {
         sp(c).edit().putString(KEY_QUAKE_EEW_REGIONS, v.take(500)).apply()
+    }
+
+    // UI言語（通知等のサーバー側文字列用。ja/en/zh/ko/ru）
+    fun lang(c: Context) = sp(c).getString(KEY_UI_LANG, "ja") ?: "ja"
+    fun setLang(c: Context, v: String) {
+        val l = if (v == "en" || v == "zh" || v == "ko" || v == "ru") v else "ja"
+        sp(c).edit().putString(KEY_UI_LANG, l).apply()
+    }
+
+    // 居住地域（"JP"=日本 / "OTHER"=日本以外。OTHERの場合EEWは無効）
+    fun region(c: Context) = sp(c).getString(KEY_REGION, "JP") ?: "JP"
+    fun setRegion(c: Context, v: String) {
+        sp(c).edit().putString(KEY_REGION, if (v == "OTHER") "OTHER" else "JP").apply()
     }
 
     // USB自動バックアップ

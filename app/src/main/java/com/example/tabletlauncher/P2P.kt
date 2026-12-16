@@ -66,7 +66,7 @@ object P2P {
         val hypo = eq.optJSONObject("hypocenter") ?: JSONObject()
         val name = hypo.optString("name", "")
         val mag = hypo.optDouble("magnitude", -1.0)
-        val shindo = "震度" + scaleText(maxScale)
+        val shindo = I18n.intensity(ctx, scaleText(maxScale))
         val at = eq.optString("time", "")
         val notifyDetail = type != "DetailScale" && type != "Foreign" && type != "Other"
         if (!notifyDetail) return
@@ -79,15 +79,19 @@ object P2P {
             append(type)
             if (name.isNotEmpty()) append("  ").append(name)
             if (mag >= 0) append("  M").append(mag)
-            append("  最大").append(shindo)
-            if (at.isNotEmpty()) append("  (").append(at).append(" 発生)")
+            append("  ").append(I18n.tf(ctx, "最大{0}", shindo))
+            if (at.isNotEmpty()) append("  ").append(I18n.tf(ctx, "({0} 発生)", at))
         }
-        val title = if (type.contains("速報")) "地震速報 — $shindo" else "地震情報 — $shindo"
+        val title = if (type.contains("速報"))
+            I18n.tf(ctx, "地震速報 — {0}", shindo)
+        else I18n.tf(ctx, "地震情報 — {0}", shindo)
         Quake.notify(ctx, title, text)
     }
 
     // 556: 緊急地震速報（警報）
     private fun handleEew(ctx: Context, msg: JSONObject) {
+        // 居住地域が日本以外の場合はEEWを無効化
+        if (Prefs.region(ctx) != "JP") return
         val issue = msg.optJSONObject("issue") ?: return
         val eventId = issue.optString("eventId")
         if (eventId.isEmpty()) return
@@ -99,7 +103,9 @@ object P2P {
         if (cancelled) {
             Quake.stopEewAlarm()
             if (remember(eewNotified, key + ":cancel")) {
-                Quake.notify(ctx, "緊急地震速報 取消", "${eq?.optJSONObject("hypocenter")?.optString("name") ?: ""} のEEWが取消されました")
+                val hypoName = eq?.optJSONObject("hypocenter")?.optString("name") ?: ""
+                Quake.notify(ctx, I18n.t(ctx, "緊急地震速報 取消"),
+                    I18n.tf(ctx, "{0} のEEWが取消されました", hypoName))
             }
             return
         }
@@ -116,13 +122,14 @@ object P2P {
         val hypo = eq.optJSONObject("hypocenter") ?: JSONObject()
         val name = hypo.optString("name", "")
         val mag = hypo.optDouble("magnitude", -1.0)
-        val shindo = "震度" + scaleText(maxTo)
+        val shindo = I18n.intensity(ctx, scaleText(maxTo))
         Quake.record(JSONObject()
             .put("at", eq.optString("arrivalTime", ""))
             .put("anm", name).put("mag", if (mag >= 0) mag else "")
             .put("maxi", scaleText(maxTo)).put("ttl", "緊急地震速報").put("src", "p2p"))
-        val eewTitle = "緊急地震速報 — $shindo"
-        val eewText = "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  最大予測$shindo"
+        val eewTitle = I18n.tf(ctx, "緊急地震速報 — {0}", shindo)
+        val eewText = "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  " +
+            I18n.tf(ctx, "最大予測{0}", shindo)
         Quake.eewNotify(ctx, eewTitle, eewText)
         if (Prefs.quakeEewSound(ctx) && Quake.eewRegionMatch(ctx, areas)) {
             Quake.eewAlarm(ctx)
@@ -136,7 +143,8 @@ object P2P {
         val cancelled = msg.optBoolean("cancelled", false)
         val areas = msg.optJSONArray("areas") ?: return
         if (cancelled || areas.length() == 0) {
-            if (cancelled) Quake.notify(ctx, "津波予報 解除", "津波予報・注意報が解除されました")
+            if (cancelled) Quake.notify(ctx, I18n.t(ctx, "津波予報 解除"),
+                I18n.t(ctx, "津波予報・注意報が解除されました"))
             return
         }
         val names = mutableListOf<String>()
@@ -152,8 +160,9 @@ object P2P {
             if (grade.contains("大津波")) major = true
         }
         if (!any || names.isEmpty()) return
-        val title = if (major) "【大津波警報】" else "津波警報・注意報"
-        Quake.notify(ctx, title, names.take(5).joinToString("、") + " ほか")
+        val title = if (major) I18n.t(ctx, "【大津波警報】") else I18n.t(ctx, "津波警報・注意報")
+        Quake.notify(ctx, title,
+            I18n.tf(ctx, "{0} ほか", names.take(5).joinToString(I18n.t(ctx, "、"))))
     }
 
     /** WebSocketに接続（切断されるまでブロック） */

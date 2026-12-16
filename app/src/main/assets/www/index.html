@@ -755,6 +755,14 @@
       </div>
       <div class="set-page" data-page="quake">
       <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">居住地域</div>
+        <select id="regionSel" onchange="saveRegion(this.value)" style="padding:4px">
+          <option value="JP">日本</option>
+          <option value="OTHER">日本以外</option>
+        </select>
+        <div class="meta" id="regionNote" style="margin-top:4px">EEW（緊急地震速報）は日本国内のみ有効です。日本以外を選ぶと自動的に無効になります</div>
+      </div>
+      <div style="margin-bottom:14px">
         <div style="font-weight:600;margin-bottom:6px">地震速報</div>
         <button class="ghost" id="quakeBtn" onclick="toggleQuake()">地震通知: 確認中...</button>
         <div id="quakeWs" class="meta" style="margin-top:4px">WebSocket: 確認中...</div>
@@ -851,7 +859,7 @@
       </div>
       <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
         <div style="font-weight:600;margin-bottom:6px">初期化</div>
-        <div class="meta" style="margin-bottom:8px">ユーザー・設定・壁紙・ショートカットなどを全て初期状態に戻します。<b>/sdcard以下の個人ファイルは削除されません。</b>実行後は初期設定画面に戻ります。</div>
+        <div class="meta" style="margin-bottom:8px"><span>ユーザー・設定・壁紙・ショートカットなどを全て初期状態に戻します。</span><b>/sdcard以下の個人ファイルは削除されません。</b><span>実行後は初期設定画面に戻ります。</span></div>
         <button class="act" style="background:#c62828;border-color:#c62828" onclick="factoryReset()">初期化する</button>
       </div>
       </div>
@@ -2128,12 +2136,12 @@ async function openAbout(){
 }
 
 async function factoryReset(){
-  if(!confirm("本当に初期化しますか？\n\nユーザー・設定・壁紙・ショートカット等が全て消え、初期設定画面に戻ります。\n/sdcard以下の個人ファイルは削除されません。")) return;
-  if(!confirm("最終確認: この操作は取り消せません。続行しますか？")) return;
+  if(!confirm(T("本当に初期化しますか？\n\nユーザー・設定・壁紙・ショートカット等が全て消え、初期設定画面に戻ります。\n/sdcard以下の個人ファイルは削除されません。"))) return;
+  if(!confirm(T("最終確認: この操作は取り消せません。続行しますか？"))) return;
   try{
     const r = await api("/api/reset", {method:"POST"});
-    if(!r.ok){ alert("初期化に失敗しました（管理者権限が必要です）"); return; }
-  }catch(e){ alert("初期化に失敗しました: "+e.message); return; }
+    if(!r.ok){ alert(T("初期化に失敗しました（管理者権限が必要です）")); return; }
+  }catch(e){ alert(T("初期化に失敗しました: ")+e.message); return; }
   try{ localStorage.clear(); }catch(e){}
   location.href = "/login?setup=1";
 }
@@ -2525,22 +2533,33 @@ async function refreshQuake(){
   try{
     const j = await (await api("/api/quake")).json();
     const b = document.getElementById("quakeBtn");
-    b.textContent = j.enabled ? "地震通知: ON（タップでOFF）" : "地震通知: OFF（タップでON）";
+    b.textContent = j.enabled ? T("地震通知: ON（タップでOFF）") : T("地震通知: OFF（タップでON）");
     b.style.color = j.enabled ? "#c62828" : "";
+    // 居住地域（日本以外ならEEW無効）
+    const isJP = (j.region || "JP") === "JP";
+    const rs = document.getElementById("regionSel");
+    if (rs && document.activeElement !== rs) rs.value = isJP ? "JP" : "OTHER";
+    const rn = document.getElementById("regionNote");
+    if (rn) rn.textContent = isJP
+      ? T("EEW（緊急地震速報）は日本国内のみ有効です。日本以外を選ぶと自動的に無効になります")
+      : T("EEWは無効です（居住地域が日本以外に設定されています）");
     const eb = document.getElementById("eewBtn");
     if (eb) {
-      eb.textContent = j.eewSound ? "EEW警報音: ON（タップでOFF）" : "EEW警報音: OFF（タップでON）";
-      eb.style.color = j.eewSound ? "#c62828" : "";
+      eb.disabled = !isJP;
+      eb.style.opacity = isJP ? "" : "0.45";
+      eb.textContent = !isJP ? T("EEW警報音: 無効（海外）")
+        : (j.eewSound ? T("EEW警報音: ON（タップでOFF）") : T("EEW警報音: OFF（タップでON）"));
+      eb.style.color = isJP && j.eewSound ? "#c62828" : "";
       const er = document.getElementById("eewRegions");
-      if (er && document.activeElement !== er) er.value = j.eewRegions || "";
+      if (er) { er.disabled = !isJP; if (document.activeElement !== er) er.value = j.eewRegions || ""; }
     }
     const l = j.last;
-    const ws = j.ws ? "WebSocket接続中" : "WebSocket未接続（ポーリング監視中）";
+    const ws = j.ws ? T("WebSocket接続中") : T("WebSocket未接続（ポーリング監視中）");
     document.getElementById("quakeWs").textContent = ws;
     if (l && l.anm !== undefined) {
-      const maxi = l.maxi ? ("震度" + l.maxi) : "";
+      const maxi = l.maxi ? (T("震度") + l.maxi) : "";
       document.getElementById("quakeLast").textContent =
-        "最終検知: " + (l.ttl || "") + " " + maxi + " " + (l.anm || "") +
+        T("最終検知: ") + (l.ttl || "") + " " + maxi + " " + (l.anm || "") +
         (l.mag ? " M" + l.mag : "") + (l.at ? " (" + fmtQakeTime(l.at) + ")" : "");
     }
   }catch(e){}
@@ -2571,6 +2590,11 @@ async function saveEewRegions(){
 }
 async function testEew(){
   await api("/api/quake/eewtest", {method:"POST"});
+}
+async function saveRegion(v){
+  await api("/api/quake", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({region: v})});
+  refreshQuake();
 }
 function openQuake(){ openWin("winQuake"); loadQuake(); }
 function openNotif(){ openWin("winNotif"); loadNotif(); }
@@ -2612,17 +2636,17 @@ function toggleQkSort(){ qkAsc = !qkAsc; loadQuake(); }
 async function loadQuake(){
   try{
     const j = await (await api("/api/quake")).json();
-    document.getElementById("qkWs").textContent =
-      j.ws ? "WebSocket: 接続中（リアルタイム監視）" : "WebSocket: 未接続（30秒ポーリング監視中）";
+    document.getElementById("qkWs").textContent = j.ws
+      ? T("WebSocket: 接続中（リアルタイム監視）") : T("WebSocket: 未接続（30秒ポーリング監視中）");
     const b = document.getElementById("qkBtn");
-    b.textContent = j.enabled ? "地震通知: ON（タップでOFF）" : "地震通知: OFF（タップでON）";
+    b.textContent = j.enabled ? T("地震通知: ON（タップでOFF）") : T("地震通知: OFF（タップでON）");
     b.style.color = j.enabled ? "#c62828" : "";
     const l = j.last;
     document.getElementById("qkLast").textContent =
       (l && l.anm !== undefined)
-        ? "最終検知: " + (l.ttl||"") + " " + (l.maxi?("震度"+l.maxi):"") + " " + (l.anm||"") +
+        ? T("最終検知: ") + (l.ttl||"") + " " + (l.maxi?T("震度")+l.maxi:"") + " " + (l.anm||"") +
           (l.mag ? " M"+l.mag : "") + (l.at ? " ("+fmtQakeTime(l.at)+")" : "")
-        : "最終検知: -";
+        : T("最終検知: -");
     let rec = (j.recent || []).slice();
     try{
       const hj = await (await api("/api/quake/history")).json();
@@ -2630,7 +2654,7 @@ async function loadQuake(){
     }catch(e){}
     rec.sort((a,b)=>fmtQakeTime(a.at).localeCompare(fmtQakeTime(b.at)));
     if(!qkAsc) rec.reverse();
-    document.getElementById("qkSortBtn").textContent = qkAsc ? "古い順" : "新しい順";
+    document.getElementById("qkSortBtn").textContent = qkAsc ? T("古い順") : T("新しい順");
     document.getElementById("qkRecent").innerHTML = rec.map(r=>{
       const sh = r.maxi ? "震度"+esc(String(r.maxi)) : "";
       const mg = (r.mag !== "" && r.mag != null) ? " M"+esc(String(r.mag)) : "";

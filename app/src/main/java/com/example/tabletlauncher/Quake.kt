@@ -80,12 +80,12 @@ object Quake {
     fun ensureChannel(ctx: Context) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
-                CHANNEL_ID, "地震速報", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "震度1以上の地震を検知したときに通知" }
+                CHANNEL_ID, I18n.t(ctx, "地震速報"), NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = I18n.t(ctx, "震度1以上の地震を検知したときに通知") }
             ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
             val eew = NotificationChannel(
-                CHANNEL_EEW, "緊急地震速報", NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "EEW発表時の警報" }
+                CHANNEL_EEW, I18n.t(ctx, "緊急地震速報"), NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = I18n.t(ctx, "EEW発表時の警報") }
             ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(eew)
         }
     }

@@ -30,8 +30,8 @@ object Battery {
     fun ensureChannel(ctx: Context) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
-                CHANNEL_ID, "バッテリー", NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "充電量のお知らせ" }
+                CHANNEL_ID, I18n.t(ctx, "バッテリー"), NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = I18n.t(ctx, "充電量のお知らせ") }
             ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
     }
@@ -44,8 +44,8 @@ object Battery {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
-            .setContentTitle("バッテリー ${level}%")
-            .setContentText("充電上限の目安に達しました。充電器を抜くことをおすすめします")
+            .setContentTitle(I18n.tf(ctx, "バッテリー {0}%", level))
+            .setContentText(I18n.t(ctx, "充電上限の目安に達しました。充電器を抜くことをおすすめします"))
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setContentIntent(pi)
             .setAutoCancel(true)

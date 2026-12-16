@@ -353,6 +353,22 @@ const STR = {
 "セットアップに失敗しました":["Setup failed","设置失败","설정에 실패했습니다","Настройка не удалась"],
 "ユーザー名とパスワードを入力してください":["Please enter username and password","请输入用户名和密码","사용자 이름과 비밀번호를 입력하세요","Введите имя пользователя и пароль"],
 "言語 / Language":["言語 / Language","语言 / Language","언어 / Language","Язык / Language"],
+"居住地域":["Region","地区","거주 지역","Регион проживания"],
+"日本":["Japan","日本","일본","Япония"],
+"日本以外":["Outside Japan","日本以外","일본 이외","Вне Японии"],
+"日本以外（EEW無効）":["Outside Japan (EEW disabled)","日本以外（EEW无效）","일본 이외(EEW 비활성)","Вне Японии (EEW отключено)"],
+"EEW（緊急地震速報）は日本国内のみ有効です。日本以外を選ぶと自動的に無効になります":["EEW (earthquake early warning) is only available in Japan. Selecting outside Japan disables it automatically.","EEW（紧急地震速报）仅在日本国内有效。选择日本以外将自动禁用。","EEW(긴급 지진 속보)는 일본 국내에서만 유효합니다. 일본 이외를 선택하면 자동으로 비활성화됩니다.","EEW (экстренное оповещение о землетрясении) доступно только в Японии. При выборе другой страны оно отключается автоматически."],
+"EEWは無効です（居住地域が日本以外に設定されています）":["EEW is disabled (region is set outside Japan)","EEW已禁用（居住地区设置为日本以外）","EEW가 비활성화되었습니다(거주 지역이 일본 이외로 설정됨)","EEW отключено (регион проживания — вне Японии)"],
+"EEW警報音: 無効（海外）":["EEW alarm: disabled (overseas)","EEW警报音：无效（海外）","EEW 경보음: 비활성(해외)","EEW-сигнал: отключено (за рубежом)"],
+"地震通知: ON（タップでOFF）":["Quake alerts: ON (tap for OFF)","地震通知：ON（点击关闭）","지진 알림: ON(탭하여 끄기)","Оповещения о землетрясениях: ВКЛ (нажмите для выкл.)"],
+"地震通知: OFF（タップでON）":["Quake alerts: OFF (tap for ON)","地震通知：OFF（点击开启）","지진 알림: OFF(탭하여 켜기)","Оповещения о землетрясениях: ВЫКЛ (нажмите для вкл.)"],
+"EEW警報音: ON（タップでOFF）":["EEW alarm: ON (tap for OFF)","EEW警报音：ON（点击关闭）","EEW 경보음: ON(탭하여 끄기)","EEW-сигнал: ВКЛ (нажмите для выкл.)"],
+"EEW警報音: OFF（タップでON）":["EEW alarm: OFF (tap for ON)","EEW警报音：OFF（点击开启）","EEW 경보음: OFF(탭하여 켜기)","EEW-сигнал: ВЫКЛ (нажмите для вкл.)"],
+"WebSocket: 接続中（リアルタイム監視）":["WebSocket: connected (real-time)","WebSocket：已连接（实时监测）","WebSocket: 연결됨(실시간 감시)","WebSocket: подключено (в реальном времени)"],
+"WebSocket: 未接続（30秒ポーリング監視中）":["WebSocket: disconnected (30s polling)","WebSocket：未连接（30秒轮询监测中）","WebSocket: 미연결(30초 폴링 감시 중)","WebSocket: отключено (опрос каждые 30 с)"],
+"WebSocket接続中":["WebSocket connected","WebSocket已连接","WebSocket 연결됨","WebSocket подключён"],
+"WebSocket未接続（ポーリング監視中）":["WebSocket disconnected (polling)","WebSocket未连接（轮询监测中）","WebSocket 미연결(폴링 감시 중)","WebSocket отключён (опрос)"],
+"最終検知: ":["Last detected: ","最后检测：","마지막 검지: ","Последнее обнаружение: "],
 };
 
 function curLang(){
@@ -410,9 +426,16 @@ function applyI18n(root){
   if(document.title && STR[document.title]) document.title = T(document.title);
 }
 
-/* 言語切替（このブラウザのみ） */
+/* 言語切替（このブラウザのみ＋サーバー側通知言語も同期） */
+function syncLang(){
+  try{
+    fetch("/api/lang",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({lang:curLang()})}).catch(()=>{});
+  }catch(e){}
+}
 function setLang(l){
   try{ localStorage.setItem("sevtabos_lang", l); }catch(e){}
+  syncLang();
   location.reload();
 }
 
@@ -462,6 +485,7 @@ function initRegionUI(){
 }
 
 document.addEventListener("DOMContentLoaded", ()=>{
+  syncLang();
   applyI18n();
   initRegionUI();
   /* JSで後から挿入される要素も自動翻訳（MutationObserver・バッチ処理） */
