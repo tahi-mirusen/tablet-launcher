@@ -101,6 +101,24 @@ class MainActivity : AppCompatActivity() {
         tvClock = findViewById(R.id.tv_clock)
         btnServer = findViewById(R.id.btn_server)
 
+        if (Prefs.setupDone(this)) {
+            initDesktop()
+        } else {
+            showSetupBlock()
+        }
+
+        handler.post(monitorTick)
+        applyCompactUi()
+    }
+
+    private var desktopReady = false
+    private var setupOverlay: View? = null
+
+    /** 初期設定完了後の通常UI初期化（1回だけ実行） */
+    private fun initDesktop() {
+        if (desktopReady) return
+        desktopReady = true
+
         FileOps.applyRoot(this)
         requestPermissions()
         maybePromptBatteryOptimization()
@@ -126,9 +144,93 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_desktop).setOnClickListener { closeAllWindows() }
         btnServer.setOnClickListener { restartServer() }
         findViewById<Button>(R.id.btn_auth).setOnClickListener { showAuthDialog() }
+    }
 
-        handler.post(monitorTick)
-        applyCompactUi()
+    /** 初期設定が完了するまで全面ブロック画面を表示 */
+    private fun showSetupBlock() {
+        val ctx = this
+        val url = "http://${localIp()}:${Prefs.serverPort(this)}/setup?via=site"
+
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(0xFF0A1128.toInt())
+            setPadding(48, 48, 48, 48)
+        }
+        // ロゴ
+        val logo = TextView(ctx).apply {
+            text = "S"
+            textSize = 44f
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            val sz = (110 * resources.displayMetrics.density).roundToInt()
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 22f * resources.displayMetrics.density
+                setColors(intArrayOf(0xFF42A5F5.toInt(), 0xFF1565C0.toInt()))
+                orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+            }
+            layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+            }
+        }
+        val title = TextView(ctx).apply {
+            text = I18n.t(ctx, "初期セットアップが必要です")
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, 28, 0, 12)
+        }
+        val msg = TextView(ctx).apply {
+            text = I18n.t(ctx, "このSevTabOSデバイスはまだセットアップされていません。") + "\n" +
+                I18n.t(ctx, "セットアップは公式サイトの手順に従って行います。")
+            textSize = 14f
+            setTextColor(0xFFB0BEC5.toInt())
+            gravity = android.view.Gravity.CENTER
+            setLineSpacing(0f, 1.5f)
+        }
+        val urlView = TextView(ctx).apply {
+            text = url
+            textSize = 13f
+            setTextColor(0xFF64B5F6.toInt())
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, 20, 0, 20)
+        }
+        val btn = Button(ctx).apply {
+            text = I18n.t(ctx, "セットアップを開始")
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            isAllCaps = false
+            val pad = (14 * resources.displayMetrics.density).roundToInt()
+            setPadding(pad, pad, pad, pad)
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (e: Exception) { }
+            }
+        }
+        root.addView(logo); root.addView(title); root.addView(msg)
+        root.addView(urlView); root.addView(btn)
+
+        setupOverlay = root
+        addContentView(root, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT))
+
+        // サーバー経由でセットアップが完了したら自動で解除
+        val watcher = object : Runnable {
+            override fun run() {
+                if (Prefs.setupDone(ctx)) {
+                    setupOverlay?.let { v ->
+                        (v.parent as? android.view.ViewGroup)?.removeView(v)
+                    }
+                    setupOverlay = null
+                    initDesktop()
+                } else {
+                    handler.postDelayed(this, 2000)
+                }
+            }
+        }
+        handler.postDelayed(watcher, 2000)
     }
 
     override fun onResume() {

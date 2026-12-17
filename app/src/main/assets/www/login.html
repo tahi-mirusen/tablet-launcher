@@ -32,12 +32,12 @@
   .brand .d { font-size:12px; color:#616161; }
   h1 { font-size:20px; font-weight:600; color:#1b1b1b; margin:0 0 18px; }
   label { display:block; font-size:13px; color:#424242; margin:14px 0 5px; }
-  input {
+  input, select {
     width:100%; padding:10px 12px; font-size:15px;
     border:1px solid #8a8886; border-radius:4px; outline:none;
-    font-family:inherit;
+    font-family:inherit; background:#fff;
   }
-  input:focus { border-color:#0067C0; box-shadow:0 0 0 1px #0067C0; }
+  input:focus, select:focus { border-color:#0067C0; box-shadow:0 0 0 1px #0067C0; }
   .next-btn, .signin-btn {
     width:100%; margin-top:22px; padding:11px;
     font-size:15px; font-weight:600; color:#fff;
@@ -60,10 +60,70 @@
   .who .sub { font-size:12px; color:#616161; }
   .setup-note { font-size:12px; color:#616161; margin-top:16px; line-height:1.6; }
   .hidden { display:none !important; }
+
+  /* ===== fullscreen setup wizard ===== */
+  .wizard {
+    position:fixed; inset:0; z-index:20;
+    display:flex; flex-direction:column;
+    background:
+      radial-gradient(900px 500px at 15% -5%, rgba(66,165,245,.28), transparent 60%),
+      radial-gradient(900px 600px at 90% 15%, rgba(57,73,171,.4), transparent 60%),
+      linear-gradient(180deg,#0a1f4d,#0a1128);
+  }
+  .w-top {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 32px;
+  }
+  .w-top .brand .t { color:#fff; }
+  .w-top .brand .d { color:rgba(255,255,255,.6); }
+  .w-top .logo { width:34px; height:34px; font-size:18px; border-radius:8px; }
+  .w-dots { display:flex; gap:8px; }
+  .w-dots span {
+    width:26px; height:4px; border-radius:2px;
+    background:rgba(255,255,255,.25);
+  }
+  .w-dots span.on { background:#42A5F5; }
+  .w-body {
+    flex:1; display:flex; align-items:center; justify-content:center;
+    padding:16px 24px 32px; overflow:auto;
+  }
+  .w-panel {
+    width:100%; max-width:560px;
+    background:#fff; border-radius:12px;
+    padding:40px 44px 32px;
+    box-shadow:0 16px 48px rgba(0,0,0,.3);
+  }
+  .w-panel h1 { font-size:24px; margin-bottom:8px; }
+  .w-lead { font-size:14px; color:#616161; margin:0 0 8px; line-height:1.6; }
+  .w-nav { display:flex; gap:12px; margin-top:26px; }
+  .w-nav .next-btn, .w-nav .signin-btn { margin-top:0; flex:1; }
+  .w-back {
+    flex:0 0 auto; padding:11px 22px;
+    font-size:15px; font-weight:600; color:#424242;
+    background:transparent; border:1px solid #c8c6c4; border-radius:4px;
+    cursor:pointer; font-family:inherit;
+  }
+  .w-back:hover { background:#f0f0f0; }
+  .lang-grid { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+  .lang-item {
+    display:flex; align-items:center; gap:12px;
+    padding:12px 16px; border:1px solid #c8c6c4; border-radius:6px;
+    cursor:pointer; font-size:15px; color:#1b1b1b; background:#fff;
+    font-family:inherit; text-align:left; width:100%;
+  }
+  .lang-item:hover { border-color:#0067C0; background:#f5f9ff; }
+  .lang-item.sel { border-color:#0067C0; background:#e8f1fb; box-shadow:0 0 0 1px #0067C0; }
+  .lang-item .flag { font-size:20px; width:28px; text-align:center; }
+  @media (max-width:560px){
+    .w-panel { padding:28px 22px 24px; }
+    .w-top { padding:14px 18px; }
+  }
 </style>
 </head>
 <body>
-<div class="card">
+
+<!-- ===== サインインカード ===== -->
+<div class="card" id="signinCard">
   <div class="brand">
     <div class="logo">S</div>
     <div>
@@ -114,49 +174,145 @@
     <a class="signin-btn" style="display:block;text-decoration:none;line-height:44px"
        href="https://tahi-mirusen.github.io/tablet-launcher/setup.html" target="_blank">公式サイトのセットアップページを開く</a>
   </div>
-
-  <!-- 初期設定: ウェルカム -->
-  <div id="setupWelcome" class="hidden" style="text-align:center">
-    <h1 data-i18n="SevTabOS へようこそ">SevTabOS へようこそ</h1>
-    <p class="setup-note" style="text-align:left;margin:0 0 8px">
-      <span data-i18n="初期設定を行います。">初期設定を行います。</span><br>
-      <span data-i18n="・管理者アカウントの作成">・管理者アカウントの作成</span><br>
-      <span data-i18n="・追加ユーザーは後から設定画面で作成できます">・追加ユーザーは後から設定画面で作成できます</span><br>
-      <span data-i18n="/sdcard以下のファイルはそのまま残ります">/sdcard以下のファイルはそのまま残ります</span>
-    </p>
-    <button class="next-btn" onclick="show('setupAccount')">次へ</button>
-  </div>
-
-  <!-- 初期設定: アカウント作成 -->
-  <div id="setupAccount" class="hidden">
-    <h1>アカウントの作成</h1>
-    <label for="sUser">ユーザー名</label>
-    <input id="sUser" type="text" autocomplete="username">
-    <label for="sPass">パスワード（4文字以上）</label>
-    <input id="sPass" type="password" autocomplete="new-password">
-    <label for="sPass2">パスワード（確認）</label>
-    <input id="sPass2" type="password" autocomplete="new-password">
-    <label for="tzSel">タイムゾーン</label>
-    <select id="tzSel" style="width:100%;padding:10px 12px;font-size:14px;border:1px solid #8a8886;border-radius:4px;margin-top:4px;font-family:inherit"></select>
-    <label for="regionSel">居住地域</label>
-    <select id="regionSel" style="width:100%;padding:10px 12px;font-size:14px;border:1px solid #8a8886;border-radius:4px;margin-top:4px;font-family:inherit">
-      <option value="JP">日本</option>
-      <option value="OTHER">日本以外（EEW無効）</option>
-    </select>
-    <div class="setup-note" id="regionNote" style="margin-top:6px">EEW（緊急地震速報）は日本国内のみ有効です</div>
-    <button class="signin-btn" onclick="doSetup()">作成して完了</button>
-    <div class="err" id="err3"></div>
-    <div class="links"><a onclick="show('setupWelcome')">← 戻る</a></div>
-  </div>
-
 </div>
+
+<!-- ===== 初期設定ウィザード（全画面） ===== -->
+<div class="wizard hidden" id="wizard">
+  <div class="w-top">
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <div class="t">SevTabOS</div>
+        <div class="d" id="wDevice"></div>
+      </div>
+    </div>
+    <div class="w-dots" id="wDots"><span></span><span></span><span></span><span></span></div>
+  </div>
+  <div class="w-body">
+    <div class="w-panel">
+
+      <!-- Step 0: ようこそ -->
+      <div class="wstep" data-step="0">
+        <h1 data-i18n="SevTabOS へようこそ">SevTabOS へようこそ</h1>
+        <p class="w-lead" data-i18n="初期設定を行います。">初期設定を行います。</p>
+        <ul class="setup-note" style="margin:0 0 8px;padding-left:20px">
+          <li data-i18n="言語・タイムゾーンの選択">言語・タイムゾーンの選択</li>
+          <li data-i18n="・管理者アカウントの作成">・管理者アカウントの作成</li>
+          <li data-i18n="・追加ユーザーは後から設定画面で作成できます">・追加ユーザーは後から設定画面で作成できます</li>
+          <li data-i18n="/sdcard以下のファイルはそのまま残ります">/sdcard以下のファイルはそのまま残ります</li>
+        </ul>
+        <div class="w-nav"><button class="next-btn" onclick="wizNext()" data-i18n="次へ">次へ</button></div>
+      </div>
+
+      <!-- Step 1: 言語 -->
+      <div class="wstep hidden" data-step="1">
+        <h1 data-i18n="言語を選択">言語を選択</h1>
+        <p class="w-lead" data-i18n="表示言語を選んでください。あとから設定で変更できます。">表示言語を選んでください。あとから設定で変更できます。</p>
+        <div class="lang-grid" id="langGrid"></div>
+        <div class="w-nav">
+          <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
+          <button class="next-btn" onclick="wizNext()" data-i18n="次へ">次へ</button>
+        </div>
+      </div>
+
+      <!-- Step 2: アカウント作成 -->
+      <div class="wstep hidden" data-step="2">
+        <h1 data-i18n="アカウントの作成">アカウントの作成</h1>
+        <p class="w-lead" data-i18n="最初のユーザー（管理者）を作成します。">最初のユーザー（管理者）を作成します。</p>
+        <label for="sUser" data-i18n="ユーザー名">ユーザー名</label>
+        <input id="sUser" type="text" autocomplete="username">
+        <div class="w-nav">
+          <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
+          <button class="next-btn" onclick="wizNext()" data-i18n="次へ">次へ</button>
+        </div>
+        <div class="err" id="errWiz"></div>
+      </div>
+
+      <!-- Step 3: パスワード設定 -->
+      <div class="wstep hidden" data-step="3">
+        <h1 data-i18n="パスワード設定">パスワード設定</h1>
+        <p class="w-lead"><span id="wUserName"></span> <span data-i18n="のパスワードを設定してください。">のパスワードを設定してください。</span></p>
+        <label for="sPass" data-i18n="パスワード（4文字以上）">パスワード（4文字以上）</label>
+        <input id="sPass" type="password" autocomplete="new-password">
+        <label for="sPass2" data-i18n="パスワード（確認）">パスワード（確認）</label>
+        <input id="sPass2" type="password" autocomplete="new-password">
+        <div class="w-nav">
+          <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
+          <button class="next-btn" onclick="wizNext()" data-i18n="次へ">次へ</button>
+        </div>
+        <div class="err" id="errWiz2"></div>
+      </div>
+
+      <!-- Step 4: タイムゾーン・地域 -->
+      <div class="wstep hidden" data-step="4">
+        <h1 data-i18n="タイムゾーンと地域">タイムゾーンと地域</h1>
+        <label for="tzSel" data-i18n="タイムゾーン">タイムゾーン</label>
+        <select id="tzSel"></select>
+        <label for="regionSel" data-i18n="居住地域">居住地域</label>
+        <select id="regionSel">
+          <option value="JP">日本</option>
+          <option value="OTHER">日本以外（EEW無効）</option>
+        </select>
+        <div class="setup-note" id="regionNote" style="margin-top:6px">EEW（緊急地震速報）は日本国内のみ有効です</div>
+        <div class="w-nav">
+          <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
+          <button class="signin-btn" onclick="doSetup()" data-i18n="作成して完了">作成して完了</button>
+        </div>
+        <div class="err" id="errWiz3"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
 <script src="i18n.js"></script>
 <script>
 let USERS = [];
+let wizIdx = 0;
+const WIZ_KEY = "sevtabos_wiz_step";
+
 function show(id){
-  ["stepUser","stepPass","setupGate","setupWelcome","setupAccount"].forEach(s=>
+  ["stepUser","stepPass","setupGate"].forEach(s=>
     document.getElementById(s).classList.toggle("hidden", s!==id));
+  document.getElementById("signinCard").classList.remove("hidden");
+  document.getElementById("wizard").classList.add("hidden");
 }
+function showWizard(){
+  document.getElementById("signinCard").classList.add("hidden");
+  document.getElementById("wizard").classList.remove("hidden");
+  try{ wizIdx = parseInt(sessionStorage.getItem(WIZ_KEY)||"0")||0; }catch(e){ wizIdx = 0; }
+  if(wizIdx<0||wizIdx>4) wizIdx = 0;
+  renderWiz();
+}
+function renderWiz(){
+  document.querySelectorAll(".wstep").forEach(el=>
+    el.classList.toggle("hidden", +el.dataset.step !== wizIdx));
+  document.querySelectorAll("#wDots span").forEach((el,i)=>
+    el.classList.toggle("on", i===wizIdx));
+  try{ sessionStorage.setItem(WIZ_KEY, String(wizIdx)); }catch(e){}
+  if(wizIdx===2) document.getElementById("sUser").focus();
+  if(wizIdx===3){
+    document.getElementById("wUserName").textContent = document.getElementById("sUser").value.trim();
+    document.getElementById("sPass").focus();
+  }
+}
+function wizNext(){
+  const err = ["","","errWiz","errWiz2","errWiz3"];
+  if(wizIdx===2 && !document.getElementById("sUser").value.trim()){
+    document.getElementById("errWiz").textContent = T("ユーザー名を入力してください"); return;
+  }
+  if(wizIdx===3){
+    const p1 = document.getElementById("sPass").value;
+    if(p1.length < 4){ document.getElementById("errWiz2").textContent = T("パスワードは4文字以上で入力してください"); return; }
+    if(p1 !== document.getElementById("sPass2").value){
+      document.getElementById("errWiz2").textContent = T("パスワードが一致しません"); return;
+    }
+  }
+  if(err[wizIdx]) document.getElementById(err[wizIdx]).textContent = "";
+  if(wizIdx<4){ wizIdx++; renderWiz(); }
+}
+function wizBack(){ if(wizIdx>0){ wizIdx--; renderWiz(); } }
+
 function toPass(){
   const u = document.getElementById("user").value.trim();
   const err = document.getElementById("err1");
@@ -186,18 +342,15 @@ async function doLogin(){
   else { err.textContent = T("パスワードが正しくありません"); }
 }
 async function doSetup(){
-  const err = document.getElementById("err3");
+  const err = document.getElementById("errWiz3");
   err.textContent = "";
   const p1 = document.getElementById("sPass").value;
-  if(p1 !== document.getElementById("sPass2").value){
-    err.textContent = T("パスワードが一致しません"); return;
-  }
   const r = await fetch("/api/setup", {method:"POST",
     headers:{"Content-Type":"application/json"},
     body: JSON.stringify({user:document.getElementById("sUser").value,
       pass:p1, region:document.getElementById("regionSel").value})});
   const j = await r.json().catch(()=>({}));
-  if(r.ok){ location.href = "/"; }
+  if(r.ok){ try{sessionStorage.removeItem(WIZ_KEY);}catch(e){} location.href = "/"; }
   else { err.textContent = j.error || T("セットアップに失敗しました"); }
 }
 function updRegionNote(){
@@ -210,6 +363,26 @@ function initRegionSelects(){
   const ls = document.getElementById("langSel");
   ls.innerHTML = I18N_LANGS.map(l=>
     `<option value="${l}"${l===curLang()?" selected":""}>${I18N_NAMES[l]}</option>`).join("");
+  // ウィザードの言語選択（ネイティブ名の大きなボタン）
+  const grid = document.getElementById("langGrid");
+  if(grid){
+    const flags = {ja:"🇯🇵",en:"🇺🇸",zh:"🇨🇳",ko:"🇰🇷",ru:"🇷🇺"};
+    grid.innerHTML = I18N_LANGS.map(l=>
+      `<button type="button" class="lang-item${l===curLang()?" sel":""}" data-lang="${l}">
+        <span class="flag">${flags[l]||""}</span><span>${I18N_NAMES[l]}</span>
+      </button>`).join("");
+    grid.querySelectorAll(".lang-item").forEach(b=>
+      b.addEventListener("click", ()=>{
+        grid.querySelectorAll(".lang-item").forEach(x=>x.classList.remove("sel"));
+        b.classList.add("sel");
+        const l = b.dataset.lang;
+        if(l !== curLang()){
+          try{ localStorage.setItem("sevtabos_lang", l); }catch(e){}
+          syncLang();
+          location.reload();
+        }
+      }));
+  }
   const tz = document.getElementById("tzSel");
   if(tz && Intl.supportedValuesOf){
     const zones = Intl.supportedValuesOf("timeZone");
@@ -223,7 +396,7 @@ function initRegionSelects(){
     });
     tz.innerHTML = html;
   }
-  tz.addEventListener("change", e=> setTz(e.target.value));
+  if(tz) tz.addEventListener("change", e=> setTz(e.target.value));
   document.getElementById("regionSel").addEventListener("change", updRegionNote);
   updRegionNote();
 }
@@ -235,19 +408,21 @@ async function init(){
   try{
     const j = await (await fetch("/api/auth")).json();
     document.getElementById("device").textContent = j.device || "";
+    document.getElementById("wDevice").textContent = j.device || "";
     if(j.user){ location.href = "/"; return; }
     USERS = j.users || [];
     const dl = document.getElementById("userList");
     USERS.forEach(n=>{ const o=document.createElement("option"); o.value=n; dl.appendChild(o); });
     if(!j.setupDone){
       // セットアップウィザードは公式サイト経由の /setup でのみ表示
-      if(location.pathname === "/setup"){ show("setupWelcome"); }
+      if(location.pathname === "/setup"){ showWizard(); }
       else { show("setupGate"); }
       return;
     }
     show("stepUser");
   }catch(e){
     document.getElementById("device").textContent = T("サーバーに接続できません");
+    document.getElementById("wDevice").textContent = T("サーバーに接続できません");
   }
 }
 init();
