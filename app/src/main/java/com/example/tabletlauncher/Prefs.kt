@@ -36,6 +36,9 @@ object Prefs {
     private const val KEY_SETUP_DONE = "setup_done"
     private const val KEY_REGION = "region"
     private const val KEY_UI_LANG = "ui_lang"
+    private const val KEY_COLLECT_ENABLED = "collect_enabled"
+    private const val KEY_COLLECT_URL = "collect_url"
+    private const val KEY_COLLECT_SEC = "collect_sec"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -352,6 +355,20 @@ object Prefs {
     fun batteryAlertLevel(c: Context) = sp(c).getInt(KEY_BATT_ALERT, 0)
     fun setBatteryAlertLevel(c: Context, v: Int) {
         sp(c).edit().putInt(KEY_BATT_ALERT, v).apply()
+    }
+
+    // データ収集（匿名メトリクス/センサー/イベント → JSONL → 任意URLへアップロード）
+    fun collectEnabled(c: Context) = sp(c).getBoolean(KEY_COLLECT_ENABLED, false)
+    fun setCollectEnabled(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_COLLECT_ENABLED, v).apply()
+    }
+    fun collectUrl(c: Context) = sp(c).getString(KEY_COLLECT_URL, "") ?: ""
+    fun setCollectUrl(c: Context, v: String) {
+        sp(c).edit().putString(KEY_COLLECT_URL, v.trim().take(500)).apply()
+    }
+    fun collectSec(c: Context) = sp(c).getInt(KEY_COLLECT_SEC, 60)
+    fun setCollectSec(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_COLLECT_SEC, v.coerceIn(15, 3600)).apply()
     }
 
     // 省電力モード（CPUガバナー powersave/interactive）

@@ -403,6 +403,26 @@ const STR = {
 "別の端末で google.com/device を開き、下のコードを入力してください。":["Open google.com/device on another device and enter the code below.","请在其他设备上打开 google.com/device 并输入以下代码。","다른 기기에서 google.com/device를 열고 아래 코드를 입력하세요.","Откройте google.com/device на другом устройстве и введите код ниже."],
 "認証を待っています…":["Waiting for authorization…","等待授权…","인증 대기 중…","Ожидание авторизации…"],
 "または":["or","或","또는","или"],
+
+/* ===== data collector ===== */
+"📊 データ収集":["📊 Data Collection","📊 数据收集","📊 데이터 수집","📊 Сбор данных"],
+"データ収集":["Data Collection","数据收集","데이터 수집","Сбор данных"],
+"収集: 確認中...":["Collecting: checking...","收集：检查中...","수집: 확인 중...","Сбор: проверка..."],
+"収集: ON（タップでOFF）":["Collecting: ON (tap for OFF)","收集：ON（点击关闭）","수집: ON(탭하여 끄기)","Сбор: ВКЛ (нажмите для выкл.)"],
+"収集: OFF（タップでON）":["Collecting: OFF (tap for ON)","收集：OFF（点击开启）","수집: OFF(탭하여 켜기)","Сбор: ВЫКЛ (нажмите для вкл.)"],
+"メトリクス（電池・CPU・メモリ・ネットワーク）・加速度センサー・地震/通知/アプリ起動イベントを匿名で記録します。ユーザー名・ファイル名・通知本文など個人が特定できる情報は収集しません":["Records metrics (battery, CPU, memory, network), accelerometer, and quake/notification/app-launch events anonymously. No personally identifiable info such as usernames, file names, or notification text is collected.","匿名记录指标（电池、CPU、内存、网络）、加速度传感器以及地震/通知/应用启动事件。不收集用户名、文件名、通知正文等可识别个人的信息。","배터리·CPU·메모리·네트워크 등 메트릭, 가속도 센서, 지진/알림/앱 실행 이벤트를 익명으로 기록합니다. 사용자명·파일명·알림 본문 등 개인을 식별할 수 있는 정보는 수집하지 않습니다.","Анонимно записывает метрики (батарея, CPU, память, сеть), акселерометр и события (землетрясения/уведомления/запуск приложений). Личные данные — имена пользователей, имена файлов, текст уведомлений — не собираются."],
+"記録間隔":["Interval","记录间隔","기록 간격","Интервал"],
+"秒":["sec","秒","초","с"],
+"送信先URL（空欄=このタブレット内のみに保存）":["Destination URL (blank = keep on this tablet only)","发送目标URL（留空=仅保存在此平板）","전송 대상 URL(비우면 이 태블릿에만 저장)","URL назначения (пусто = хранить только на планшете)"],
+"今すぐ送信":["Send now","立即发送","지금 전송","Отправить сейчас"],
+"今すぐ記録":["Record now","立即记录","지금 기록","Записать сейчас"],
+"全削除":["Delete all","全部删除","전체 삭제","Удалить всё"],
+"ファイル: ":["Files: ","文件：","파일: ","Файлы: "],
+"送信中...":["Sending...","发送中...","전송 중...","Отправка..."],
+"最終送信: ":["Last sent: ","最后发送：","마지막 전송: ","Последняя отправка: "],
+"保存しました":["Saved","已保存","저장했습니다","Сохранено"],
+"収集データを全て削除しますか？":["Delete all collected data?","删除所有收集的数据？","수집된 데이터를 모두 삭제하시겠습니까?","Удалить все собранные данные?"],
+"送信先にはPCで tools/collector_receiver.py を起動し、そのURLを入力してください。データはJSONL形式で日別ファイルに保存されます（30日で自動削除）":["Run tools/collector_receiver.py on your PC and enter its URL as the destination. Data is saved as daily JSONL files (auto-deleted after 30 days).","在PC上运行 tools/collector_receiver.py 并输入其URL作为发送目标。数据以JSONL格式按日保存（30天后自动删除）。","PC에서 tools/collector_receiver.py를 실행하고 해당 URL을 입력하세요. 데이터는 JSONL 형식으로 날짜별 파일에 저장됩니다(30일 후 자동 삭제).","Запустите tools/collector_receiver.py на ПК и укажите его URL. Данные сохраняются в JSONL-файлы по дням (автоудаление через 30 дней)."],
 };
 
 function curLang(){

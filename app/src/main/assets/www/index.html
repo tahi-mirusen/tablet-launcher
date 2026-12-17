@@ -656,6 +656,7 @@
           <div class="set-nav-title">設定</div>
           <button class="set-nav-btn active" data-sp="general">🖥 一般</button>
           <button class="set-nav-btn" data-sp="system">⚡ システム</button>
+          <button class="set-nav-btn" data-sp="collector">📊 データ収集</button>
           <button class="set-nav-btn" data-sp="quake">🌊 地震・通知</button>
           <button class="set-nav-btn" data-sp="personal">🎨 パーソナライズ</button>
           <button class="set-nav-btn" data-sp="account">👤 アカウント</button>
@@ -752,6 +753,32 @@
         </div>
         <div id="backupInfo" class="meta" style="margin-top:4px">USB: 確認中... / 最終実行: -</div>
         <div class="meta" style="margin-top:4px">USBメモリ（/storage/XXXX-XXXX）が挿さっている時だけ動作。コピーは差分（新規・更新ファイルのみ）。フォルダ構造を維持してコピーします</div>
+      </div>
+      </div>
+      <div class="set-page" data-page="collector">
+      <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">データ収集</div>
+        <button class="ghost" id="collectBtn" onclick="toggleCollector()">収集: 確認中...</button>
+        <div class="meta" style="margin-top:4px">メトリクス（電池・CPU・メモリ・ネットワーク）・加速度センサー・地震/通知/アプリ起動イベントを匿名で記録します。ユーザー名・ファイル名・通知本文など個人が特定できる情報は収集しません</div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap">
+          <span class="meta">記録間隔</span>
+          <input id="collectSec" type="number" min="15" max="3600" style="width:80px;padding:4px">
+          <span class="meta">秒</span>
+        </div>
+        <div style="margin-top:6px">
+          <label class="meta">送信先URL（空欄=このタブレット内のみに保存）</label><br>
+          <input id="collectUrl" type="text" placeholder="http://192.168.x.x:8790" style="width:100%;margin-top:4px;padding:4px">
+        </div>
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+          <button class="act" onclick="saveCollector()">保存</button>
+          <button class="ghost" onclick="collectorUpload()">今すぐ送信</button>
+          <button class="ghost" onclick="collectorSample()">今すぐ記録</button>
+          <button class="ghost" style="color:#c62828" onclick="collectorClear()">全削除</button>
+        </div>
+        <div id="collectInfo" class="meta" style="margin-top:6px">確認中...</div>
+        <div id="collectErr" class="meta" style="margin-top:2px;color:#c62828"></div>
+        <div id="collectFiles" style="margin-top:6px;max-height:140px;overflow:auto;font-size:12px"></div>
+        <div class="meta" style="margin-top:6px">送信先にはPCで tools/collector_receiver.py を起動し、そのURLを入力してください。データはJSONL形式で日別ファイルに保存されます（30日で自動削除）</div>
       </div>
       </div>
       <div class="set-page" data-page="quake">
@@ -2045,6 +2072,7 @@ function loadSettings(){
   refreshQuake();
   loadSchedule();
   loadBackup();
+  loadCollector();
   loadWallpaper();
   renderTbEdit();
   loadUsers();
@@ -2575,6 +2603,63 @@ async function runBackup(){
   const j = await r.json();
   alert("結果: " + (j.result || ""));
   loadBackup();
+}
+/* ===== data collector ===== */
+async function loadCollector(){
+  try{
+    const j = await (await api("/api/collector")).json();
+    const b = document.getElementById("collectBtn");
+    if (b) {
+      b.textContent = j.enabled ? T("収集: ON（タップでOFF）") : T("収集: OFF（タップでON）");
+      b.style.color = j.enabled ? "#2e7d32" : "";
+    }
+    const sec = document.getElementById("collectSec");
+    if (sec && document.activeElement !== sec) sec.value = j.sec;
+    const url = document.getElementById("collectUrl");
+    if (url && document.activeElement !== url) url.value = j.url || "";
+    const files = j.files || [];
+    const mb = (j.bytes/1048576).toFixed(2);
+    const lu = j.lastUpload ? new Date(j.lastUpload).toLocaleString() : "-";
+    document.getElementById("collectInfo").textContent =
+      T("ファイル: ") + files.length + " / " + mb + " MB" +
+      (j.uploading ? " / " + T("送信中...") : "") +
+      " / " + T("最終送信: ") + lu;
+    document.getElementById("collectErr").textContent = j.lastError ? ("Error: " + j.lastError) : "";
+    document.getElementById("collectFiles").innerHTML = files.map(f=>
+      `<div style="padding:2px 0"><a href="/api/collector/file?name=${encodeURIComponent(f.name)}">${esc(f.name)}</a>`+
+      ` <span class="meta">${(f.size/1024).toFixed(1)}KB / ${f.lines>=0?f.lines+"行":"-"} / 送信済 ${(f.uploaded/1024).toFixed(1)}KB</span></div>`
+    ).join("");
+  }catch(e){}
+}
+async function toggleCollector(){
+  let cur = false;
+  try{ cur = (await (await api("/api/collector")).json()).enabled; }catch(e){}
+  await api("/api/collector", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({enabled: !cur})});
+  loadCollector();
+}
+async function saveCollector(){
+  const sec = parseInt(document.getElementById("collectSec").value)||60;
+  const url = document.getElementById("collectUrl").value;
+  await api("/api/collector", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({sec: sec, url: url})});
+  alert(T("保存しました"));
+  loadCollector();
+}
+async function collectorUpload(){
+  await api("/api/collector", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"upload"})});
+  setTimeout(loadCollector, 1500);
+}
+async function collectorSample(){
+  await api("/api/collector", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"sample"})});
+  loadCollector();
+}
+async function collectorClear(){
+  if(!confirm(T("収集データを全て削除しますか？"))) return;
+  await api("/api/collector/clear", {method:"POST"});
+  loadCollector();
 }
 async function refreshQuake(){
   try{

@@ -56,6 +56,7 @@ class ServerService : Service() {
         FileOps.applyRoot(this)
         Quake.init(this)
         NotifStore.init(this)
+        Collector.init(this)
         createChannel()
         startInForeground()
         acquireLocks()
@@ -64,6 +65,7 @@ class ServerService : Service() {
         startQuakeMonitor()
         startP2PQuake()
         startScheduler()
+        Collector.start()
     }
 
     // スケジュール電源：自動再起動 / 省電力時間帯（画面輝度を下げる）
@@ -357,6 +359,7 @@ class ServerService : Service() {
         dimmed = false
         p2pThread?.interrupt()
         p2pThread = null
+        Collector.stop()
         try { server?.stop() } catch (e: Exception) { }
         server = null
         try { streamServer?.stop() } catch (e: Exception) { }

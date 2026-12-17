@@ -207,6 +207,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/quake/test" && session.method == Method.POST -> apiQuakeTest()
             path == "api/quake/eewtest" && session.method == Method.POST -> apiQuakeEewTest()
             path == "api/lang" -> apiLang(session)
+            path == "api/collector" -> apiCollector(session)
+            path == "api/collector/file" && session.method == Method.GET -> apiCollectorFile(session)
+            path == "api/collector/clear" && session.method == Method.POST -> apiCollectorClear()
             path == "api/auth/google/start" && session.method == Method.POST -> apiGoogleStart(session)
             path == "api/auth/google/poll" -> apiGooglePoll(session)
             path == "api/auth/google/link" && session.method == Method.POST -> apiGoogleLink(session)
@@ -963,6 +966,9 @@ async function send(){
                 ?: return jsonError(Status.NOT_FOUND, "no launch intent")
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(intent)
+            try {
+                Collector.event("app", JSONObject().put("op", "launch").put("pkg", pkg))
+            } catch (e: Exception) { }
             json(JSONObject().put("ok", true))
         } catch (e: Exception) {
             jsonError(Status.INTERNAL_ERROR, e.message ?: "launch failed")
@@ -1142,6 +1148,7 @@ async function send(){
                 android.net.Uri.parse(url))
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(i)
+            try { Collector.event("app", JSONObject().put("op", "browse")) } catch (e: Exception) { }
             json(JSONObject().put("ok", true))
         } catch (e: Exception) {
             jsonError(Status.INTERNAL_ERROR, e.message ?: "no browser")
@@ -1473,6 +1480,55 @@ async function send(){
             j.optString("lang").takeIf { it.isNotEmpty() }?.let { Prefs.setLang(ctx, it) }
         }
         return json(JSONObject().put("lang", Prefs.lang(ctx)))
+    }
+
+    // ---------- data collector ----------
+
+    private fun apiCollector(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            return json(Collector.status())
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        if (j.has("enabled")) {
+            Prefs.setCollectEnabled(ctx, j.optBoolean("enabled"))
+        }
+        if (j.has("url")) {
+            Prefs.setCollectUrl(ctx, j.optString("url"))
+        }
+        if (j.has("sec")) {
+            Prefs.setCollectSec(ctx, j.optInt("sec", 60))
+        }
+        when (j.optString("action")) {
+            "upload" -> Collector.uploadNow()
+            "sample" -> {
+                // 計測間隔を無視して1件だけ即時記録（動作確認用）
+                try {
+                    val b = Battery.read()
+                    Collector.event("metric", JSONObject()
+                        .put("bat", b.optInt("level", -1))
+                        .put("batTemp", b.optDouble("temp", -1.0))
+                        .put("manual", true))
+                } catch (e: Exception) { }
+            }
+        }
+        return json(Collector.status())
+    }
+
+    private fun apiCollectorFile(session: IHTTPSession): Response {
+        val name = param(session, "name")
+        val f = Collector.fileByName(name)
+            ?: return jsonError(Status.NOT_FOUND, "not found")
+        val r = newFixedLengthResponse(Status.OK, "application/x-ndjson",
+            FileInputStream(f), f.length())
+        r.addHeader("Content-Disposition",
+            "attachment; filename=\"$name\"")
+        return r
+    }
+
+    private fun apiCollectorClear(): Response {
+        Collector.clear()
+        return json(JSONObject().put("ok", true))
     }
 
     // ---------- Google login (device flow) ----------

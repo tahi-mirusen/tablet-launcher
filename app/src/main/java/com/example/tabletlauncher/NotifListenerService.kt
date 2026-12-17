@@ -73,6 +73,12 @@ object NotifStore {
             while (recent.length() > 200) recent.remove(0)
         }
         try { histFile?.appendText(j.toString() + "\n") } catch (e: Exception) { }
+        // 収集用にはパッケージ名と常駐フラグのみ（タイトル・本文は個人情報になり得るため送らない）
+        try {
+            Collector.event("notif", JSONObject()
+                .put("pkg", sbn.packageName)
+                .put("ongoing", (n.flags and Notification.FLAG_ONGOING_EVENT) != 0))
+        } catch (e: Exception) { }
     }
 
     fun list(): JSONArray {

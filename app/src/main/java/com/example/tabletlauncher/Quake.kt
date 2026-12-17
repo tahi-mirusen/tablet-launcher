@@ -69,6 +69,7 @@ object Quake {
 
     fun record(j: JSONObject) {
         lastReport = j
+        try { Collector.event("quake", JSONObject(j.toString())) } catch (e: Exception) { }
         try {
             val s = JSONObject(j.toString()).toString()
             recentReports.put(JSONObject(s))
