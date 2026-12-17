@@ -115,6 +115,8 @@ class MainActivity : AppCompatActivity() {
 
     private var desktopReady = false
     private var setupOverlay: View? = null
+    private var pendingDesktopInit = false
+    private var resumed = false
 
     /** 初期設定完了後の通常UI初期化（1回だけ実行） */
     private fun initDesktop() {
@@ -131,7 +133,7 @@ class MainActivity : AppCompatActivity() {
         if (supportFragmentManager.findFragmentById(R.id.fragment_container) == null) {
             supportFragmentManager.beginTransaction()
                 .add(R.id.fragment_container, DesktopFragment())
-                .commit()
+                .commitAllowingStateLoss()
         }
         // map button id -> window key
         val buttonToWindow = mapOf(
@@ -226,7 +228,7 @@ class MainActivity : AppCompatActivity() {
                         (v.parent as? android.view.ViewGroup)?.removeView(v)
                     }
                     setupOverlay = null
-                    initDesktop()
+                    if (resumed) initDesktop() else pendingDesktopInit = true
                 } else {
                     handler.postDelayed(this, 2000)
                 }
@@ -237,12 +239,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         updateStatus()
+        if (pendingDesktopInit) {
+            pendingDesktopInit = false
+            initDesktop()
+        }
         handler.post(monitorTick)
     }
 
     override fun onPause() {
         super.onPause()
+        resumed = false
         handler.removeCallbacks(monitorTick)
     }
 
