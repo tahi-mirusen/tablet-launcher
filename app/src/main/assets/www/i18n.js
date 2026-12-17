@@ -423,6 +423,13 @@ const STR = {
 "保存しました":["Saved","已保存","저장했습니다","Сохранено"],
 "収集データを全て削除しますか？":["Delete all collected data?","删除所有收集的数据？","수집된 데이터를 모두 삭제하시겠습니까?","Удалить все собранные данные?"],
 "送信先にはPCで tools/collector_receiver.py を起動し、そのURLを入力してください。データはJSONL形式で日別ファイルに保存されます（30日で自動削除）":["Run tools/collector_receiver.py on your PC and enter its URL as the destination. Data is saved as daily JSONL files (auto-deleted after 30 days).","在PC上运行 tools/collector_receiver.py 并输入其URL作为发送目标。数据以JSONL格式按日保存（30天后自动删除）。","PC에서 tools/collector_receiver.py를 실행하고 해당 URL을 입력하세요. 데이터는 JSONL 형식으로 날짜별 파일에 저장됩니다(30일 후 자동 삭제).","Запустите tools/collector_receiver.py на ПК и укажите его URL. Данные сохраняются в JSONL-файлы по дням (автоудаление через 30 дней)."],
+"📥 PCにZIP保存":["📥 Save ZIP to PC","📥 保存ZIP到PC","📥 PC에 ZIP 저장","📥 Сохранить ZIP на ПК"],
+"このPCを送信先に設定":["Set this PC as destination","将此PC设为发送目标","이 PC를 전송 대상으로 설정","Этот ПК как получатель"],
+"10分ごとに自動ダウンロード":["Auto-download every 10 min","每10分钟自动下载","10분마다 자동 다운로드","Автозагрузка каждые 10 мин"],
+"「PCにZIP保存」はブラウザのダウンロードフォルダに保存されます。「このPCを送信先に設定」はPCで collector_receiver.py を起動している場合に使えます":["\"Save ZIP to PC\" saves to your browser's download folder. \"Set this PC as destination\" works when collector_receiver.py is running on your PC.","「保存ZIP到PC」会保存到浏览器下载文件夹。「将此PC设为发送目标」需在PC上运行 collector_receiver.py。","「PC에 ZIP 저장」은 브라우저 다운로드 폴더에 저장됩니다.「이 PC를 전송 대상으로 설정」은 PC에서 collector_receiver.py 실행 시 사용 가능합니다.","«Сохранить ZIP на ПК» сохраняет в папку загрузок браузера. «Этот ПК как получатель» работает при запущенном collector_receiver.py на ПК."],
+"このPCのアドレスを取得できませんでした":["Could not detect this PC's address","无法获取此PC的地址","이 PC의 주소를 가져올 수 없습니다","Не удалось определить адрес этого ПК"],
+"送信先URLを入力しました。保存ボタンを押してください":["Destination URL filled in. Press Save.","已填入发送目标URL。请按保存。","전송 대상 URL을 입력했습니다. 저장 버튼을 누르세요.","URL назначения заполнен. Нажмите «Сохранить»."],
+"取得に失敗しました":["Failed to get info","获取失败","가져오기 실패","Не удалось получить данные"],
 };
 
 function curLang(){

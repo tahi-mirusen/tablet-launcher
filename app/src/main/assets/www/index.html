@@ -773,8 +773,14 @@
           <button class="act" onclick="saveCollector()">保存</button>
           <button class="ghost" onclick="collectorUpload()">今すぐ送信</button>
           <button class="ghost" onclick="collectorSample()">今すぐ記録</button>
-          <button class="ghost" style="color:#c62828" onclick="collectorClear()">全削除</button>
+          <button class="ghost" onclick="dlCollectorZip()">📥 PCにZIP保存</button>
+          <button class="ghost" onclick="collectorClear()">全削除</button>
         </div>
+        <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <button class="ghost" onclick="setCollectorToThisPC()">このPCを送信先に設定</button>
+          <label class="meta"><input type="checkbox" id="collectAutoDl" onchange="setAutoDl(this.checked)"> 10分ごとに自動ダウンロード</label>
+        </div>
+        <div class="meta" style="margin-top:4px">「PCにZIP保存」はブラウザのダウンロードフォルダに保存されます。「このPCを送信先に設定」はPCで collector_receiver.py を起動している場合に使えます</div>
         <div id="collectInfo" class="meta" style="margin-top:6px">確認中...</div>
         <div id="collectErr" class="meta" style="margin-top:2px;color:#c62828"></div>
         <div id="collectFiles" style="margin-top:6px;max-height:140px;overflow:auto;font-size:12px"></div>
@@ -2629,7 +2635,42 @@ async function loadCollector(){
       `<div style="padding:2px 0"><a href="/api/collector/file?name=${encodeURIComponent(f.name)}">${esc(f.name)}</a>`+
       ` <span class="meta">${(f.size/1024).toFixed(1)}KB / ${f.lines>=0?f.lines+"行":"-"} / 送信済 ${(f.uploaded/1024).toFixed(1)}KB</span></div>`
     ).join("");
+    const ad = document.getElementById("collectAutoDl");
+    if (ad) { ad.checked = localStorage.getItem("collectAutoDl") === "1"; if(ad.checked) setAutoDl(true); }
   }catch(e){}
+}
+function dlCollectorZip(){
+  // ZIPをブラウザのダウンロードフォルダへ（URL入力・スクリプト不要）
+  const a = document.createElement("a");
+  a.href = "/api/collector/zip";
+  a.download = "collector-data.zip";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function setCollectorToThisPC(){
+  // 今この設定画面を開いているPCのIPを送信先に自動入力（レシーバー起動が前提）
+  api("/api/collector").then(r=>r.json()).then(j=>{
+    const ip = j.clientIp || "";
+    if(!ip || ip.startsWith("127.")){
+      alert(T("このPCのアドレスを取得できませんでした"));
+      return;
+    }
+    document.getElementById("collectUrl").value = "http://" + ip + ":8790";
+    alert(T("送信先URLを入力しました。保存ボタンを押してください") + "\nhttp://" + ip + ":8790");
+  }).catch(()=>alert(T("取得に失敗しました")));
+}
+let COLLECT_TIMER = null;
+function setAutoDl(on){
+  localStorage.setItem("collectAutoDl", on ? "1" : "0");
+  if(COLLECT_TIMER){ clearInterval(COLLECT_TIMER); COLLECT_TIMER = null; }
+  if(on){
+    COLLECT_TIMER = setInterval(()=>{
+      api("/api/collector").then(r=>r.json()).then(j=>{
+        if((j.files||[]).length > 0) dlCollectorZip();
+      }).catch(()=>{});
+    }, 10*60*1000);
+  }
 }
 async function toggleCollector(){
   let cur = false;

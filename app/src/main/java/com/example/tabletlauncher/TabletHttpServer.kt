@@ -209,6 +209,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/lang" -> apiLang(session)
             path == "api/collector" -> apiCollector(session)
             path == "api/collector/file" && session.method == Method.GET -> apiCollectorFile(session)
+            path == "api/collector/zip" && session.method == Method.GET -> apiCollectorZip()
             path == "api/collector/clear" && session.method == Method.POST -> apiCollectorClear()
             path == "api/auth/google/start" && session.method == Method.POST -> apiGoogleStart(session)
             path == "api/auth/google/poll" -> apiGooglePoll(session)
@@ -1486,7 +1487,9 @@ async function send(){
 
     private fun apiCollector(session: IHTTPSession): Response {
         if (session.method == Method.GET) {
-            return json(Collector.status())
+            val st = Collector.status()
+            st.put("clientIp", session.remoteIpAddress ?: "")
+            return json(st)
         }
         val body = String(readBody(session), utf8)
         val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
@@ -1529,6 +1532,38 @@ async function send(){
     private fun apiCollectorClear(): Response {
         Collector.clear()
         return json(JSONObject().put("ok", true))
+    }
+
+    // 収集データ全ファイルをZIPで一括ダウンロード
+    private fun apiCollectorZip(): Response {
+        val files = Collector.files()
+        if (files.isEmpty()) return jsonError(Status.NOT_FOUND, "no data")
+        val tmp = File(ctx.cacheDir, "collector_${System.currentTimeMillis()}.zip")
+        return try {
+            ZipOutputStream(FileOutputStream(tmp).buffered()).use { zos ->
+                val buf = ByteArray(64 * 1024)
+                files.forEach { f ->
+                    zos.putNextEntry(ZipEntry(f.name))
+                    f.inputStream().use { input ->
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            zos.write(buf, 0, n)
+                        }
+                    }
+                    zos.closeEntry()
+                }
+            }
+            val r = newFixedLengthResponse(Status.OK, "application/zip",
+                FileInputStream(tmp), tmp.length())
+            r.addHeader("Content-Disposition",
+                "attachment; filename=\"collector-data.zip\"")
+            tmp.delete()
+            r
+        } catch (e: Exception) {
+            tmp.delete()
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "zip failed")
+        }
     }
 
     // ---------- Google login (device flow) ----------
