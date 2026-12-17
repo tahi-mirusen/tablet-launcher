@@ -104,6 +104,8 @@ class MainActivity : AppCompatActivity() {
         if (Prefs.setupDone(this)) {
             initDesktop()
         } else {
+            // セットアップにはHTTPサーバーが必須なので先に起動
+            startServerService()
             showSetupBlock()
         }
 

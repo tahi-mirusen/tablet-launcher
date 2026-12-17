@@ -384,8 +384,8 @@ function initRegionSelects(){
       }));
   }
   const tz = document.getElementById("tzSel");
-  if(tz && Intl.supportedValuesOf){
-    const zones = Intl.supportedValuesOf("timeZone");
+  if(tz){
+    const zones = tzZones();
     const groups = {};
     zones.forEach(z=>{ const g = z.includes("/")?z.split("/")[0]:"Other"; (groups[g]=groups[g]||[]).push(z); });
     const cur = curTz();
