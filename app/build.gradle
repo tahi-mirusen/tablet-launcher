@@ -13,6 +13,13 @@ android {
         targetSdk 34
         versionCode 2
         versionName "2.0"
+
+        // Googleログイン用OAuthクライアント（「TV・入力制限デバイス」型）
+        // gradle.properties または環境変数 GOOGLE_OAUTH_CLIENT_ID / _SECRET で設定
+        def gcid = System.getenv('GOOGLE_OAUTH_CLIENT_ID') ?: project.findProperty('GOOGLE_OAUTH_CLIENT_ID') ?: ''
+        def gsec = System.getenv('GOOGLE_OAUTH_CLIENT_SECRET') ?: project.findProperty('GOOGLE_OAUTH_CLIENT_SECRET') ?: ''
+        buildConfigField "String", "GOOGLE_CLIENT_ID", "\"${gcid}\""
+        buildConfigField "String", "GOOGLE_CLIENT_SECRET", "\"${gsec}\""
     }
 
     signingConfigs {

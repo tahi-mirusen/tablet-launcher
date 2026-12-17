@@ -164,6 +164,17 @@
     <div class="err" id="err2"></div>
   </div>
 
+  <!-- Googleログイン -->
+  <div id="gSignin" class="hidden" style="margin-top:18px;text-align:center">
+    <div style="font-size:12px;color:#9e9e9e;margin-bottom:10px">または</div>
+    <button class="signin-btn" style="background:#fff;color:#3c4043;border:1px solid #dadce0"
+      onmouseover="this.style.background='#f8f9fa'" onmouseout="this.style.background='#fff'"
+      onclick="googleLogin()">
+      <svg width="16" height="16" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:8px"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+      <span data-i18n="Googleでログイン">Googleでログイン</span>
+    </button>
+  </div>
+
   <!-- 初期設定ゲート: 公式サイト経由のみ -->
   <div id="setupGate" class="hidden" style="text-align:center">
     <h1 data-i18n="初期セットアップが必要です">初期セットアップが必要です</h1>
@@ -221,6 +232,14 @@
         <p class="w-lead" data-i18n="最初のユーザー（管理者）を作成します。">最初のユーザー（管理者）を作成します。</p>
         <label for="sUser" data-i18n="ユーザー名">ユーザー名</label>
         <input id="sUser" type="text" autocomplete="username">
+        <div id="gSetupWrap" class="hidden" style="margin-top:14px;text-align:center">
+          <div style="font-size:12px;color:#9e9e9e;margin-bottom:8px">または</div>
+          <button class="next-btn" style="background:#fff;color:#3c4043;border:1px solid #dadce0"
+            onclick="googleSetup()">
+            <svg width="15" height="15" viewBox="0 0 48 48" style="vertical-align:-2px;margin-right:6px"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            <span data-i18n="Googleアカウントで作成">Googleアカウントで作成</span>
+          </button>
+        </div>
         <div class="w-nav">
           <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
           <button class="next-btn" onclick="wizNext()" data-i18n="次へ">次へ</button>
@@ -261,6 +280,36 @@
         <div class="err" id="errWiz3"></div>
       </div>
 
+    </div>
+  </div>
+</div>
+
+<!-- ===== Google認証フロー ===== -->
+<div id="gOverlay" class="hidden" style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(10,17,40,.72)">
+  <div class="w-panel" style="max-width:440px">
+    <div id="gViewCode">
+      <h1 style="font-size:20px" data-i18n="Googleでログイン">Googleでログイン</h1>
+      <p class="w-lead" data-i18n="別の端末で google.com/device を開き、下のコードを入力してください。">別の端末で google.com/device を開き、下のコードを入力してください。</p>
+      <div id="gCode" style="font-size:34px;font-weight:700;letter-spacing:4px;text-align:center;color:#0067C0;padding:14px 0;font-family:Consolas,monospace"></div>
+      <div style="text-align:center;margin-bottom:6px">
+        <a id="gUrl" href="#" target="_blank" rel="noopener" style="color:#0067C0;font-size:14px">google.com/device</a>
+      </div>
+      <div class="setup-note" id="gStatus" style="text-align:center"></div>
+      <div class="w-nav"><button class="w-back" onclick="googleCancel()" data-i18n="キャンセル">キャンセル</button></div>
+    </div>
+    <div id="gViewLink" class="hidden">
+      <h1 style="font-size:20px" data-i18n="アカウント連携">アカウント連携</h1>
+      <p class="w-lead"><span data-i18n="このGoogleアカウントはまだ連携されていません。">このGoogleアカウントはまだ連携されていません。</span><br>
+        <b id="gLinkEmail"></b></p>
+      <label for="glUser" data-i18n="ユーザー名">ユーザー名</label>
+      <input id="glUser" type="text" autocomplete="username">
+      <label for="glPass" data-i18n="パスワード">パスワード</label>
+      <input id="glPass" type="password" autocomplete="current-password">
+      <div class="w-nav">
+        <button class="w-back" onclick="googleCancel()" data-i18n="キャンセル">キャンセル</button>
+        <button class="next-btn" onclick="doGLink()" data-i18n="連携してログイン">連携してログイン</button>
+      </div>
+      <div class="err" id="gLinkErr"></div>
     </div>
   </div>
 </div>
@@ -400,6 +449,95 @@ function initRegionSelects(){
   document.getElementById("regionSel").addEventListener("change", updRegionNote);
   updRegionNote();
 }
+/* ===== Googleログイン（デバイスフロー） ===== */
+const G = {flow:null, timer:null, purpose:null, onDone:null, interval:5};
+function showGView(id){
+  document.getElementById("gViewCode").classList.toggle("hidden", id!=="gViewCode");
+  document.getElementById("gViewLink").classList.toggle("hidden", id!=="gViewLink");
+}
+async function googleStart(purpose, onDone){
+  let j = {};
+  try{
+    const r = await fetch("/api/auth/google/start", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify({purpose})});
+    j = await r.json().catch(()=>({}));
+    if(!r.ok){ alert(j.error || T("Googleログインを開始できません")); return; }
+  }catch(e){ alert(T("サーバーに接続できません")); return; }
+  G.flow = j.flow; G.purpose = purpose; G.onDone = onDone||null;
+  G.interval = j.interval || 5;
+  document.getElementById("gCode").textContent = j.userCode || "";
+  const a = document.getElementById("gUrl");
+  a.href = j.verificationUrl || "https://www.google.com/device";
+  a.textContent = j.verificationUrl || "google.com/device";
+  document.getElementById("gStatus").textContent = T("認証を待っています…");
+  showGView("gViewCode");
+  document.getElementById("gOverlay").classList.remove("hidden");
+  pollGoogle();
+}
+async function pollGoogle(){
+  if(!G.flow) return;
+  let j = {};
+  try{
+    j = await (await fetch("/api/auth/google/poll?flow="+encodeURIComponent(G.flow))).json();
+  }catch(e){ G.timer = setTimeout(pollGoogle, 6000); return; }
+  const st = j.status;
+  if(st === "pending"){
+    G.timer = setTimeout(pollGoogle, ((j.interval||G.interval)+ (j.slowDown?5:0))*1000);
+    return;
+  }
+  if(st === "authed" && G.purpose === "setup"){
+    hideGOverlay();
+    if(G.onDone) G.onDone(G.flow, j);
+    return;
+  }
+  if(st === "ok"){ hideGOverlay(); location.href = "/"; return; }
+  if(st === "needlink"){
+    document.getElementById("gLinkEmail").textContent = (j.name||"") + (j.email?" ("+j.email+")":"");
+    document.getElementById("glUser").value = "";
+    document.getElementById("glPass").value = "";
+    document.getElementById("gLinkErr").textContent = "";
+    showGView("gViewLink");
+    return;
+  }
+  if(st === "expired" || st === "denied" || st === "error"){
+    hideGOverlay();
+    alert(T("Googleログインに失敗しました") + (st==="denied" ? "" : " ("+st+")"));
+    return;
+  }
+  G.timer = setTimeout(pollGoogle, 5000);
+}
+function hideGOverlay(){
+  document.getElementById("gOverlay").classList.add("hidden");
+  if(G.timer){ clearTimeout(G.timer); G.timer=null; }
+  G.flow = null;
+}
+function googleCancel(){ hideGOverlay(); }
+function googleLogin(){ googleStart("login"); }
+async function googleSetup(){
+  await googleStart("setup", async (flow)=>{
+    const r = await fetch("/api/setup", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({googleFlow: flow,
+        region: document.getElementById("regionSel").value})});
+    const jj = await r.json().catch(()=>({}));
+    if(r.ok){ try{sessionStorage.removeItem(WIZ_KEY);}catch(e){} location.href = "/"; }
+    else { alert(jj.error || T("セットアップに失敗しました")); }
+  });
+}
+async function doGLink(){
+  const err = document.getElementById("gLinkErr");
+  err.textContent = "";
+  const r = await fetch("/api/auth/google/link", {method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({flow: G.flow,
+      user: document.getElementById("glUser").value.trim(),
+      pass: document.getElementById("glPass").value})});
+  if(r.ok){ location.href = "/"; return; }
+  const j = await r.json().catch(()=>({}));
+  err.textContent = j.error || T("パスワードが正しくありません");
+}
+document.getElementById("glPass").addEventListener("keydown", e=>{ if(e.key==="Enter") doGLink(); });
+
 document.getElementById("user").addEventListener("keydown", e=>{ if(e.key==="Enter") toPass(); });
 document.getElementById("pass").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
 document.getElementById("sPass2").addEventListener("keydown", e=>{ if(e.key==="Enter") doSetup(); });
@@ -413,6 +551,10 @@ async function init(){
     USERS = j.users || [];
     const dl = document.getElementById("userList");
     USERS.forEach(n=>{ const o=document.createElement("option"); o.value=n; dl.appendChild(o); });
+    if(j.google){
+      document.getElementById("gSignin").classList.remove("hidden");
+      document.getElementById("gSetupWrap").classList.remove("hidden");
+    }
     if(!j.setupDone){
       // セットアップウィザードは公式サイト経由の /setup でのみ表示
       if(location.pathname === "/setup"){ showWizard(); }

@@ -2080,9 +2080,15 @@ async function loadUsers(){
       return;
     }
     const d = await r.json();
+    G_ENABLED = !!a.google;
     tb.innerHTML = (d.users||[]).map(u=>
       `<tr><td>${esc(u.name)}${u.name===ME?"（自分）":""}</td>`+
       `<td style="width:70px">${u.role==="admin"?"管理者":"ユーザー"}</td>`+
+      `<td style="font-size:11px">${u.google
+        ? `<span title="${esc(u.google)}">🔗 ${esc(u.google)}</span> `+
+          `<a href="#" style="color:#e53935" onclick="ungoogleUser('${esc(u.name)}');return false">${T("連携解除")}</a>`
+        : (G_ENABLED ? `<a href="#" style="color:#0067C0" onclick="googleLinkUser('${esc(u.name)}');return false">${T("Google連携")}</a>` : "")}`+
+      `</td>`+
       `<td style="width:30px">${u.name===ME?"":`<a href="#" style="color:#e53935" onclick="delUser('${esc(u.name)}');return false">×</a>`}</td></tr>`
     ).join("") || `<tr><td class="meta">ユーザーがいません</td></tr>`;
   }catch(e){}
@@ -2113,6 +2119,46 @@ async function changeMyPass(){
     body: JSON.stringify({action:"pass", name:ME, pass:pass})});
   if(r.ok){ document.getElementById("uNewPass").value = ""; alert("パスワードを変更しました"); }
   else { const j=await r.json().catch(()=>({})); alert(j.error||"変更に失敗しました"); }
+}
+let G_ENABLED = false;
+let G_FLOW = null, G_TIMER = null, G_TARGET = null;
+async function googleLinkUser(name){
+  G_TARGET = name;
+  const r = await fetch("/api/auth/google/start", {method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({purpose:"link:"+name})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("Googleログインを開始できません")); return; }
+  G_FLOW = j.flow;
+  document.getElementById("gCode").textContent = j.userCode||"";
+  const a = document.getElementById("gUrl");
+  a.href = j.verificationUrl||"https://www.google.com/device";
+  a.textContent = j.verificationUrl||"google.com/device";
+  document.getElementById("gStatus").textContent = T("認証を待っています…");
+  document.getElementById("gOverlay").classList.remove("hidden");
+  pollGLink(j.interval||5);
+}
+async function pollGLink(iv){
+  if(!G_FLOW) return;
+  let j = {};
+  try{ j = await (await fetch("/api/auth/google/poll?flow="+encodeURIComponent(G_FLOW))).json(); }
+  catch(e){ G_TIMER = setTimeout(()=>pollGLink(iv), 6000); return; }
+  if(j.status==="pending"){ G_TIMER = setTimeout(()=>pollGLink((j.interval||iv)+(j.slowDown?5:0)), ((j.interval||iv)+(j.slowDown?5:0))*1000); return; }
+  document.getElementById("gOverlay").classList.add("hidden");
+  G_FLOW = null; if(G_TIMER){clearTimeout(G_TIMER);G_TIMER=null;}
+  if(j.status==="ok"){ loadUsers(); }
+  else { alert(T("Google連携に失敗しました") + " (" + (j.status||"error") + ")"); }
+}
+function googleLinkCancel(){
+  document.getElementById("gOverlay").classList.add("hidden");
+  G_FLOW = null; if(G_TIMER){clearTimeout(G_TIMER);G_TIMER=null;}
+}
+async function ungoogleUser(name){
+  if(!confirm(T("Google連携を解除しますか？") + "\n" + name)) return;
+  const r = await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"ungoogle", name:name})});
+  if(!r.ok){ const j=await r.json().catch(()=>({})); alert(j.error||T("解除に失敗しました")); }
+  loadUsers();
 }
 async function logoutUser(){
   await api("/api/logout", {method:"POST"});
@@ -3188,5 +3234,16 @@ if(_openParam){
 </script>
 <div id="ctxMenu"></div>
 <div id="toasts"></div>
+<!-- Google連携コード入力オーバーレイ -->
+<div id="gOverlay" class="hidden" style="position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(10,17,40,.72)">
+  <div style="width:100%;max-width:420px;background:#fff;border-radius:12px;padding:32px 36px;box-shadow:0 16px 48px rgba(0,0,0,.3);text-align:center">
+    <div style="font-size:20px;font-weight:600;color:#1b1b1b;margin-bottom:6px" data-i18n="Googleアカウント連携">Googleアカウント連携</div>
+    <div class="meta" style="margin-bottom:10px" data-i18n="別の端末で google.com/device を開き、下のコードを入力してください。">別の端末で google.com/device を開き、下のコードを入力してください。</div>
+    <div id="gCode" style="font-size:32px;font-weight:700;letter-spacing:4px;color:#0067C0;padding:12px 0;font-family:Consolas,monospace"></div>
+    <div style="margin-bottom:8px"><a id="gUrl" href="#" target="_blank" rel="noopener" style="color:#0067C0;font-size:14px">google.com/device</a></div>
+    <div class="meta" id="gStatus"></div>
+    <button class="ghost" style="margin-top:14px" onclick="googleLinkCancel()" data-i18n="キャンセル">キャンセル</button>
+  </div>
+</div>
 </body>
 </html>

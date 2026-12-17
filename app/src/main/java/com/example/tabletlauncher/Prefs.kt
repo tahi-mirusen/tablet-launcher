@@ -156,6 +156,54 @@ object Prefs {
         return true
     }
 
+    // Googleアカウント連携
+    fun linkGoogle(c: Context, name: String, sub: String, email: String) {
+        val idx = findUserIdx(c, name.trim())
+        if (idx < 0) return
+        val a = userArray(c)
+        val u = a.optJSONObject(idx) ?: return
+        u.put("googleSub", sub).put("googleEmail", email)
+        a.put(idx, u)
+        saveUsers(c, a)
+    }
+
+    fun unlinkGoogle(c: Context, name: String) {
+        val idx = findUserIdx(c, name.trim())
+        if (idx < 0) return
+        val a = userArray(c)
+        val u = a.optJSONObject(idx) ?: return
+        u.remove("googleSub")
+        u.remove("googleEmail")
+        a.put(idx, u)
+        saveUsers(c, a)
+    }
+
+    /** Google sub または email でユーザーを検索 */
+    fun findUserByGoogle(c: Context, sub: String, email: String): org.json.JSONObject? {
+        val a = userArray(c)
+        for (i in 0 until a.length()) {
+            val u = a.optJSONObject(i) ?: continue
+            if (u.optString("googleSub").isNotEmpty() && u.optString("googleSub") == sub) return u
+        }
+        if (email.isNotEmpty()) {
+            for (i in 0 until a.length()) {
+                val u = a.optJSONObject(i) ?: continue
+                if (u.optString("googleEmail").equals(email, true)) return u
+            }
+        }
+        return null
+    }
+
+    /** Googleアカウントからユーザー作成（パスワードはランダム＝Googleログイン専用） */
+    fun addUserGoogle(c: Context, name: String, sub: String, email: String, role: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty() || findUserIdx(c, n) >= 0) return false
+        val rand = java.util.UUID.randomUUID().toString()
+        if (!addUser(c, n, rand, role)) return false
+        linkGoogle(c, n, sub, email)
+        return true
+    }
+
     // 存在すればパスワード更新、なければ追加（タブレット側設定との同期用）
     fun upsertUser(c: Context, name: String, pass: String, role: String) {
         if (findUserIdx(c, name.trim()) >= 0) {

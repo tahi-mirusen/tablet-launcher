@@ -131,7 +131,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             val exempt = raw == "send" || raw == "api/inbox" || raw == "login" ||
                 raw == "login.html" || raw == "i18n.js" || raw == "setup" ||
                 raw == "api/auth" || raw == "api/login" || raw == "api/setup" ||
-                raw == "api/logout" || raw == "api/lang"
+                raw == "api/logout" || raw == "api/lang" ||
+                raw.startsWith("api/auth/google")
             if (!authorized(session) && !exempt) {
                 return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
             }
@@ -206,6 +207,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/quake/test" && session.method == Method.POST -> apiQuakeTest()
             path == "api/quake/eewtest" && session.method == Method.POST -> apiQuakeEewTest()
             path == "api/lang" -> apiLang(session)
+            path == "api/auth/google/start" && session.method == Method.POST -> apiGoogleStart(session)
+            path == "api/auth/google/poll" -> apiGooglePoll(session)
+            path == "api/auth/google/link" && session.method == Method.POST -> apiGoogleLink(session)
             path == "api/notif" -> apiNotif(session)
             path == "api/notif/clear" && session.method == Method.POST -> apiNotifClear()
             path == "api/notif/open" && session.method == Method.POST -> apiNotifOpen()
@@ -1471,6 +1475,88 @@ async function send(){
         return json(JSONObject().put("lang", Prefs.lang(ctx)))
     }
 
+    // ---------- Google login (device flow) ----------
+
+    private fun apiGoogleStart(session: IHTTPSession): Response {
+        if (!GoogleAuth.enabled()) return jsonError(Status.NOT_FOUND, "google login disabled")
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        var purpose = j.optString("purpose", "login")
+        if (purpose.startsWith("link:")) {
+            val target = purpose.substringAfter(":")
+            val me = sessionUser(session)
+            if (me == null || (me.name != target && me.role != "admin")) {
+                return jsonError(Status.FORBIDDEN, "login required")
+            }
+        } else if (purpose != "setup") {
+            purpose = "login"
+        }
+        val r = GoogleAuth.start(purpose)
+            ?: return jsonError(Status.SERVICE_UNAVAILABLE, "google unreachable")
+        return json(r)
+    }
+
+    private fun apiGooglePoll(session: IHTTPSession): Response {
+        val flow = session.parameters["flow"]?.firstOrNull() ?: ""
+        val st = GoogleAuth.poll(flow)
+        if (st.optString("status") != "authed") return json(st)
+        val p = GoogleAuth.pending[flow] ?: return json(JSONObject().put("status", "expired"))
+        val id = p.identity ?: return json(JSONObject().put("status", "expired"))
+        val sub = id.optString("sub")
+        val email = id.optString("email")
+        when {
+            p.purpose.startsWith("link:") -> {
+                val target = p.purpose.substringAfter(":")
+                val me = sessionUser(session)
+                if (!(isAdmin(session) || me?.name == target)) {
+                    return jsonError(Status.FORBIDDEN, "admin only")
+                }
+                Prefs.linkGoogle(ctx, target, sub, email)
+                GoogleAuth.remove(flow)
+                return json(JSONObject().put("status", "ok").put("linked", target))
+            }
+            p.purpose == "setup" -> {
+                // identity確定のみ返す。完了は /api/setup {googleFlow} で行う
+                return json(st)
+            }
+            else -> {
+                val u = Prefs.findUserByGoogle(ctx, sub, email)
+                if (u != null) {
+                    GoogleAuth.remove(flow)
+                    val r = json(JSONObject().put("status", "ok")
+                        .put("user", u.optString("name"))
+                        .put("role", u.optString("role")))
+                    r.addHeader("Set-Cookie",
+                        newSessionCookie(u.optString("name"), u.optString("role")))
+                    return r
+                }
+                return json(JSONObject().put("status", "needlink")
+                    .put("name", id.optString("name"))
+                    .put("email", email))
+            }
+        }
+    }
+
+    private fun apiGoogleLink(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val flow = j.optString("flow")
+        val name = j.optString("user").trim()
+        val pass = j.optString("pass")
+        val p = GoogleAuth.pending[flow]
+            ?: return jsonError(Status.GONE, "expired")
+        val id = p.identity ?: return jsonError(Status.BAD_REQUEST, "not authenticated")
+        if (p.purpose != "login") return jsonError(Status.BAD_REQUEST, "invalid flow")
+        val u = Prefs.verifyUser(ctx, name, pass)
+            ?: return jsonError(Status.UNAUTHORIZED, "invalid user or password")
+        Prefs.linkGoogle(ctx, name, id.optString("sub"), id.optString("email"))
+        GoogleAuth.remove(flow)
+        val r = json(JSONObject().put("ok", true).put("user", name)
+            .put("role", u.optString("role")))
+        r.addHeader("Set-Cookie", newSessionCookie(name, u.optString("role")))
+        return r
+    }
+
     private fun apiQuakeHistory(): Response {
         return json(JSONObject().put("history", Quake.history()))
     }
@@ -1763,7 +1849,8 @@ async function send(){
             .put("device", Prefs.deviceName(ctx))
             .put("users", names)
             .put("user", u?.name ?: JSONObject.NULL)
-            .put("role", u?.role ?: JSONObject.NULL))
+            .put("role", u?.role ?: JSONObject.NULL)
+            .put("google", GoogleAuth.enabled()))
     }
 
     private fun apiLogin(session: IHTTPSession): Response {
@@ -1817,6 +1904,33 @@ async function send(){
         val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
         val name = j.optString("user").trim()
         val pass = j.optString("pass")
+        val gflow = j.optString("googleFlow")
+        if (gflow.isNotEmpty()) {
+            // Googleログイン経由のセットアップ（パスワードはランダム生成）
+            val p = GoogleAuth.pending[gflow]
+            val id = p?.identity
+            if (p == null || id == null || p.purpose != "setup") {
+                return jsonError(Status.GONE, "google auth expired")
+            }
+            var uname = name.ifEmpty {
+                id.optString("name").ifEmpty { id.optString("email").substringBefore("@") }
+            }.replace(Regex("[^\\w\\-ぁ-んァ-ヶ一-龥]"), "_").take(24).ifBlank { "user" }
+            var final = uname
+            var n = 2
+            while (Prefs.userList(ctx).any { it.optString("name") == final }) {
+                final = "${uname}_$n"; n++
+            }
+            if (!Prefs.addUserGoogle(ctx, final, id.optString("sub"),
+                    id.optString("email"), "admin")) {
+                return jsonError(Status.BAD_REQUEST, "user create failed")
+            }
+            Prefs.setSetupDone(ctx, true)
+            j.optString("region").takeIf { it == "OTHER" }?.let { Prefs.setRegion(ctx, it) }
+            GoogleAuth.remove(gflow)
+            val r = json(JSONObject().put("ok", true).put("user", final).put("role", "admin"))
+            r.addHeader("Set-Cookie", newSessionCookie(final, "admin"))
+            return r
+        }
         if (name.isEmpty() || pass.length < 4) {
             return jsonError(Status.BAD_REQUEST, "ユーザー名と4文字以上のパスワードを入力してください")
         }
@@ -1839,7 +1953,8 @@ async function send(){
         Prefs.userList(ctx).forEach { u ->
             arr.put(JSONObject()
                 .put("name", u.optString("name"))
-                .put("role", u.optString("role")))
+                .put("role", u.optString("role"))
+                .put("google", u.optString("googleEmail")))
         }
         return JSONObject()
             .put("users", arr)
@@ -1887,6 +2002,9 @@ async function send(){
                 if (!Prefs.setUserPass(ctx, name, j.optString("pass"))) {
                     return jsonError(Status.BAD_REQUEST, "変更失敗")
                 }
+            }
+            "ungoogle" -> {
+                Prefs.unlinkGoogle(ctx, name)
             }
             else -> return jsonError(Status.BAD_REQUEST, "unknown action")
         }

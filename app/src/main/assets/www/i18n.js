@@ -386,6 +386,23 @@ const STR = {
 "WebSocket接続中":["WebSocket connected","WebSocket已连接","WebSocket 연결됨","WebSocket подключён"],
 "WebSocket未接続（ポーリング監視中）":["WebSocket disconnected (polling)","WebSocket未连接（轮询监测中）","WebSocket 미연결(폴링 감시 중)","WebSocket отключён (опрос)"],
 "最終検知: ":["Last detected: ","最后检测：","마지막 검지: ","Последнее обнаружение: "],
+
+/* ===== Googleログイン ===== */
+"Googleでログイン":["Sign in with Google","使用Google账号登录","Google로 로그인","Войти через Google"],
+"Googleアカウントで作成":["Create with Google account","使用Google账号创建","Google 계정으로 만들기","Создать через Google"],
+"Googleアカウント連携":["Link Google account","关联Google账号","Google 계정 연동","Привязка аккаунта Google"],
+"アカウント連携":["Account linking","账号关联","계정 연동","Привязка аккаунта"],
+"このGoogleアカウントはまだ連携されていません。":["This Google account is not linked yet.","此Google账号尚未关联。","이 Google 계정은 아직 연동되지 않았습니다.","Этот аккаунт Google ещё не привязан."],
+"連携してログイン":["Link & sign in","关联并登录","연동하고 로그인","Привязать и войти"],
+"Google連携":["Link Google","Google关联","Google 연동","Привязать Google"],
+"連携解除":["Unlink","解除关联","연동 해제","Отвязать"],
+"Google連携を解除しますか？":["Unlink this Google account?\n","解除此Google账号的关联？\n","이 Google 계정 연동을 해제하시겠습니까?\n","Отвязать этот аккаунт Google?\n"],
+"Google連携に失敗しました":["Google linking failed","Google关联失败","Google 연동 실패","Ошибка привязки Google"],
+"Googleログインに失敗しました":["Google sign-in failed","Google登录失败","Google 로그인 실패","Ошибка входа через Google"],
+"Googleログインを開始できません":["Could not start Google sign-in","无法开始Google登录","Google 로그인을 시작할 수 없습니다","Не удалось начать вход через Google"],
+"別の端末で google.com/device を開き、下のコードを入力してください。":["Open google.com/device on another device and enter the code below.","请在其他设备上打开 google.com/device 并输入以下代码。","다른 기기에서 google.com/device를 열고 아래 코드를 입력하세요.","Откройте google.com/device на другом устройстве и введите код ниже."],
+"認証を待っています…":["Waiting for authorization…","等待授权…","인증 대기 중…","Ожидание авторизации…"],
+"または":["or","或","또는","или"],
 };
 
 function curLang(){
