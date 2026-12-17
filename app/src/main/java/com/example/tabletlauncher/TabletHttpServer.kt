@@ -1904,7 +1904,7 @@ async function send(){
         val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
         val name = j.optString("user").trim()
         val pass = j.optString("pass")
-        val gflow = j.optString("googleFlow")
+        val gflow = j.optString("googleFlow").takeIf { it.isNotEmpty() && it != "null" } ?: ""
         if (gflow.isNotEmpty()) {
             // Googleログイン経由のセットアップ（パスワードはランダム生成）
             val p = GoogleAuth.pending[gflow]

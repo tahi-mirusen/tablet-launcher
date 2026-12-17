@@ -486,8 +486,9 @@ async function pollGoogle(){
     return;
   }
   if(st === "authed" && G.purpose === "setup"){
+    const f = G.flow;
     hideGOverlay();
-    if(G.onDone) G.onDone(G.flow, j);
+    if(G.onDone) G.onDone(f, j);
     return;
   }
   if(st === "ok"){ hideGOverlay(); location.href = "/"; return; }
