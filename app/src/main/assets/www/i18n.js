@@ -430,6 +430,8 @@ const STR = {
 "このPCのアドレスを取得できませんでした":["Could not detect this PC's address","无法获取此PC的地址","이 PC의 주소를 가져올 수 없습니다","Не удалось определить адрес этого ПК"],
 "送信先URLを入力しました。保存ボタンを押してください":["Destination URL filled in. Press Save.","已填入发送目标URL。请按保存。","전송 대상 URL을 입력했습니다. 저장 버튼을 누르세요.","URL назначения заполнен. Нажмите «Сохранить»."],
 "取得に失敗しました":["Failed to get info","获取失败","가져오기 실패","Не удалось получить данные"],
+"Googleアカウントで管理者を作成します":["An admin account will be created with your Google account","将使用您的Google账号创建管理员","Google 계정으로 관리자를 생성합니다","Администратор будет создан с вашим аккаунтом Google"],
+"Googleでログイン（かんたん）":["Sign in with Google (easy)","使用Google登录（简易）","Google로 로그인(간편)","Войти через Google (проще)"],
 };
 
 function curLang(){

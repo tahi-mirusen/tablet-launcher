@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google認証 — SevTabOS</title>
+<style>
+  body { font-family:"Segoe UI","Yu Gothic UI",sans-serif; max-width:480px;
+    margin:80px auto; padding:0 20px; color:#333; text-align:center; }
+  .spin { font-size:40px; margin-bottom:16px; }
+  a { color:#0067C0; }
+</style>
+</head>
+<body>
+<div class="spin">⏳</div>
+<h3 id="msg">SevTabOSへ移動しています…</h3>
+<p class="meta" id="sub"></p>
+<p><a href="setup.html">セットアップページへ戻る</a></p>
+<script>
+// Google OAuthのredirect_uri。このページはcodeをタブレットへ中継するだけ。
+(function(){
+  const q = new URLSearchParams(location.search);
+  const code = q.get("code"), state = q.get("state");
+  const err = q.get("error");
+  const msg = document.getElementById("msg");
+  const sub = document.getElementById("sub");
+
+  if(err){ msg.textContent = "Google認証がキャンセルまたは失敗しました"; sub.textContent = err; return; }
+  if(!code || !state){ msg.textContent = "認証情報がありません"; return; }
+
+  // タブレットのアドレスを決定:
+  // 1) setup.html が sessionStorage に保存したホスト
+  // 2) state の "." 以降が base64url("http://host:port")
+  let base = "";
+  try{
+    const h = sessionStorage.getItem("sevtabos_host");
+    if(h) base = "http://" + h + ":8080";
+  }catch(e){}
+  if(!base){
+    const b64 = state.substring(state.lastIndexOf(".") + 1);
+    try{
+      const s = atob(b64.replace(/-/g,"+").replace(/_/g,"/") + "===".slice((b64.length+3)%4));
+      if(/^https?:\/\/[\w.\-]+:\d+$/.test(s)) base = s;
+    }catch(e){}
+  }
+  if(!base){
+    msg.textContent = "タブレットのアドレスが分かりません";
+    sub.textContent = "先に setup.html でIPアドレスを入力してからGoogleログインをやり直してください。";
+    return;
+  }
+  location.replace(base + "/api/auth/google/web/cb?code=" +
+    encodeURIComponent(code) + "&state=" + encodeURIComponent(state));
+})();
+</script>
+</body>
+</html>

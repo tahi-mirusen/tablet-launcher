@@ -149,4 +149,81 @@ object GoogleAuth {
     fun identity(flow: String): JSONObject? = pending[flow]?.identity
 
     fun remove(flow: String) { pending.remove(flow) }
+
+    // ---------- Web OAuth（サイト経由の認証コードフロー） ----------
+    //
+    // 公式サイト(HTTPS)をredirect_uriに使うため、コード入力不要の
+    // 通常のGoogleログイン画面が使える。サイトの google-callback.html が
+    // codeをタブレットへ中継し、ここでtoken交換する。
+
+    const val WEB_REDIRECT_URI =
+        "https://tahi-mirusen.github.io/tablet-launcher/google-callback.html"
+    private const val AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+
+    fun webEnabled(): Boolean =
+        BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotEmpty() &&
+            BuildConfig.GOOGLE_WEB_CLIENT_SECRET.isNotEmpty()
+
+    /** Webフロー開始。flow/stateを発行してGoogle認証URLを返す。失敗時null */
+    fun webBegin(purpose: String, host: String): JSONObject? {
+        if (!webEnabled() || (purpose != "login" && purpose != "setup")) return null
+        val flow = java.util.UUID.randomUUID().toString().replace("-", "")
+        // state = flow + "." + base64url(http://host)。callbackページがタブレットURLを復元する用
+        val tabletBase = "http://$host"
+        val b64 = android.util.Base64.encodeToString(
+            tabletBase.toByteArray(Charsets.UTF_8),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+        )
+        val state = "$flow.$b64"
+        pending[flow] = Pending("", "", "", 5,
+            System.currentTimeMillis() + 10 * 60_000L, purpose)
+        val now = System.currentTimeMillis()
+        pending.entries.removeIf { it.value.expiresAt < now }
+        val url = AUTH_URL + "?" + listOf(
+            "client_id" to BuildConfig.GOOGLE_WEB_CLIENT_ID,
+            "redirect_uri" to WEB_REDIRECT_URI,
+            "response_type" to "code",
+            "scope" to SCOPE,
+            "state" to state,
+            "access_type" to "online",
+            "prompt" to "select_account"
+        ).joinToString("&") { "${URLEncoder.encode(it.first, "UTF-8")}=${URLEncoder.encode(it.second, "UTF-8")}" }
+        return JSONObject().put("flow", flow).put("state", state).put("authUrl", url)
+    }
+
+    /**
+     * Webフロー完了。codeをtoken交換してidentityを保留フローに紐付ける。
+     * 成功時はリダイレクト先パス（"/setup?gflow=.." or "/login?gflow=.."）、失敗時null
+     */
+    fun webFinish(state: String, code: String): String? {
+        if (!webEnabled()) return null
+        val flow = state.substringBefore(".")
+        val p = pending[flow] ?: return null
+        if (System.currentTimeMillis() > p.expiresAt ||
+            (p.purpose != "login" && p.purpose != "setup")) return null
+        val j = postForm(TOKEN_URL, mapOf(
+            "client_id" to BuildConfig.GOOGLE_WEB_CLIENT_ID,
+            "client_secret" to BuildConfig.GOOGLE_WEB_CLIENT_SECRET,
+            "code" to code,
+            "grant_type" to "authorization_code",
+            "redirect_uri" to WEB_REDIRECT_URI
+        )) ?: return null
+        val token = j.optString("access_token")
+        if (token.isEmpty()) return null
+        var conn: HttpURLConnection? = null
+        val info = try {
+            conn = URL(USERINFO_URL).openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 20_000
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            JSONObject(conn.inputStream.bufferedReader().readText())
+        } catch (e: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        } ?: return null
+        p.identity = info
+        return if (p.purpose == "setup") "/setup?via=site&gflow=$flow"
+               else "/login?gflow=$flow"
+    }
 }

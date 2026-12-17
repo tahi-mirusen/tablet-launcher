@@ -20,6 +20,13 @@ android {
         def gsec = System.getenv('GOOGLE_OAUTH_CLIENT_SECRET') ?: project.findProperty('GOOGLE_OAUTH_CLIENT_SECRET') ?: ''
         buildConfigField "String", "GOOGLE_CLIENT_ID", "\"${gcid}\""
         buildConfigField "String", "GOOGLE_CLIENT_SECRET", "\"${gsec}\""
+
+        // Googleログイン用 Web OAuthクライアント（サイト経由の認証コードフロー）
+        // GOOGLE_WEB_CLIENT_ID / GOOGLE_WEB_CLIENT_SECRET で設定
+        def gwid = System.getenv('GOOGLE_WEB_CLIENT_ID') ?: project.findProperty('GOOGLE_WEB_CLIENT_ID') ?: ''
+        def gwsec = System.getenv('GOOGLE_WEB_CLIENT_SECRET') ?: project.findProperty('GOOGLE_WEB_CLIENT_SECRET') ?: ''
+        buildConfigField "String", "GOOGLE_WEB_CLIENT_ID", "\"${gwid}\""
+        buildConfigField "String", "GOOGLE_WEB_CLIENT_SECRET", "\"${gwsec}\""
     }
 
     signingConfigs {

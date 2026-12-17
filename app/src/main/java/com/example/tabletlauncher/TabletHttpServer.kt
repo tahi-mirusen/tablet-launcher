@@ -212,6 +212,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/collector/zip" && session.method == Method.GET -> apiCollectorZip()
             path == "api/collector/clear" && session.method == Method.POST -> apiCollectorClear()
             path == "api/auth/google/start" && session.method == Method.POST -> apiGoogleStart(session)
+            path == "api/auth/google/web/start" -> apiGoogleWebStart(session)
+            path == "api/auth/google/web/cb" -> apiGoogleWebCb(session)
             path == "api/auth/google/poll" -> apiGooglePoll(session)
             path == "api/auth/google/link" && session.method == Method.POST -> apiGoogleLink(session)
             path == "api/notif" -> apiNotif(session)
@@ -1587,6 +1589,45 @@ async function send(){
         return json(r)
     }
 
+    // ---------- Google Web OAuth（サイト経由・コード入力不要） ----------
+
+    private fun htmlPage(title: String, body: String): Response =
+        newFixedLengthResponse(Status.OK, "text/html; charset=utf-8",
+            "<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\">" +
+                "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+                "<title>$title</title><style>body{font-family:sans-serif;max-width:480px;" +
+                "margin:60px auto;padding:0 16px;color:#333}a{color:#0067C0}</style></head>" +
+                "<body>$body</body></html>")
+
+    private fun apiGoogleWebStart(session: IHTTPSession): Response {
+        if (!GoogleAuth.webEnabled()) {
+            return htmlPage("SevTabOS", "<h3>Googleログイン（Web）は未設定です</h3>" +
+                "<p>サーバーにWEB用OAuthクライアントが設定されていません。</p>")
+        }
+        val purpose = session.parameters["purpose"]?.firstOrNull() ?: "login"
+        val host = session.headers["host"] ?: return htmlPage("SevTabOS",
+            "<h3>ホストを取得できません</h3>")
+        val r = GoogleAuth.webBegin(purpose, host)
+            ?: return htmlPage("SevTabOS", "<h3>Googleログインを開始できません</h3>")
+        return newFixedLengthResponse(Status.FOUND, "text/plain", "")
+            .also { it.addHeader("Location", r.optString("authUrl")) }
+    }
+
+    private fun apiGoogleWebCb(session: IHTTPSession): Response {
+        val code = session.parameters["code"]?.firstOrNull() ?: ""
+        val state = session.parameters["state"]?.firstOrNull() ?: ""
+        val dest = if (code.isNotEmpty() && state.isNotEmpty())
+            GoogleAuth.webFinish(state, code) else null
+        return if (dest != null) {
+            newFixedLengthResponse(Status.FOUND, "text/plain", "")
+                .also { it.addHeader("Location", dest) }
+        } else {
+            htmlPage("SevTabOS", "<h3>Google認証に失敗しました</h3>" +
+                "<p>コードが無効か期限切れです。もう一度お試しください。</p>" +
+                "<p><a href=\"/login\">ログイン画面へ</a></p>")
+        }
+    }
+
     private fun apiGooglePoll(session: IHTTPSession): Response {
         val flow = session.parameters["flow"]?.firstOrNull() ?: ""
         val st = GoogleAuth.poll(flow)
@@ -1941,7 +1982,8 @@ async function send(){
             .put("users", names)
             .put("user", u?.name ?: JSONObject.NULL)
             .put("role", u?.role ?: JSONObject.NULL)
-            .put("google", GoogleAuth.enabled()))
+            .put("google", GoogleAuth.enabled())
+            .put("googleWeb", GoogleAuth.webEnabled()))
     }
 
     private fun apiLogin(session: IHTTPSession): Response {

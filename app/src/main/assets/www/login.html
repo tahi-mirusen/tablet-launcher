@@ -331,6 +331,7 @@ function showWizard(){
   document.getElementById("wizard").classList.remove("hidden");
   try{ wizIdx = parseInt(sessionStorage.getItem(WIZ_KEY)||"0")||0; }catch(e){ wizIdx = 0; }
   if(wizIdx<0||wizIdx>4) wizIdx = 0;
+  if(WEB_FLOW) wizIdx = 4;   // Google認証済みなら最終stepへ
   renderWiz();
 }
 function renderWiz(){
@@ -347,6 +348,8 @@ function renderWiz(){
 }
 function wizNext(){
   const err = ["","","errWiz","errWiz2","errWiz3"];
+  // Google経由セットアップはアカウント/パスワードstepをスキップ
+  if(WEB_FLOW && wizIdx===2){ wizIdx=4; renderWiz(); return; }
   if(wizIdx===2 && !document.getElementById("sUser").value.trim()){
     document.getElementById("errWiz").textContent = T("ユーザー名を入力してください"); return;
   }
@@ -360,7 +363,30 @@ function wizNext(){
   if(err[wizIdx]) document.getElementById(err[wizIdx]).textContent = "";
   if(wizIdx<4){ wizIdx++; renderWiz(); }
 }
-function wizBack(){ if(wizIdx>0){ wizIdx--; renderWiz(); } }
+function wizBack(){
+  if(WEB_FLOW && wizIdx===4){ wizIdx=2; renderWiz(); return; }
+  if(WEB_FLOW && wizIdx===3){ wizIdx=2; renderWiz(); return; }
+  if(wizIdx>0){ wizIdx--; renderWiz(); }
+}
+
+// Google経由セットアップ時: アカウント/パスワードstepの入力欄を隠して案内表示
+function applyWebFlowUI(){
+  const s2 = document.querySelector('.wstep[data-step="2"]');
+  if(!s2) return;
+  const lab = s2.querySelector("label");
+  if(lab) lab.style.display = "none";
+  const inp = document.getElementById("sUser");
+  if(inp) inp.style.display = "none";
+  const gw = document.getElementById("gSetupWrap");
+  if(gw) gw.style.display = "none";
+  const info = document.createElement("div");
+  info.className = "w-lead";
+  info.style.marginTop = "10px";
+  info.textContent = T("Googleアカウントで管理者を作成します") +
+    (WEB_GEMAIL ? "（" + WEB_GEMAIL + "）" : "");
+  const nav = s2.querySelector(".w-nav");
+  if(nav) s2.insertBefore(info, nav);
+}
 
 function toPass(){
   const u = document.getElementById("user").value.trim();
@@ -394,10 +420,13 @@ async function doSetup(){
   const err = document.getElementById("errWiz3");
   err.textContent = "";
   const p1 = document.getElementById("sPass").value;
+  const body = WEB_FLOW
+    ? {googleFlow: WEB_FLOW, region: document.getElementById("regionSel").value}
+    : {user: document.getElementById("sUser").value,
+       pass: p1, region: document.getElementById("regionSel").value};
   const r = await fetch("/api/setup", {method:"POST",
     headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({user:document.getElementById("sUser").value,
-      pass:p1, region:document.getElementById("regionSel").value})});
+    body: JSON.stringify(body)});
   const j = await r.json().catch(()=>({}));
   if(r.ok){ try{sessionStorage.removeItem(WIZ_KEY);}catch(e){} location.href = "/"; }
   else { err.textContent = j.error || T("セットアップに失敗しました"); }
@@ -449,8 +478,11 @@ function initRegionSelects(){
   document.getElementById("regionSel").addEventListener("change", updRegionNote);
   updRegionNote();
 }
-/* ===== Googleログイン（デバイスフロー） ===== */
+/* ===== Googleログイン ===== */
 const G = {flow:null, timer:null, purpose:null, onDone:null, interval:5};
+let WEB_GOOGLE = false;   // サイト経由Web OAuthが使えるか
+let WEB_FLOW = null;      // サイト経由で認証済みのsetup用flow
+let WEB_GEMAIL = "";
 function showGView(id){
   document.getElementById("gViewCode").classList.toggle("hidden", id!=="gViewCode");
   document.getElementById("gViewLink").classList.toggle("hidden", id!=="gViewLink");
@@ -513,8 +545,13 @@ function hideGOverlay(){
   G.flow = null;
 }
 function googleCancel(){ hideGOverlay(); }
-function googleLogin(){ googleStart("login"); }
+function googleLogin(){
+  // Web OAuth対応時はサイト経由でコード入力なしログイン
+  if(WEB_GOOGLE){ location.href = "/api/auth/google/web/start?purpose=login"; return; }
+  googleStart("login");
+}
 async function googleSetup(){
+  if(WEB_GOOGLE){ location.href = "/api/auth/google/web/start?purpose=setup"; return; }
   await googleStart("setup", async (flow)=>{
     const r = await fetch("/api/setup", {method:"POST",
       headers:{"Content-Type":"application/json"},
@@ -555,6 +592,28 @@ async function init(){
     if(j.google){
       document.getElementById("gSignin").classList.remove("hidden");
       document.getElementById("gSetupWrap").classList.remove("hidden");
+    }
+    WEB_GOOGLE = !!j.googleWeb;
+    // サイト経由Google認証（認証コードフロー）からの復帰 ?gflow=
+    const GF = new URLSearchParams(location.search).get("gflow");
+    if(GF){
+      try{
+        const pr = await (await fetch("/api/auth/google/poll?flow="+encodeURIComponent(GF))).json();
+        if(pr.status === "authed"){
+          if(j.setupDone){
+            // ログイン用途: 通常のポーリングフローに合流
+            G.flow = GF; G.purpose = "login";
+            document.getElementById("gStatus").textContent = T("認証を待っています…");
+            showGView("gViewCode");
+            document.getElementById("gOverlay").classList.remove("hidden");
+            pollGoogle();
+            return;
+          }
+          // セットアップ用途: ウィザード最終stepへ
+          WEB_FLOW = GF; WEB_GEMAIL = pr.email || "";
+          applyWebFlowUI();
+        }
+      }catch(e){}
     }
     if(!j.setupDone){
       // セットアップウィザードは公式サイト経由の /setup でのみ表示
