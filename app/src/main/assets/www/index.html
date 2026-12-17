@@ -1993,27 +1993,27 @@ function renderTm(){
   let big = "-", unit = "%", rows = [];
   if(tmMetric==="cpu"){
     big = j.cpu?.pct ?? "-";
-    rows = [["プロセッサ", j.cpu?.model || "-"],["コア数", j.cpu?.cores || "-"],["使用率", (j.cpu?.pct??"-")+"%"]];
+    rows = [[T("プロセッサ"), j.cpu?.model || "-"],[T("コア数"), j.cpu?.cores || "-"],[T("使用率"), (j.cpu?.pct??"-")+"%"]];
   }else if(tmMetric==="mem"){
     big = j.mem?.pct ?? "-";
-    rows = [["インストール済み", fmtMB(j.mem?.totalMB||0)],
-            ["使用可能", fmtMB(j.mem?.availMB||0)],
-            ["使用中", fmtMB(j.mem?.usedMB||0)],
-            ["使用率", (j.mem?.pct??"-")+"%"]];
+    rows = [[T("インストール済み"), fmtMB(j.mem?.totalMB||0)],
+            [T("使用可能"), fmtMB(j.mem?.availMB||0)],
+            [T("使用中"), fmtMB(j.mem?.usedMB||0)],
+            [T("使用率"), (j.mem?.pct??"-")+"%"]];
   }else if(tmMetric==="temp"){
     big = j.tempC ?? "-";
     unit = "°C";
     const t = statHist.temp;
-    rows = [["現在の温度", (j.tempC??"-")+"°C"],
-            ["最高", t.length?Math.max(...t).toFixed(1)+"°C":"-"],
-            ["最低", t.length?Math.min(...t).toFixed(1)+"°C":"-"]];
+    rows = [[T("現在の温度"), (j.tempC??"-")+"°C"],
+            [T("最高"), t.length?Math.max(...t).toFixed(1)+"°C":"-"],
+            [T("最低"), t.length?Math.min(...t).toFixed(1)+"°C":"-"]];
   }else{
     unit = "KB/s";
     big = (j.net?.rxKBs!=null || j.net?.txKBs!=null)
       ? ((j.net?.rxKBs||0)+(j.net?.txKBs||0)) : "-";
-    rows = [["受信速度", (j.net?.rxKBs??"-")+" KB/s"],
-            ["送信速度", (j.net?.txKBs??"-")+" KB/s"],
-            ["合計", big+" KB/s"]];
+    rows = [[T("受信速度"), (j.net?.rxKBs??"-")+" KB/s"],
+            [T("送信速度"), (j.net?.txKBs??"-")+" KB/s"],
+            [T("合計"), big+" KB/s"]];
   }
   document.getElementById("tmBigVal").textContent = big;
   document.getElementById("tmBigUnit").textContent = unit;
@@ -2208,10 +2208,10 @@ async function openAbout(){
       "Version " + j.version + " (Build " + j.build + ")";
     const ram = j.ramMB >= 1024 ? (j.ramMB/1024).toFixed(1)+" GB" : j.ramMB+" MB";
     document.getElementById("aboutInfo").innerHTML = [
-      ["デバイス名", j.device],
-      ["モデル", j.model],
+      [T("デバイス名"), j.device],
+      [T("モデル"), j.model],
       ["Android", j.android + " (SDK " + j.sdk + ")"],
-      ["メモリ", ram],
+      [T("メモリ"), ram],
     ].map(r=>`<tr><td>${r[0]}</td><td style="text-align:left">${esc(r[1]||"-")}</td></tr>`).join("");
   }catch(e){}
 }
