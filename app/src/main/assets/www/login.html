@@ -692,6 +692,23 @@ async function init(){
     if(GF){
       try{
         const pr = await (await fetch("/api/auth/google/poll?flow="+encodeURIComponent(GF))).json();
+        if(pr.status === "ok"){
+          // 連携済みアカウント: Cookie発行済みなのでそのままログイン
+          location.href = "/";
+          return;
+        }
+        if(pr.status === "needlink"){
+          // 未連携アカウント: 既存ユーザーのパスワードで紐付け
+          G.flow = GF; G.purpose = "login";
+          document.getElementById("gLinkEmail").textContent =
+            (pr.name||"") + (pr.email?" ("+pr.email+")":"");
+          document.getElementById("glUser").value = "";
+          document.getElementById("glPass").value = "";
+          document.getElementById("gLinkErr").textContent = "";
+          showGView("gViewLink");
+          document.getElementById("gOverlay").classList.remove("hidden");
+          return;
+        }
         if(pr.status === "authed"){
           if(j.setupDone){
             // ログイン用途: 通常のポーリングフローに合流
