@@ -50,8 +50,9 @@
   .widget canvas { width:100%; height:36px; display:block; margin-top:4px; }
 
   /* desktop icons */
-  #icons { position:absolute; top:14px; left:14px; display:flex; flex-direction:column; flex-wrap:wrap; gap:10px; max-height:90%; }
-  .dicon { width:92px; text-align:center; cursor:pointer; user-select:none; }
+  #icons { position:absolute; inset:0; pointer-events:none; }
+  .dicon { position:absolute; width:92px; text-align:center; cursor:pointer;
+    user-select:none; pointer-events:auto; }
   .dicon .img { font-size:34px; line-height:1; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.4)); }
   .dicon img.icon { width:46px; height:46px; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.35)); }
   .dicon .lbl { font-size:12px; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.65); margin-top:3px;
@@ -1637,7 +1638,7 @@ iconsEl.addEventListener("contextmenu", e=>{
     const idx = +ic.dataset.sci;
     items.push("-",
       {label:"削除", danger:true, fn:()=>delShortcut(idx)},
-      {label:"使い方: 長押しで並び替え", fn:()=>alert("アイコンを約0.5秒長押ししてドラッグすると並び替えられます")});
+      {label:"使い方: ドラッグで移動", fn:()=>alert("アイコンをドラッグすると自由に移動できます")});
   }
   showCtx(e.clientX, e.clientY, items);
 });
@@ -3691,7 +3692,7 @@ function renderScIcons(sc){
   ).join("");
   document.querySelectorAll("#icons .scicon").forEach(e=>e.remove());
   document.getElementById("scIcons").insertAdjacentHTML("beforebegin", html);
-  applyIconOrder();
+  applyIconPos();
 }
 async function loadShortcuts(){
   try{
@@ -3864,107 +3865,94 @@ pollPush();
 setInterval(pollInbox, 5000);
 pollInbox();
 
-/* ===== desktop icon long-press reorder ===== */
-const ICON_ORDER_KEY = "deskIconOrder";
+/* ===== desktop icon free positioning ===== */
+const ICON_POS_KEY = "deskIconPos";
 let suppressIconClick = false;
 function iconKey(el){
+  if(el.classList.contains("scicon")) return "sc:"+(el.dataset.sci||"");
   const lbl = (el.querySelector(".lbl")||{}).textContent || "";
-  return (el.classList.contains("scicon") ? "sc:" : "b:") + lbl;
+  return "b:"+lbl;
 }
-function applyIconOrder(){
-  let order = [];
-  try{ order = JSON.parse(localStorage.getItem(ICON_ORDER_KEY)) || []; }catch(e){}
+function iconPos(){
+  try{ return JSON.parse(localStorage.getItem(ICON_POS_KEY)||"{}"); }catch(e){ return {}; }
+}
+function saveIconPos(){
+  const p = iconPos();
+  document.querySelectorAll("#icons .dicon").forEach(el=>{
+    const k = iconKey(el);
+    if(el.style.left && el.style.top)
+      p[k] = {x:parseFloat(el.style.left), y:parseFloat(el.style.top)};
+  });
+  localStorage.setItem(ICON_POS_KEY, JSON.stringify(p));
+}
+/* 未配置アイコンは従来通りのグリッド（列優先）で自動配置 */
+function applyIconPos(){
   const icons = document.getElementById("icons");
   if(!icons) return;
-  const rank = new Map();
-  order.forEach((k,i)=>{ if(!rank.has(k)) rank.set(k,i); });
+  const desk = document.getElementById("desktop").getBoundingClientRect();
+  const saved = iconPos();
   const items = [...icons.querySelectorAll(".dicon")];
-  const orig = new Map(items.map((el,i)=>[el,i]));
-  items.sort((a,b)=>{
-    const ra = rank.has(iconKey(a)) ? rank.get(iconKey(a)) : 1e9;
-    const rb = rank.has(iconKey(b)) ? rank.get(iconKey(b)) : 1e9;
-    return ra !== rb ? ra - rb : orig.get(a) - orig.get(b);
+  const availW = desk.width - 28, availH = desk.height - 72;
+  const iw = 104, ih = 98;
+  const cols = Math.max(1, Math.floor(availW / iw));
+  const rows = Math.max(1, Math.floor(availH / ih));
+  let di = 0;
+  items.forEach(el=>{
+    el.style.position = "absolute";
+    const p = saved[iconKey(el)];
+    if(p){
+      el.style.left = p.x+"px"; el.style.top = p.y+"px";
+    }else{
+      const col = Math.floor(di / rows), row = di % rows; di++;
+      el.style.left = (14 + col*iw) + "px";
+      el.style.top = (14 + row*ih) + "px";
+    }
   });
-  const anchor = document.getElementById("scIcons");
-  items.forEach(el=>icons.insertBefore(el, anchor));
-}
-function saveIconOrder(){
-  const keys = [...document.querySelectorAll("#icons .dicon")].map(iconKey);
-  localStorage.setItem(ICON_ORDER_KEY, JSON.stringify(keys));
 }
 (function initIconDrag(){
   const icons = document.getElementById("icons");
   if(!icons) return;
-  let timer=null, sx=0, sy=0, dragEl=null, ph=null;
-  let startLeft=0, startTop=0;
   icons.addEventListener("click", e=>{
     if(suppressIconClick){ e.stopPropagation(); e.preventDefault(); suppressIconClick=false; }
   }, true);
   icons.addEventListener("pointerdown", e=>{
     const ic = e.target.closest(".dicon");
     if(!ic) return;
-    sx=e.clientX; sy=e.clientY;
-    const moveEarly = ev=>{
-      if(Math.hypot(ev.clientX-sx, ev.clientY-sy) > 10){ clearTimeout(timer); cleanup(); }
+    const sx = e.clientX, sy = e.clientY;
+    let dragging = false;
+    const move = ev=>{
+      if(!dragging){
+        if(Math.hypot(ev.clientX-sx, ev.clientY-sy) < 8) return;
+        dragging = true;
+        ic.classList.add("drag");
+        ic.style.zIndex = "999";
+        document.body.style.userSelect = "none";
+      }
+      const cont = icons.getBoundingClientRect();
+      const w = ic.offsetWidth, h = ic.offsetHeight;
+      let x = ev.clientX - cont.left - w/2;
+      let y = ev.clientY - cont.top - h/2;
+      x = Math.max(0, Math.min(cont.width - w, x));
+      y = Math.max(0, Math.min(cont.height - h, y));
+      ic.style.left = x+"px"; ic.style.top = y+"px";
     };
-    const upEarly = ()=>{ clearTimeout(timer); cleanup(); };
-    const cleanup = ()=>{
-      window.removeEventListener("pointermove", moveEarly);
-      window.removeEventListener("pointerup", upEarly);
-      window.removeEventListener("pointercancel", upEarly);
+    const up = ()=>{
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if(dragging){
+        ic.classList.remove("drag");
+        ic.style.zIndex = "";
+        document.body.style.userSelect = "";
+        saveIconPos();
+        suppressIconClick = true;
+        setTimeout(()=>{ suppressIconClick = false; }, 80);
+      }
     };
-    timer = setTimeout(()=>{
-      cleanup();
-      dragEl = ic;
-      const r = ic.getBoundingClientRect();
-      const pr = icons.getBoundingClientRect();
-      startLeft = r.left - pr.left; startTop = r.top - pr.top;
-      ic.classList.add("drag");
-      ic.style.position = "absolute";
-      ic.style.left = startLeft + "px";
-      ic.style.top = startTop + "px";
-      ic.style.width = r.width + "px";
-      ic.style.zIndex = "999";
-      ic.style.pointerEvents = "none";
-      ph = document.createElement("div");
-      ph.className = "iconPh";
-      ph.style.width = r.width + "px";
-      ph.style.height = r.height + "px";
-      icons.insertBefore(ph, ic);
-      document.body.style.userSelect = "none";
-      window.addEventListener("pointermove", onDragMove);
-      window.addEventListener("pointerup", onDragEnd, {once:true});
-      window.addEventListener("pointercancel", onDragEnd, {once:true});
-    }, 550);
-    window.addEventListener("pointermove", moveEarly);
-    window.addEventListener("pointerup", upEarly, {once:true});
-    window.addEventListener("pointercancel", upEarly, {once:true});
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, {once:true});
+    window.addEventListener("pointercancel", up, {once:true});
   }, true);
-  function onDragMove(e){
-    if(!dragEl) return;
-    dragEl.style.left = (startLeft + e.clientX - sx) + "px";
-    dragEl.style.top = (startTop + e.clientY - sy) + "px";
-    const under = document.elementFromPoint(e.clientX, e.clientY);
-    const t = under && under.closest ? under.closest("#icons .dicon") : null;
-    if(t && t !== dragEl && ph){
-      const r = t.getBoundingClientRect();
-      icons.insertBefore(ph, e.clientX < r.left + r.width/2 ? t : t.nextSibling);
-    }
-  }
-  function onDragEnd(){
-    window.removeEventListener("pointermove", onDragMove);
-    if(dragEl){
-      icons.insertBefore(dragEl, ph);
-      ["position","left","top","width","zIndex","pointerEvents"].forEach(p=>dragEl.style[p]="");
-      dragEl.classList.remove("drag");
-      dragEl = null;
-      if(ph){ ph.remove(); ph = null; }
-      document.body.style.userSelect = "";
-      saveIconOrder();
-      suppressIconClick = true;
-      setTimeout(()=>{ suppressIconClick = false; }, 80);
-    }
-  }
 })();
 
 /* smartphone compact mode */
@@ -4004,7 +3992,7 @@ loadClip();
 loadWallpaper();
 prepTbButtons();
 applyTbLayout();
-applyIconOrder();
+applyIconPos();
 renderStart();
 loadMe();
 loadShortcuts();
