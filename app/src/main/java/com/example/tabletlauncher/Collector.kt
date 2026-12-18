@@ -336,6 +336,24 @@ object Collector {
     }
 
     /** 5秒毎に呼ばれる。URL設定時のみ未送信分をPOSTする */
+    // 設定バックアップ: 1時間毎に設定JSONを d_settings.jsonl へ追記（収集URLへ自動アップロードされる）
+    @Volatile private var lastSettingsBackup = 0L
+
+    private fun maybeBackupSettings(c: Context) {
+        val now = System.currentTimeMillis()
+        if (now - lastSettingsBackup < 3_600_000L) return
+        lastSettingsBackup = now
+        try {
+            val j = JSONObject()
+                .put("at", now)
+                .put("k", "settings")
+                .put("data", JSONObject(Prefs.exportJson(c)))
+            val d = dir ?: return
+            d.mkdirs()
+            File(d, "d_settings.jsonl").appendText(j.toString() + "\n")
+        } catch (e: Exception) { }
+    }
+
     private fun uploadTick() {
         val c = appCtx ?: return
         val base = Prefs.collectUrl(c)
@@ -343,6 +361,7 @@ object Collector {
         if (uploading) return
         uploading = true
         try {
+            maybeBackupSettings(c)
             val d = dir ?: return
             val files = d.listFiles { f ->
                 f.name.startsWith("d_") && f.name.endsWith(".jsonl")

@@ -2,6 +2,7 @@ package com.example.tabletlauncher
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.Build
 import android.util.Base64
@@ -154,6 +155,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/files" && session.method == Method.GET -> apiList(session)
             path == "api/search" && session.method == Method.GET -> apiSearch(session)
             path == "api/file" && session.method == Method.GET -> apiDownload(session)
+            path == "api/thumb" && session.method == Method.GET -> apiThumb(session)
             path == "api/file" && session.method == Method.POST -> apiSave(session)
             path == "api/mkdir" && session.method == Method.POST -> apiMkdir(session)
             path == "api/folders" -> apiFolders(session)
@@ -477,6 +479,50 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                     URLEncoder.encode(f.name, "UTF-8"))
         }
         return r
+    }
+
+    private val thumbExts = setOf("jpg","jpeg","png","gif","webp","bmp","heic","heif")
+
+    /** 画像サムネイル生成（?path=&size=128〜512） */
+    private fun apiThumb(session: IHTTPSession): Response {
+        val f = FileOps.resolve(relPath(session))
+        if (!f.isFile) return jsonError(Status.NOT_FOUND, "not found")
+        if (f.extension.lowercase() !in thumbExts)
+            return jsonError(Status.BAD_REQUEST, "not an image")
+        val size = param(session, "size").toIntOrNull()?.coerceIn(64, 512) ?: 256
+        return try {
+            // まず寸法だけ読んで縮小率を決める（巨大画像でOOMしないよう）
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.absolutePath, opts)
+            if (opts.outWidth <= 0 || opts.outHeight <= 0)
+                return jsonError(Status.BAD_REQUEST, "decode failed")
+            var sample = 1
+            while (opts.outWidth / (sample * 2) >= size &&
+                   opts.outHeight / (sample * 2) >= size) sample *= 2
+            val full = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            var bmp = BitmapFactory.decodeFile(f.absolutePath, full)
+                ?: return jsonError(Status.BAD_REQUEST, "decode failed")
+            val scale = size.toFloat() / maxOf(bmp.width, bmp.height)
+            if (scale < 1f) {
+                val w = (bmp.width * scale).toInt().coerceAtLeast(1)
+                val h = (bmp.height * scale).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(bmp, w, h, true)
+                if (scaled != bmp) bmp.recycle()
+                bmp = scaled
+            }
+            val out = java.io.ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 82, out)
+            bmp.recycle()
+            val bytes = out.toByteArray()
+            newFixedLengthResponse(Status.OK, "image/jpeg",
+                java.io.ByteArrayInputStream(bytes), bytes.size.toLong())
+                .also { it.addHeader("Cache-Control", "max-age=86400") }
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "thumb failed")
+        }
     }
 
     private fun apiSave(session: IHTTPSession): Response {

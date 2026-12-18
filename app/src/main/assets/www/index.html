@@ -1250,7 +1250,12 @@
   <div class="box" style="width:86vw;height:88vh">
     <div class="ttl" id="previewName"></div>
     <iframe id="previewFrame"></iframe>
-    <div class="row" style="margin-top:8px"><button class="ghost" onclick="closePreview()">閉じる</button></div>
+    <video id="previewVideo" controls style="display:none;flex:1;width:100%;max-height:76vh;background:#000"></video>
+    <audio id="previewAudio" controls style="display:none;width:100%;margin-top:12px"></audio>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" onclick="previewDownload()">⬇ ダウンロード</button>
+      <button class="ghost" onclick="closePreview()">閉じる</button>
+    </div>
   </div>
 </div>
 
@@ -1480,6 +1485,8 @@ let feView = "details";
 try{ feView = localStorage.getItem(FE_VIEW_KEY) || "details"; }catch(e){}
 const IMG_EXTS = ["jpg","jpeg","png","gif","webp","bmp","avif","svg"];
 const VID_EXTS = ["mp4","webm","mkv","mov","avi","3gp"];
+const AUD_EXTS = ["mp3","wav","ogg","m4a","aac","flac","opus"];
+let previewPath = "", previewName2 = "";
 function isImgExt(n){ const e=(n||"").split(".").pop().toLowerCase(); return IMG_EXTS.includes(e); }
 function toggleFeView(){
   feView = feView === "details" ? "tiles" : "details";
@@ -1502,7 +1509,7 @@ function renderTiles(){
     const ext = e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : "";
     let thumb;
     if(!e.dir && isImgExt(e.name)){
-      thumb = `<img loading="lazy" src="/api/file?path=${encodeURIComponent(e.path)}&inline=1" alt="">`;
+      thumb = `<img loading="lazy" src="/api/thumb?path=${encodeURIComponent(e.path)}&size=256" alt="">`;
     }else{
       const ico = e.dir ? "📁" : (VID_EXTS.includes(ext) ? "🎬" : "📄");
       thumb = ico;
@@ -1874,7 +1881,7 @@ async function unzipFile(path,name){
   }else alert(T("解凍失敗")+": "+(j.error||r.status));
 }
 async function delFile(path,name){
-  if(!confirm(name+" を削除しますか？")) return;
+  if(!confirm(name + " " + T("をゴミ箱に移動しますか？"))) return;
   await api("/api/delete?path="+encodeURIComponent(path),{method:"POST"});
   loadFiles(currentPath);
 }
@@ -1999,10 +2006,28 @@ setInterval(()=>loadClip(false), 4000);
 let ivList = [], ivIdx = -1;
 function previewFile(path,name){
   if(isImgExt(name)){ openImgView(path, name); return; }
+  previewPath = path; previewName2 = name;
+  const ext = (name.includes(".")?name.split(".").pop():"").toLowerCase();
+  const url = "/api/file?path=" + encodeURIComponent(path) + "&inline=1";
+  const fr = document.getElementById("previewFrame");
+  const vd = document.getElementById("previewVideo");
+  const ad = document.getElementById("previewAudio");
+  fr.style.display = "none"; vd.style.display = "none"; ad.style.display = "none";
+  if(VID_EXTS.includes(ext)){
+    vd.src = url; vd.style.display = "";
+  }else if(AUD_EXTS.includes(ext)){
+    ad.src = url; ad.style.display = "";
+  }else{
+    fr.src = url; fr.style.display = "";
+  }
   document.getElementById("previewName").textContent = name;
-  document.getElementById("previewFrame").src =
-    "/api/file?path=" + encodeURIComponent(path) + "&inline=1";
   document.getElementById("previewOverlay").classList.add("open");
+}
+function previewDownload(){
+  if(!previewPath) return;
+  const a = document.createElement("a");
+  a.href = "/api/file?path=" + encodeURIComponent(previewPath);
+  a.download = previewName2 || "file"; a.click();
 }
 function openImgView(path, name){
   ivList = fileEntries.filter(e=>!e.dir && isImgExt(e.name));
@@ -2044,6 +2069,11 @@ document.addEventListener("keydown", e=>{
 function closePreview(){
   document.getElementById("previewOverlay").classList.remove("open");
   document.getElementById("previewFrame").src = "about:blank";
+  const vd = document.getElementById("previewVideo");
+  const ad = document.getElementById("previewAudio");
+  vd.pause(); vd.removeAttribute("src"); vd.load();
+  ad.pause(); ad.removeAttribute("src"); ad.load();
+  previewPath = "";
 }
 function showQr(mode, data){
   const send = mode === "send";

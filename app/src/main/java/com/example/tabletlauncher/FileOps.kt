@@ -149,14 +149,57 @@ object FileOps {
         return target
     }
 
+    /** パスがいずれかの共有ルートの .trash 内にあるか */
+    private fun inTrash(f: File): Boolean {
+        val canon = f.canonicalFile.path
+        return roots.any { r ->
+            val rp = r.canonicalFile.path + File.separator
+            canon.startsWith(rp) && canon.substring(rp.length).split(File.separator)
+                .contains(".trash")
+        }
+    }
+
+    /**
+     * 削除＝ゴミ箱への移動。対象を含む共有ルート直下の .trash/ に
+     * タイムスタンプ付きで移動する。既に .trash 内なら完全削除。
+     */
     fun delete(relPath: String) {
         val f = resolve(relPath)
         if (f == root.canonicalFile) throw SecurityException("cannot delete root")
-        if (f.isDirectory) {
-            f.deleteRecursively()
-        } else if (!f.delete()) {
-            throw java.io.IOException("delete failed")
+        if (inTrash(f)) {
+            if (f.isDirectory) f.deleteRecursively()
+            else if (!f.delete()) throw java.io.IOException("delete failed")
+            return
         }
+        trash(relPath)
+    }
+
+    /** ファイル/フォルダを .trash へ移動して移動先を返す */
+    fun trash(relPath: String): File {
+        val f = resolve(relPath)
+        if (f == root.canonicalFile) throw SecurityException("cannot delete root")
+        // 対象を含む共有ルートを特定（USBメモリは同一ボリューム内で移動）
+        val containing = roots.firstOrNull { r ->
+            val rp = r.canonicalFile.path
+            f.canonicalFile.path == rp || f.canonicalFile.path.startsWith(rp + File.separator)
+        } ?: throw SecurityException("path outside shared folders")
+        val trashDir = File(containing, ".trash")
+        trashDir.mkdirs()
+        val ts = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        var dest = File(trashDir, "${ts}_${f.name}")
+        var i = 1
+        while (dest.exists()) { dest = File(trashDir, "${ts}_${i}_${f.name}"); i++ }
+        if (!f.renameTo(dest)) {
+            // 別ボリューム等でrename不可ならコピー＋削除
+            if (f.isDirectory) {
+                f.copyRecursively(dest, overwrite = false)
+                f.deleteRecursively()
+            } else {
+                f.copyTo(dest, overwrite = false)
+                if (!f.delete()) throw java.io.IOException("move failed")
+            }
+        }
+        return dest
     }
 
     private fun sanitize(name: String): String {
