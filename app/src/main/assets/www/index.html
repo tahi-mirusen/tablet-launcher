@@ -1441,19 +1441,19 @@ async function renderNav(){
     return `<div class="fe-nav-item${on?" on":""}" data-p="${esc(path)}">`+
       `<span class="fe-ico">${ico}</span>${esc(label)}</div>`;
   };
-  let html = `<div class="fe-nav-sec">クイック アクセス</div>`;
-  if(ME) html += item("👤","自分のフォルダー","/sdcard/users/"+ME);
-  html += item("⬇","ダウンロード","/sdcard/Download");
-  html += `<div class="fe-nav-sec">この PC</div>`;
-  html += item("💽","内部ストレージ","");
+  let html = `<div class="fe-nav-sec">${T("クイック アクセス")}</div>`;
+  if(ME) html += item("👤",T("自分のフォルダー"),"/sdcard/users/"+ME);
+  html += item("⬇",T("ダウンロード"),"/sdcard/Download");
+  html += `<div class="fe-nav-sec">${T("この PC")}</div>`;
+  html += item("💽",T("内部ストレージ"),"");
   try{
     const j = await (await api("/api/folders")).json();
-    html += `<div class="fe-nav-sec">共有フォルダー</div>`;
+    html += `<div class="fe-nav-sec">${T("共有フォルダー")}</div>`;
     html += (j.folders||[]).map(f=>
       `<div class="fe-nav-item" data-p="${esc(f.path)}" data-share="1" title="${esc(f.path)}">`+
       `<span class="fe-ico">${f.usb?"🔌":"📁"}</span>${esc((f.usb?"USB ":"")+(f.name||f.path))}</div>`
     ).join("");
-    html += `<div class="fe-nav-item" data-act="addshare"><span class="fe-ico">＋</span>共有フォルダーを追加</div>`;
+    html += `<div class="fe-nav-item" data-act="addshare"><span class="fe-ico">＋</span>${T("共有フォルダーを追加")}</div>`;
   }catch(e){}
   nav.innerHTML = html;
   nav.querySelectorAll(".fe-nav-item[data-p]").forEach(el=>{
@@ -1520,7 +1520,7 @@ function renderTiles(){
     t.oncontextmenu = ev=>{ ev.preventDefault(); fileCtx(entries[idx], ev.clientX, ev.clientY); };
     box.appendChild(t);
   });
-  if(!entries.length) box.innerHTML = `<div class="meta" style="padding:20px">項目がありません</div>`;
+  if(!entries.length) box.innerHTML = `<div class="meta" style="padding:20px">${T("項目がありません")}</div>`;
 }
 function renderFileRows(){
   const tb = document.getElementById("fileList");
@@ -1528,8 +1528,8 @@ function renderFileRows(){
   tb.innerHTML = "";
   const entries = sortedEntries();
   document.getElementById("feCount").textContent =
-    (fileEntries.filter(e=>e.dir).length) + "個のフォルダー、" +
-    (fileEntries.filter(e=>!e.dir).length) + "個のファイル";
+    fileEntries.filter(e=>e.dir).length + T("個のフォルダー、") +
+    fileEntries.filter(e=>!e.dir).length + T("個のファイル");
   entries.forEach((e,idx)=>{
     const tr = document.createElement("tr");
     const name = esc(e.name);
@@ -1863,13 +1863,13 @@ async function addSharePrompt(){
 }
 
 async function unzipFile(path,name){
-  if(!confirm(name+" を解凍しますか？\n（同じフォルダに "+name.replace(/\.zip$/i,"")+" フォルダが作成されます）")) return;
+  if(!confirm(T("解凍しますか？")+"\n"+name+" → "+name.replace(/\.zip$/i,"")+"/")) return;
   const r = await api("/api/unzip?path="+encodeURIComponent(path),{method:"POST"});
   const j = await r.json().catch(()=>({}));
   if(j.ok){
-    alert(j.files+"個のファイルを解凍しました");
+    alert(j.files+T("個のファイルを解凍しました"));
     if(j.dir) loadFiles(j.dir); else loadFiles(currentPath);
-  }else alert("解凍失敗: "+(j.error||r.status));
+  }else alert(T("解凍失敗")+": "+(j.error||r.status));
 }
 async function delFile(path,name){
   if(!confirm(name+" を削除しますか？")) return;
@@ -1951,7 +1951,7 @@ async function saveFile(){
   const r = await api("/api/file?path="+encodeURIComponent(editingPath),{
     method:"POST", body: document.getElementById("editText").value
   });
-  st.textContent = r.ok ? "保存しました" : "失敗";
+  st.textContent = r.ok ? T("保存しました") : T("失敗");
   setTimeout(()=>st.textContent="",2000);
 }
 
@@ -2057,7 +2057,7 @@ function showQr(mode, data){
 }
 function shareQr(kind){
   let v = document.getElementById("shareText").value.trim();
-  if(!v){ alert("URLまたはテキストを入力してください"); return; }
+  if(!v){ alert(T("URLまたはテキストを入力")); return; }
   if(kind==="shareurl" && !/^https?:\/\//i.test(v)) v = "https://" + v;
   showQr(kind, v);
 }
@@ -3410,7 +3410,7 @@ async function notifAction(key, idx){
 let updUrl = "";
 async function checkUpdate(){
   const st = document.getElementById("updState");
-  st.textContent = "確認中...";
+  st.textContent = T("確認中...");
   try{
     const j = await (await api("/api/update/check")).json();
     updUrl = j.url || "";
@@ -3418,25 +3418,25 @@ async function checkUpdate(){
     document.getElementById("updInst").style.display =
       (j.state==="downloaded" || j.state==="error") ? "" : "none";
     if(j.update){
-      st.textContent = `新しいバージョンがあります: ${j.latest}（現在 ${j.current}）`;
+      st.textContent = T("新しいバージョンがあります: ") + `${j.latest}（${T("現在")} ${j.current}）`;
       document.getElementById("updInfo").textContent =
-        (j.notes||"").slice(0,300) + (j.size?`\nサイズ: ${(j.size/1048576).toFixed(1)} MB`:"");
-      if(j.state==="downloaded") st.textContent += "（ダウンロード済み）";
-      if(j.state==="error") st.textContent += "（DL失敗: "+(j.error||"")+")";
+        (j.notes||"").slice(0,300) + (j.size?`\n${T("サイズ: ")} ${(j.size/1048576).toFixed(1)} MB`:"");
+      if(j.state==="downloaded") st.textContent += T("（ダウンロード済み）");
+      if(j.state==="error") st.textContent += T("（DL失敗: ")+(j.error||"")+")";
     }else{
-      st.textContent = `最新です（${j.current}）` +
-        (j.state==="downloading"?` ダウンロード中 ${j.progress}%`:"") +
-        (j.state==="downloaded"?" ダウンロード済み":"") +
-        (j.state==="error"?" エラー: "+(j.error||""):"");
+      st.textContent = `${T("最新です")}（${j.current}）` +
+        (j.state==="downloading"?` ${T("ダウンロード中")} ${j.progress}%`:"") +
+        (j.state==="downloaded"?T("ダウンロード済み"):"") +
+        (j.state==="error"?T("エラー: ")+(j.error||""):"");
     }
     if(j.state==="downloading"){
       document.getElementById("updProg").textContent = j.progress+"%";
       setTimeout(checkUpdate, 2000);
     }else document.getElementById("updProg").textContent = "";
-  }catch(e){ st.textContent = "確認失敗: "+e.message; }
+  }catch(e){ st.textContent = T("確認失敗: ")+e.message; }
 }
 async function downloadUpdate(){
-  document.getElementById("updState").textContent = "ダウンロード開始...";
+  document.getElementById("updState").textContent = T("ダウンロード開始...");
   await api("/api/update",{method:"POST",headers:{"Content-Type":"application/json"},
     body: JSON.stringify({action:"download",url:updUrl})});
   setTimeout(checkUpdate, 1500);
@@ -3446,7 +3446,7 @@ async function installUpdate(){
     headers:{"Content-Type":"application/json"},
     body: JSON.stringify({action:"install"})})).json();
   document.getElementById("updState").textContent =
-    j.ok ? "インストーラーを起動しました" : (j.error||"失敗");
+    j.ok ? T("インストーラーを起動しました") : (j.error||T("失敗"));
 }
 
 /* ===== settings export/import ===== */
@@ -3454,15 +3454,15 @@ async function importSettings(input){
   const f = input.files && input.files[0];
   if(!f) return;
   const st = document.getElementById("impState");
-  st.textContent = "インポート中...";
+  st.textContent = T("インポート中...");
   try{
     const body = await f.text();
     const r = await api("/api/settings/import",{method:"POST",
       headers:{"Content-Type":"application/json"}, body:body});
     const j = await r.json();
-    st.textContent = j.ok ? "インポート完了。再読み込みします" : "失敗: "+(j.error||"");
+    st.textContent = j.ok ? T("インポート完了。再読み込みします") : T("失敗: ")+(j.error||"");
     if(j.ok) setTimeout(()=>location.reload(), 1200);
-  }catch(e){ st.textContent = "失敗: "+e.message; }
+  }catch(e){ st.textContent = T("失敗: ")+e.message; }
   input.value = "";
 }
 function fmtQakeTime(s){
@@ -3940,12 +3940,12 @@ function renderCustIcons(){
   applyIconPos();
 }
 function addCustIcon(){
-  const label = prompt("アイコンの名前:");
+  const label = prompt(T("アイコンの名前:"));
   if(!label) return;
-  const kind = prompt("種類を入力: url（ウェブサイト） または folder（フォルダ）", "url");
+  const kind = prompt(T("種類を入力: url（ウェブサイト） または folder（フォルダ）"), "url");
   if(!kind) return;
   const type = kind.trim().toLowerCase().startsWith("f") ? "folder" : "url";
-  const target = prompt(type === "folder" ? "フォルダのパス（例: /sdcard/Download）" : "URL（例: https://example.com）");
+  const target = prompt(type === "folder" ? T("フォルダのパス（例: /sdcard/Download）") : T("URL（例: https://example.com）"));
   if(!target) return;
   let t = target.trim();
   if(type === "url" && !/^https?:\/\//i.test(t)) t = "https://" + t;
