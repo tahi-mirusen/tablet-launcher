@@ -245,6 +245,40 @@
   .dir { color:#1565c0; cursor:pointer; font-weight:600; }
   .file { color:#37474f; }
 
+  /* ===== Windows 11 style explorer ===== */
+  #winFiles .win-body { display:flex; padding:0; overflow:hidden; }
+  .fe-nav { width:200px; flex:none; background:#f3f3f3; border-right:1px solid #e0e0e0;
+    overflow-y:auto; padding:8px 6px; font-size:12px; }
+  .fe-nav-sec { font-size:11px; font-weight:600; color:#616161; padding:8px 10px 3px; }
+  .fe-nav-item { display:flex; align-items:center; gap:8px; padding:6px 10px;
+    border-radius:6px; cursor:pointer; color:#1b1b1b; user-select:none; }
+  .fe-nav-item:hover { background:#e8e8e8; }
+  .fe-nav-item.on { background:#cde4f7; color:#0067C0; font-weight:600; }
+  .fe-nav-item .fe-ico { width:18px; text-align:center; flex:none; }
+  .fe-main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .fe-cmd { display:flex; gap:4px; padding:8px 10px 4px; flex-wrap:wrap; }
+  .fe-cmd button { display:inline-flex; align-items:center; gap:6px; padding:6px 12px;
+    border:none; background:transparent; border-radius:6px; font-size:12px; cursor:pointer; color:#1b1b1b; }
+  .fe-cmd button:hover { background:#e8e8e8; }
+  .fe-cmd button .fe-ico { font-size:15px; }
+  .fe-addr { display:flex; align-items:center; gap:2px; margin:2px 10px 6px;
+    background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:4px 8px;
+    font-size:12px; overflow-x:auto; white-space:nowrap; }
+  .fe-crumb { padding:3px 8px; border-radius:4px; cursor:pointer; color:#0067C0; }
+  .fe-crumb:hover { background:#e5f1fb; }
+  .fe-crumb-sep { color:#9e9e9e; }
+  .fe-addr-copy { margin-left:auto; border:none; background:none; cursor:pointer;
+    color:#616161; font-size:14px; padding:0 4px; flex:none; }
+  .fe-listwrap { flex:1; overflow-y:auto; margin:0 10px; }
+  #winFiles #fileList { font-size:12.5px; }
+  #winFiles #fileList td, #winFiles #fileList th { padding:6px 8px; }
+  #winFiles #fileList th { position:sticky; top:0; background:#fafafa; z-index:1;
+    border-bottom:1px solid #e0e0e0; font-weight:600; color:#424242; }
+  #winFiles #fileList tr:hover { background:#f0f7fd; }
+  .fe-status { flex:none; display:flex; justify-content:space-between; align-items:center;
+    padding:6px 14px; font-size:11px; color:#616161; border-top:1px solid #e0e0e0;
+    background:#fafafa; }
+
   /* editor window */
   #editName { flex:1; font-weight:600; color:#37474f; overflow:hidden;
               text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
@@ -486,17 +520,30 @@
       <div class="btns"><button class="wbtn" onclick="toggleMax('winFiles')">□</button><button class="wbtn" onclick="closeWin('winFiles')">×</button></div>
     </div>
     <div class="win-body">
-      <div id="pathBar" onclick="copyPath()" title="クリックでパスをコピー" style="cursor:pointer"></div>
-      <div id="shareBar" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px"></div>
-      <div id="selBar" style="display:none;gap:8px;align-items:center;margin-bottom:6px;padding:4px 8px;background:#e3f2fd;border:1px solid #90caf9;border-radius:4px">
-        <span class="meta">選択: <b id="selCount">0</b>件</span>
-        <button class="act" onclick="zipSelected()">📦 選択をZIP</button>
-        <button class="ghost" onclick="clearSel()">解除</button>
+      <div class="fe-nav" id="feNav"></div>
+      <div class="fe-main">
+        <div class="fe-cmd">
+          <button onclick="newFolder()"><span class="fe-ico">📁＋</span>新しいフォルダー</button>
+          <button onclick="document.getElementById('upFile').click()"><span class="fe-ico">⬆</span>アップロード</button>
+          <button onclick="loadFiles(currentPath)"><span class="fe-ico">🔄</span>更新</button>
+          <button onclick="selAllToggle()"><span class="fe-ico">☑</span>すべて選択</button>
+          <button onclick="openMyFolder()"><span class="fe-ico">👤</span>自分のフォルダー</button>
+        </div>
+        <div class="fe-addr" id="addrBar" title="クリックでパスをコピー"></div>
+        <div id="shareBar" style="display:none"></div>
+        <div id="selBar" style="display:none;gap:8px;align-items:center;margin:0 10px 6px;padding:4px 8px;background:#e3f2fd;border:1px solid #90caf9;border-radius:4px">
+          <span class="meta">選択: <b id="selCount">0</b>件</span>
+          <button class="act" onclick="zipSelected()">📦 選択をZIP</button>
+          <button class="ghost" onclick="clearSel()">解除</button>
+        </div>
+        <div class="fe-listwrap">
+          <table>
+            <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th class="sortable" onclick="sortFiles('name')">名前 <span id="sInd-name"></span></th><th class="sortable" onclick="sortFiles('size')" style="width:80px">サイズ <span id="sInd-size"></span></th><th class="sortable" onclick="sortFiles('mtime')" style="width:130px">更新日時 <span id="sInd-mtime"></span></th><th></th></tr></thead>
+            <tbody id="fileList"></tbody>
+          </table>
+        </div>
+        <div class="fe-status"><span id="feCount">0個の項目</span><span class="meta">右クリックでメニュー / ドラッグ&ドロップでアップロード</span></div>
       </div>
-      <table>
-        <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th class="sortable" onclick="sortFiles('name')">名前 <span id="sInd-name"></span></th><th class="sortable" onclick="sortFiles('size')" style="width:80px">サイズ <span id="sInd-size"></span></th><th class="sortable" onclick="sortFiles('mtime')" style="width:130px">更新日時 <span id="sInd-mtime"></span></th><th></th></tr></thead>
-        <tbody id="fileList"></tbody>
-      </table>
     </div>
   </div>
 
@@ -1292,26 +1339,84 @@ function sortedEntries(){
 }
 async function loadFiles(path){
   currentPath = path;
-  document.getElementById("pathBar").textContent = path ? path : "（共有フォルダ）";
   loadFolders();
   const r = await api("/api/files?path="+encodeURIComponent(path));
   const data = await r.json();
   curDirAbs = data.dir || ("/sdcard/" + (path||""));
   curParent = data.parent || null;
-  document.getElementById("pathBar").textContent = curDirAbs;
+  renderAddr();
+  renderNav();
   fileEntries = data.entries || [];
   renderFileRows();
   updSel();
 }
+/* Win11風アドレスバー（パンくず） */
+function renderAddr(){
+  const bar = document.getElementById("addrBar");
+  if(!bar) return;
+  const parts = (curDirAbs||"").split("/").filter(Boolean);
+  let acc = "";
+  const crumbs = [`<span class="fe-crumb" data-p="">🖥 内部ストレージ</span>`];
+  parts.forEach((p,i)=>{
+    acc += "/" + p;
+    const last = i === parts.length-1;
+    crumbs.push(`<span class="fe-crumb-sep">›</span>`+
+      `<span class="fe-crumb${last?"":""}" data-p="${esc(acc)}"${last?' style="font-weight:600;cursor:default"':""}>${esc(p)}</span>`);
+  });
+  bar.innerHTML = crumbs.join("") +
+    `<button class="fe-addr-copy" title="パスをコピー" onclick="event.stopPropagation();copyPath()">📋</button>`;
+  bar.querySelectorAll(".fe-crumb[data-p]").forEach(el=>{
+    el.onclick = ()=>{ const p = el.dataset.p; loadFiles(p === "" ? "" : p); };
+  });
+}
+/* Win11風ナビゲーションウィンドウ */
+async function renderNav(){
+  const nav = document.getElementById("feNav");
+  if(!nav) return;
+  const item = (ico,label,path)=>{
+    const on = (curDirAbs||"") === (path==="" ? "/sdcard" : path) ||
+               (path!=="" && (curDirAbs||"").startsWith(path+"/"));
+    return `<div class="fe-nav-item${on?" on":""}" data-p="${esc(path)}">`+
+      `<span class="fe-ico">${ico}</span>${esc(label)}</div>`;
+  };
+  let html = `<div class="fe-nav-sec">クイック アクセス</div>`;
+  if(ME) html += item("👤","自分のフォルダー","/sdcard/users/"+ME);
+  html += item("⬇","ダウンロード","/sdcard/Download");
+  html += `<div class="fe-nav-sec">この PC</div>`;
+  html += item("💽","内部ストレージ","");
+  try{
+    const j = await (await api("/api/folders")).json();
+    html += `<div class="fe-nav-sec">共有フォルダー</div>`;
+    html += (j.folders||[]).map(f=>
+      `<div class="fe-nav-item" data-p="${esc(f.path)}" data-share="1" title="${esc(f.path)}">`+
+      `<span class="fe-ico">${f.usb?"🔌":"📁"}</span>${esc((f.usb?"USB ":"")+(f.name||f.path))}</div>`
+    ).join("");
+    html += `<div class="fe-nav-item" data-act="addshare"><span class="fe-ico">＋</span>共有フォルダーを追加</div>`;
+  }catch(e){}
+  nav.innerHTML = html;
+  nav.querySelectorAll(".fe-nav-item[data-p]").forEach(el=>{
+    el.onclick = ()=>loadFiles(el.dataset.p);
+  });
+  nav.querySelectorAll(".fe-nav-item[data-share]").forEach(el=>{
+    el.oncontextmenu = e=>{
+      e.preventDefault();
+      showCtx(e.clientX, e.clientY, [
+        {label:"開く", fn:()=>loadFiles(el.dataset.p)},
+        {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(el.dataset.p); }},
+        "-",
+        {label:"共有を解除", danger:true, fn:()=>removeShare(el.dataset.p)},
+      ]);
+    };
+  });
+  nav.querySelector('[data-act="addshare"]')?.addEventListener("click", addSharePrompt);
+}
 function renderFileRows(){
   const tb = document.getElementById("fileList");
   tb.innerHTML = "";
-  if(curParent){
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td></td><td class="dir" onclick="loadFiles('${esc(curParent)}')">.. (${esc((curDirAbs||"").split("/").filter(Boolean).pop()||"")})</td><td></td><td></td><td></td>`;
-    tb.appendChild(tr);
-  }
   const entries = sortedEntries();
+  document.getElementById("feCount").textContent =
+    (fileEntries.filter(e=>e.dir).length) + "個のフォルダー、" +
+    (fileEntries.filter(e=>!e.dir).length) + "個のファイル";
   entries.forEach((e,idx)=>{
     const tr = document.createElement("tr");
     const name = esc(e.name);
@@ -1523,6 +1628,11 @@ function updSel(){
 function toggleSelAll(v){
   document.querySelectorAll("#fileList .selc").forEach(c=>c.checked=v);
   updSel();
+}
+function selAllToggle(){
+  const boxes = document.querySelectorAll("#fileList .selc");
+  const all = [...boxes].every(c=>c.checked);
+  toggleSelAll(!all);
 }
 function clearSel(){
   document.querySelectorAll("#fileList .selc").forEach(c=>c.checked=false);
@@ -3581,6 +3691,9 @@ document.querySelectorAll("#winSettings .set-nav-btn").forEach(b=>{
 /* init: ファイルウィンドウを最初に開く */
 openWin("winFiles");
 loadFiles("");
+document.getElementById("addrBar")?.addEventListener("click", e=>{
+  if(!e.target.closest(".fe-crumb,.fe-addr-copy")) copyPath();
+});
 loadClip();
 loadWallpaper();
 prepTbButtons();
