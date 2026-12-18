@@ -37,11 +37,14 @@
   }
   #deskClock .dc-t { font-size:30px; font-weight:300; letter-spacing:.5px; }
   #deskClock .dc-d { font-size:13px; opacity:.85; margin-top:2px; }
-  #deskWidgets { position:absolute; left:14px; bottom:12px; display:flex; flex-direction:column; gap:10px; }
+  #deskWidgets { position:absolute; inset:0; pointer-events:none; }
   .widget { background:rgba(255,255,255,.82); backdrop-filter:blur(8px);
-    border-radius:10px; padding:10px 14px; min-width:170px;
-    box-shadow:0 2px 10px rgba(0,0,0,.18); font-size:12px; color:#263238; }
-  .widget .w-title { font-weight:600; font-size:11px; color:#546e7a; margin-bottom:4px; }
+    border-radius:10px; padding:10px 14px; min-width:170px; pointer-events:auto;
+    box-shadow:0 2px 10px rgba(0,0,0,.18); font-size:12px; color:#263238;
+    position:absolute; }
+  .widget .w-title { font-weight:600; font-size:11px; color:#546e7a; margin-bottom:4px;
+    cursor:grab; user-select:none; }
+  .widget.dragging { cursor:grabbing; box-shadow:0 6px 18px rgba(0,0,0,.3); z-index:60; }
   .widget .w-row { display:flex; justify-content:space-between; padding:1px 0; }
   .widget .w-big { font-size:22px; font-weight:300; }
   .widget canvas { width:100%; height:36px; display:block; margin-top:4px; }
@@ -2415,14 +2418,48 @@ async function renderWidgets(){
   if(wGet("tbl_w_cal","0")==="1") el.appendChild(buildCalWidget());
   if(wGet("tbl_w_photo","0")==="1") el.appendChild(await buildPhotoWidget());
 }
-function mkWidget(title, html){
+/* ウィジェット位置（ドラッグ移動・永続化） */
+const W_POS_KEY = "tbl_w_pos";
+function wPos(){ try{ return JSON.parse(localStorage.getItem(W_POS_KEY)||"{}"); }catch(e){ return {}; } }
+function saveWPos(k,x,y){ const p=wPos(); p[k]={x,y}; wSet(W_POS_KEY,JSON.stringify(p)); }
+const W_DEFAULT_POS = {stats:{x:14,b:12}, weather:{x:14,b:190},
+  cal:{x:230,b:12}, photo:{x:230,b:210}};
+function mkWidget(key,title,html){
   const w = document.createElement("div");
-  w.className = "widget";
+  w.className = "widget"; w.dataset.w = key;
   w.innerHTML = `<div class="w-title">${title}</div>` + html;
+  const saved = wPos()[key], d = W_DEFAULT_POS[key] || {x:14,b:12};
+  if(saved){ w.style.left = saved.x+"px"; w.style.top = saved.y+"px"; }
+  else { w.style.left = d.x+"px"; w.style.bottom = d.b+"px"; }
+  w.addEventListener("pointerdown", ev=>{
+    if(ev.target.closest(".w-title")) dragWidget(ev,w,key);
+  });
   return w;
 }
+function dragWidget(ev,w,key){
+  ev.preventDefault();
+  const cont = document.getElementById("deskWidgets").getBoundingClientRect();
+  const r = w.getBoundingClientRect();
+  const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+  w.classList.add("dragging");
+  w.style.bottom = "auto";
+  function mv(e){
+    let x = e.clientX - cont.left - dx, y = e.clientY - cont.top - dy;
+    x = Math.max(0, Math.min(cont.width - r.width, x));
+    y = Math.max(0, Math.min(cont.height - r.height, y));
+    w.style.left = x+"px"; w.style.top = y+"px";
+  }
+  function up(){
+    document.removeEventListener("pointermove", mv);
+    document.removeEventListener("pointerup", up);
+    w.classList.remove("dragging");
+    saveWPos(key, parseFloat(w.style.left), parseFloat(w.style.top));
+  }
+  document.addEventListener("pointermove", mv);
+  document.addEventListener("pointerup", up);
+}
 async function buildStatsWidget(){
-  const w = mkWidget("🖥 "+T("システム"), `<div class="w-big">…</div>`);
+  const w = mkWidget("stats","🖥 "+T("システム"), `<div class="w-big">…</div>`);
   try{
     const [st, bt] = await Promise.all([
       (await api("/api/stats")).json().catch(()=>({})),
@@ -2464,10 +2501,10 @@ const WMO = {0:["☀️","晴れ"],1:["🌤","晴れ時々曇"],2:["⛅","曇り
   95:["⛈","雷雨"],96:["⛈","雷雨"],99:["⛈","雷雨"]};
 async function buildWeatherWidget(){
   const city = wGet("tbl_w_city","Tokyo");
-  const w = mkWidget("🌤 "+city, `<div class="w-big">読込中…</div>`);
+  const w = mkWidget("weather","🌤 "+city, `<div class="w-big">読込中…</div>`);
   try{
     const g = await (await fetch(
-      "https://geocoding-api.openmeteo.com/v1/search?name="+
+      "https://geocoding-api.open-meteo.com/v1/search?name="+
       encodeURIComponent(city)+"&count=1&language=ja")).json();
     const loc = g.results && g.results[0];
     if(!loc){ w.querySelector(".w-big").textContent = "都市が見つかりません"; return w; }
@@ -2501,13 +2538,13 @@ function buildCalWidget(){
     cells += `<span style="font-size:10px;padding:1px 0;${d===today?
       "background:#0067C0;color:#fff;border-radius:50%;font-weight:600":""}">${d}</span>`;
   }
-  return mkWidget(`📅 ${y}年${m+1}月`,
+  return mkWidget("cal",`📅 ${y}年${m+1}月`,
     `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center">${cells}</div>`);
 }
 /* フォトフレーム */
 async function buildPhotoWidget(){
   const dir = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
-  const w = mkWidget("🖼 フォトフレーム", `<div class="w-big" style="font-size:13px">読込中…</div>`);
+  const w = mkWidget("photo","🖼 フォトフレーム", `<div class="w-big" style="font-size:13px">読込中…</div>`);
   try{
     const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
     photoList = (j.entries||[]).filter(e=>!e.dir && isImgExt(e.name));
