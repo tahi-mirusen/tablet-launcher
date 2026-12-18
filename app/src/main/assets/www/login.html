@@ -184,7 +184,7 @@
       <span data-i18n="このSevTabOSデバイスはまだセットアップされていません。">このSevTabOSデバイスはまだセットアップされていません。</span><br>
       <span data-i18n="セットアップは公式サイトの手順に従って行います。">セットアップは公式サイトの手順に従って行います。</span>
     </p>
-    <a class="signin-btn" style="display:block;text-decoration:none;line-height:44px"
+    <a class="signin-btn" id="setupSiteLink" style="display:block;text-decoration:none;line-height:44px"
        href="https://tahi-mirusen.github.io/tablet-launcher/setup.html" target="_blank">公式サイトのセットアップページを開く</a>
   </div>
 </div>
@@ -674,6 +674,12 @@ document.getElementById("pass").addEventListener("keydown", e=>{ if(e.key==="Ent
 document.getElementById("sPass2").addEventListener("keydown", e=>{ if(e.key==="Enter") doSetup(); });
 async function init(){
   initRegionSelects();
+  // セットアップページへのリンクにこのデバイスのアドレスを付与（サイト側で自動入力される）
+  const ssl = document.getElementById("setupSiteLink");
+  if(ssl && location.hostname){
+    ssl.href = "https://tahi-mirusen.github.io/tablet-launcher/setup.html?host=" +
+      encodeURIComponent(location.hostname);
+  }
   try{
     const j = await (await fetch("/api/auth")).json();
     document.getElementById("device").textContent = j.device || "";
