@@ -138,9 +138,24 @@ function hostOrErr(){
   if(!/^[\w.\-]+$/.test(host) || host.indexOf("..") >= 0){
     err.textContent = "アドレスの形式が正しくありません"; return null;
   }
-  try{ sessionStorage.setItem("sevtabos_host", host); }catch(e){}
+  try{
+    sessionStorage.setItem("sevtabos_host", host);
+    localStorage.setItem("sevtabos_host", host);
+  }catch(e){}
   return host;
 }
+// 前回使ったアドレス・?host= パラメータを自動入力
+(function(){
+  const addr = document.getElementById("addr");
+  const q = new URLSearchParams(location.search).get("host");
+  let saved = "";
+  try{ saved = localStorage.getItem("sevtabos_host") || sessionStorage.getItem("sevtabos_host") || ""; }catch(e){}
+  const v = (q || saved || "").trim();
+  if(v){
+    addr.value = v.replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
+    if(q){ try{ localStorage.setItem("sevtabos_host", addr.value); }catch(e){} }
+  }
+})();
 function start(){
   const host = hostOrErr();
   if(!host) return;
