@@ -278,6 +278,40 @@
   .fe-status { flex:none; display:flex; justify-content:space-between; align-items:center;
     padding:6px 14px; font-size:11px; color:#616161; border-top:1px solid #e0e0e0;
     background:#fafafa; }
+  /* tiles view */
+  .fe-tiles { flex:1; overflow-y:auto; margin:0 10px; padding:8px 4px;
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px;
+    align-content:start; }
+  .tile { position:relative; border-radius:8px; padding:8px 6px 6px; text-align:center;
+    cursor:pointer; user-select:none; border:1px solid transparent; }
+  .tile:hover { background:#f0f7fd; border-color:#d6e8f7; }
+  .tile.sel { background:#cde4f7; border-color:#90caf9; }
+  .tile .t-img { width:100%; height:74px; object-fit:cover; border-radius:6px;
+    background:#eceff1; display:flex; align-items:center; justify-content:center;
+    font-size:34px; overflow:hidden; }
+  .tile .t-img img { width:100%; height:100%; object-fit:cover; }
+  .tile .t-name { font-size:11px; margin-top:5px; word-break:break-all; line-height:1.25;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:lines; overflow:hidden; }
+  .tile .t-size { font-size:10px; color:#9e9e9e; }
+  .tile .t-sel { position:absolute; top:4px; right:4px; }
+  /* image viewer */
+  #imgView { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:9000;
+    display:none; flex-direction:column; }
+  #imgView.open { display:flex; }
+  #imgView .iv-bar { display:flex; align-items:center; gap:10px; padding:8px 14px;
+    color:#fff; font-size:13px; }
+  #imgView .iv-bar button { background:rgba(255,255,255,.15); color:#fff; border:none;
+    border-radius:6px; padding:6px 14px; font-size:13px; cursor:pointer; }
+  #imgView .iv-bar button:hover { background:rgba(255,255,255,.28); }
+  #imgView .iv-name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #imgView .iv-body { flex:1; display:flex; align-items:center; justify-content:center;
+    min-height:0; position:relative; }
+  #imgView img { max-width:96%; max-height:100%; object-fit:contain; }
+  #imgView .iv-nav { position:absolute; top:50%; transform:translateY(-50%);
+    background:rgba(255,255,255,.15); color:#fff; border:none; border-radius:50%;
+    width:44px; height:44px; font-size:20px; cursor:pointer; }
+  #imgView .iv-nav:hover { background:rgba(255,255,255,.3); }
+  #imgView .iv-prev { left:10px; } #imgView .iv-next { right:10px; }
 
   /* editor window */
   #editName { flex:1; font-weight:600; color:#37474f; overflow:hidden;
@@ -528,6 +562,7 @@
           <button onclick="loadFiles(currentPath)"><span class="fe-ico">🔄</span>更新</button>
           <button onclick="selAllToggle()"><span class="fe-ico">☑</span>すべて選択</button>
           <button onclick="openMyFolder()"><span class="fe-ico">👤</span>自分のフォルダー</button>
+          <button id="feViewBtn" onclick="toggleFeView()"><span class="fe-ico">▦</span>タイル表示</button>
         </div>
         <div class="fe-addr" id="addrBar" title="クリックでパスをコピー"></div>
         <div id="shareBar" style="display:none"></div>
@@ -536,12 +571,13 @@
           <button class="act" onclick="zipSelected()">📦 選択をZIP</button>
           <button class="ghost" onclick="clearSel()">解除</button>
         </div>
-        <div class="fe-listwrap">
+        <div class="fe-listwrap" id="feListWrap">
           <table>
             <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th class="sortable" onclick="sortFiles('name')">名前 <span id="sInd-name"></span></th><th class="sortable" onclick="sortFiles('size')" style="width:80px">サイズ <span id="sInd-size"></span></th><th class="sortable" onclick="sortFiles('mtime')" style="width:130px">更新日時 <span id="sInd-mtime"></span></th><th></th></tr></thead>
             <tbody id="fileList"></tbody>
           </table>
         </div>
+        <div class="fe-tiles" id="tileView" style="display:none"></div>
         <div class="fe-status"><span id="feCount">0個の項目</span><span class="meta">右クリックでメニュー / ドラッグ&ドロップでアップロード</span></div>
       </div>
     </div>
@@ -911,8 +947,17 @@
       </div>
       <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
         <div style="font-weight:600;margin-bottom:6px">デスクトップ ウィジェット</div>
-        <label class="meta"><input type="checkbox" id="wStatsChk" onchange="setWidget(this.checked)"> システム情報（バッテリー/CPU/メモリ/温度）を表示</label>
-        <div class="meta" style="margin-top:4px">このブラウザのデスクトップ左下に表示されます</div>
+        <label class="meta" style="display:block"><input type="checkbox" id="wStatsChk" onchange="setWidget(this.checked)"> システム情報（バッテリー/CPU/メモリ/温度）を表示</label>
+        <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wWeatherChk" onchange="wToggle('tbl_w_weather',this.checked)"> 天気（Open-Meteo）</label>
+        <div id="wWeatherOpt" style="margin:4px 0 0 22px;display:none">
+          <input id="wCity" type="text" placeholder="都市名（例: Tokyo, Osaka）" style="width:100%;padding:4px" onchange="wSet('tbl_w_city',this.value);renderWidgets()">
+        </div>
+        <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wCalChk" onchange="wToggle('tbl_w_cal',this.checked)"> カレンダー</label>
+        <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wPhotoChk" onchange="wToggle('tbl_w_photo',this.checked)"> フォトフレーム（画像スライドショー）</label>
+        <div id="wPhotoOpt" style="margin:4px 0 0 22px;display:none">
+          <input id="wPhotoPath" type="text" placeholder="画像フォルダ（例: /sdcard/DCIM/Camera）" style="width:100%;padding:4px" onchange="wSet('tbl_w_photo_path',this.value);renderWidgets()">
+        </div>
+        <div class="meta" style="margin-top:4px">このブラウザのデスクトップに表示されます</div>
       </div>
       </div>
       <div class="set-page" data-page="account">
@@ -1201,6 +1246,17 @@
   </div>
 </div>
 
+<div id="imgView">
+  <div class="iv-bar">
+    <span class="iv-name" id="ivName"></span>
+    <button onclick="ivNav(-1)">◀</button>
+    <button onclick="ivNav(1)">▶</button>
+    <button onclick="ivDownload()">⬇</button>
+    <button onclick="closeImgView()">✕ 閉じる</button>
+  </div>
+  <div class="iv-body"><img id="ivImg" alt=""></div>
+</div>
+
 <div id="qrOverlay" class="overlay" onclick="if(event.target===this)closeQr()">
   <div class="box" style="align-items:center">
     <div class="ttl" id="qrTitle">スマホからアクセス</div>
@@ -1410,8 +1466,59 @@ async function renderNav(){
   });
   nav.querySelector('[data-act="addshare"]')?.addEventListener("click", addSharePrompt);
 }
+/* ===== explorer view toggle ===== */
+const FE_VIEW_KEY = "tbl_fe_view";
+let feView = "details";
+try{ feView = localStorage.getItem(FE_VIEW_KEY) || "details"; }catch(e){}
+const IMG_EXTS = ["jpg","jpeg","png","gif","webp","bmp","avif","svg"];
+const VID_EXTS = ["mp4","webm","mkv","mov","avi","3gp"];
+function isImgExt(n){ const e=(n||"").split(".").pop().toLowerCase(); return IMG_EXTS.includes(e); }
+function toggleFeView(){
+  feView = feView === "details" ? "tiles" : "details";
+  try{ localStorage.setItem(FE_VIEW_KEY, feView); }catch(e){}
+  applyFeView();
+}
+function applyFeView(){
+  const tiles = feView === "tiles";
+  document.getElementById("feListWrap").style.display = tiles ? "none" : "";
+  document.getElementById("tileView").style.display = tiles ? "grid" : "none";
+  const b = document.getElementById("feViewBtn");
+  if(b) b.innerHTML = `<span class="fe-ico">${tiles?"☰":"▦"}</span>${tiles?"詳細表示":"タイル表示"}`;
+  renderFileRows();
+}
+function renderTiles(){
+  const box = document.getElementById("tileView");
+  box.innerHTML = "";
+  const entries = sortedEntries();
+  entries.forEach((e,idx)=>{
+    const ext = e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : "";
+    let thumb;
+    if(!e.dir && isImgExt(e.name)){
+      thumb = `<img loading="lazy" src="/api/file?path=${encodeURIComponent(e.path)}&inline=1" alt="">`;
+    }else{
+      const ico = e.dir ? "📁" : (VID_EXTS.includes(ext) ? "🎬" : "📄");
+      thumb = ico;
+    }
+    const t = document.createElement("div");
+    t.className = "tile";
+    t.innerHTML =
+      `<span class="t-sel"><input type="checkbox" class="selc" value="${esc(e.apath)}"></span>`+
+      `<div class="t-img">${thumb}</div>`+
+      `<div class="t-name">${esc(e.name)}${e.dir?"/":""}</div>`+
+      `<div class="t-size">${e.dir?"":fmtSize(e.size)}</div>`;
+    t.onclick = ev=>{
+      if(ev.target.classList.contains("selc")){ updSel(); return; }
+      if(e.dir) loadFiles(e.path);
+      else previewFile(e.path, e.name);
+    };
+    t.oncontextmenu = ev=>{ ev.preventDefault(); fileCtx(entries[idx], ev.clientX, ev.clientY); };
+    box.appendChild(t);
+  });
+  if(!entries.length) box.innerHTML = `<div class="meta" style="padding:20px">項目がありません</div>`;
+}
 function renderFileRows(){
   const tb = document.getElementById("fileList");
+  if(feView === "tiles"){ renderTiles(); updSel(); return; }
   tb.innerHTML = "";
   const entries = sortedEntries();
   document.getElementById("feCount").textContent =
@@ -1491,6 +1598,7 @@ function fileCtx(e, x, y){
     items.push({label:"表示", fn:()=>previewFile(p,name)});
     if(canEdit) items.push({label:"編集", fn:()=>openEditor(p)});
     if(ext==="py") items.push({label:"▶ Python実行", fn:()=>pyRunFile(p)});
+    if(ext==="zip") items.push({label:"📦 解凍", fn:()=>unzipFile(p,name)});
     items.push({label:"ダウンロード", fn:()=>{ location.href="/api/file?path="+encodeURIComponent(p); }});
   }
   items.push("-",
@@ -1618,28 +1726,28 @@ document.getElementById("nfList").addEventListener("contextmenu", e=>{
 
 /* ===== multi select ===== */
 function updSel(){
-  const boxes = document.querySelectorAll("#fileList .selc");
-  const n = document.querySelectorAll("#fileList .selc:checked").length;
+  const boxes = document.querySelectorAll("#winFiles .selc");
+  const n = document.querySelectorAll("#winFiles .selc:checked").length;
   document.getElementById("selBar").style.display = n ? "flex" : "none";
   document.getElementById("selCount").textContent = n;
   const all = document.getElementById("selAll");
   all.checked = n > 0 && n === boxes.length;
 }
 function toggleSelAll(v){
-  document.querySelectorAll("#fileList .selc").forEach(c=>c.checked=v);
+  document.querySelectorAll("#winFiles .selc").forEach(c=>c.checked=v);
   updSel();
 }
 function selAllToggle(){
-  const boxes = document.querySelectorAll("#fileList .selc");
+  const boxes = document.querySelectorAll("#winFiles .selc");
   const all = [...boxes].every(c=>c.checked);
   toggleSelAll(!all);
 }
 function clearSel(){
-  document.querySelectorAll("#fileList .selc").forEach(c=>c.checked=false);
+  document.querySelectorAll("#winFiles .selc").forEach(c=>c.checked=false);
   updSel();
 }
 async function zipSelected(){
-  const paths = [...document.querySelectorAll("#fileList .selc:checked")].map(c=>c.value);
+  const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
   if(!paths.length) return;
   const r = await api("/api/zipmulti", {method:"POST",
     headers:{"Content-Type":"application/json"}, body:JSON.stringify({paths})});
@@ -1739,6 +1847,15 @@ async function addSharePrompt(){
   loadFolders();
 }
 
+async function unzipFile(path,name){
+  if(!confirm(name+" を解凍しますか？\n（同じフォルダに "+name.replace(/\.zip$/i,"")+" フォルダが作成されます）")) return;
+  const r = await api("/api/unzip?path="+encodeURIComponent(path),{method:"POST"});
+  const j = await r.json().catch(()=>({}));
+  if(j.ok){
+    alert(j.files+"個のファイルを解凍しました");
+    if(j.dir) loadFiles(j.dir); else loadFiles(currentPath);
+  }else alert("解凍失敗: "+(j.error||r.status));
+}
 async function delFile(path,name){
   if(!confirm(name+" を削除しますか？")) return;
   await api("/api/delete?path="+encodeURIComponent(path),{method:"POST"});
@@ -1861,12 +1978,52 @@ function copyClip(){
 setInterval(()=>loadClip(false), 4000);
 
 /* ===== preview / QR ===== */
+/* ===== image viewer ===== */
+let ivList = [], ivIdx = -1;
 function previewFile(path,name){
+  if(isImgExt(name)){ openImgView(path, name); return; }
   document.getElementById("previewName").textContent = name;
   document.getElementById("previewFrame").src =
     "/api/file?path=" + encodeURIComponent(path) + "&inline=1";
   document.getElementById("previewOverlay").classList.add("open");
 }
+function openImgView(path, name){
+  ivList = fileEntries.filter(e=>!e.dir && isImgExt(e.name));
+  ivIdx = ivList.findIndex(e=>e.path===path);
+  if(ivIdx < 0) ivList = [{path:path,name:name}], ivIdx = 0;
+  showIv();
+}
+function showIv(){
+  const e = ivList[ivIdx];
+  document.getElementById("ivName").textContent =
+    e.name + (ivList.length>1 ? ` (${ivIdx+1}/${ivList.length})` : "");
+  document.getElementById("ivImg").src =
+    "/api/file?path=" + encodeURIComponent(e.path) + "&inline=1";
+  document.getElementById("imgView").classList.add("open");
+}
+function ivNav(d){
+  ivIdx = (ivIdx + d + ivList.length) % ivList.length;
+  showIv();
+}
+function ivDownload(){
+  const e = ivList[ivIdx];
+  const a = document.createElement("a");
+  a.href = "/api/file?path=" + encodeURIComponent(e.path);
+  a.download = e.name; a.click();
+}
+function closeImgView(){
+  document.getElementById("imgView").classList.remove("open");
+  document.getElementById("ivImg").src = "";
+}
+document.getElementById("imgView").addEventListener("click", e=>{
+  if(e.target.id === "imgView" || e.target.classList.contains("iv-body")) ivNav(1);
+});
+document.addEventListener("keydown", e=>{
+  if(!document.getElementById("imgView").classList.contains("open")) return;
+  if(e.key==="Escape") closeImgView();
+  if(e.key==="ArrowRight") ivNav(1);
+  if(e.key==="ArrowLeft") ivNav(-1);
+});
 function closePreview(){
   document.getElementById("previewOverlay").classList.remove("open");
   document.getElementById("previewFrame").src = "about:blank";
@@ -2232,17 +2389,40 @@ function drawStats(){
 }
 
 /* ===== desktop widgets ===== */
+function wGet(k,d){ try{ return localStorage.getItem(k) ?? d; }catch(e){ return d; } }
+function wSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 const WIDGET_KEY = "tbl_widget";
-function widgetOn(){ try{ return localStorage.getItem(WIDGET_KEY)==="1"; }catch(e){ return false; } }
-function setWidget(on){
-  try{ localStorage.setItem(WIDGET_KEY, on?"1":"0"); }catch(e){}
-  document.getElementById("deskWidgets").innerHTML = "";
-  if(on) renderWidget();
+function widgetOn(){ return wGet(WIDGET_KEY,"0")==="1"; }
+function setWidget(on){ wSet(WIDGET_KEY, on?"1":"0"); renderWidgets(); }
+function wToggle(key,on){
+  wSet(key, on?"1":"0");
+  if(key==="tbl_w_weather") document.getElementById("wWeatherOpt").style.display = on?"block":"none";
+  if(key==="tbl_w_photo") document.getElementById("wPhotoOpt").style.display = on?"block":"none";
+  renderWidgets();
 }
+function anyWidget(){ return widgetOn() || wGet("tbl_w_weather","0")==="1" ||
+  wGet("tbl_w_cal","0")==="1" || wGet("tbl_w_photo","0")==="1"; }
 let wHist = [];
-async function renderWidget(){
+let photoIdx = 0, photoList = [], photoTimer = null;
+
+async function renderWidgets(){
   const el = document.getElementById("deskWidgets");
-  if(!widgetOn()){ el.innerHTML=""; return; }
+  if(!el) return;
+  if(!anyWidget()){ el.innerHTML=""; return; }
+  el.innerHTML = "";
+  if(widgetOn()) el.appendChild(await buildStatsWidget());
+  if(wGet("tbl_w_weather","0")==="1") el.appendChild(await buildWeatherWidget());
+  if(wGet("tbl_w_cal","0")==="1") el.appendChild(buildCalWidget());
+  if(wGet("tbl_w_photo","0")==="1") el.appendChild(await buildPhotoWidget());
+}
+function mkWidget(title, html){
+  const w = document.createElement("div");
+  w.className = "widget";
+  w.innerHTML = `<div class="w-title">${title}</div>` + html;
+  return w;
+}
+async function buildStatsWidget(){
+  const w = mkWidget("🖥 "+T("システム"), `<div class="w-big">…</div>`);
   try{
     const [st, bt] = await Promise.all([
       (await api("/api/stats")).json().catch(()=>({})),
@@ -2250,15 +2430,12 @@ async function renderWidget(){
     const lvl = bt.level>=0 ? bt.level+"%" : "-";
     const cpu = st.cpu?.pct ?? "-", mem = st.mem?.pct ?? "-",
           tmp = st.tempC!=null ? st.tempC+"°C" : "-";
-    const w = document.createElement("div");
-    w.className = "widget"; w.id = "wStats";
     w.innerHTML =
       `<div class="w-title">🖥 ${T("システム")}</div>`+
       `<div class="w-big">🔋 ${lvl} <span style="font-size:12px;color:#78909c">CPU ${cpu}% / MEM ${mem}%</span></div>`+
       `<div class="w-row"><span>${T("温度")}</span><span>${tmp}</span></div>`+
       `<div class="w-row"><span>${T("受信")}/${T("送信")}</span><span>${(st.net?.rxKBs??0)+(st.net?.txKBs??0)} KB/s</span></div>`+
       `<canvas id="wCanvas"></canvas>`;
-    el.innerHTML = ""; el.appendChild(w);
     wHist.push({cpu:st.cpu?.pct||0, mem:st.mem?.pct||0});
     if(wHist.length>60) wHist.shift();
     const cv = document.getElementById("wCanvas");
@@ -2277,9 +2454,93 @@ async function renderWidget(){
       });
     }
   }catch(e){}
+  return w;
 }
-setInterval(renderWidget, 5000);
-renderWidget();
+/* 天気（Open-Meteo、キー不要） */
+const WMO = {0:["☀️","晴れ"],1:["🌤","晴れ時々曇"],2:["⛅","曇り時々晴れ"],3:["☁️","曇り"],
+  45:["🌫","霧"],48:["🌫","霧"],51:["🌦","霧雨"],53:["🌦","霧雨"],55:["🌧","霧雨"],
+  61:["🌧","小雨"],63:["🌧","雨"],65:["🌧","大雨"],71:["🌨","小雪"],73:["🌨","雪"],
+  75:["❄️","大雪"],80:["🌦","にわか雨"],81:["🌧","にわか雨"],82:["⛈","豪雨"],
+  95:["⛈","雷雨"],96:["⛈","雷雨"],99:["⛈","雷雨"]};
+async function buildWeatherWidget(){
+  const city = wGet("tbl_w_city","Tokyo");
+  const w = mkWidget("🌤 "+city, `<div class="w-big">読込中…</div>`);
+  try{
+    const g = await (await fetch(
+      "https://geocoding-api.openmeteo.com/v1/search?name="+
+      encodeURIComponent(city)+"&count=1&language=ja")).json();
+    const loc = g.results && g.results[0];
+    if(!loc){ w.querySelector(".w-big").textContent = "都市が見つかりません"; return w; }
+    const f = await (await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}`+
+      `&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m`+
+      `&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`)).json();
+    const cur = f.current||{}, day = (f.daily&&f.daily.time&&f.daily)||{};
+    const ic = (WMO[cur.weather_code]||["🌡",""])[0];
+    const tmax = day.temperature_2m_max?.[0], tmin = day.temperature_2m_min?.[0];
+    w.innerHTML =
+      `<div class="w-title">${ic} ${esc(loc.name)}${loc.admin1?" "+esc(loc.admin1):""}</div>`+
+      `<div class="w-big">${Math.round(cur.temperature_2m??0)}°C `+
+      `<span style="font-size:12px;color:#78909c">${(WMO[cur.weather_code]||["",""])[1]}</span></div>`+
+      `<div class="w-row"><span>最高/最低</span><span>${tmax!=null?Math.round(tmax):"-"}° / ${tmin!=null?Math.round(tmin):"-"}°</span></div>`+
+      `<div class="w-row"><span>湿度/風速</span><span>${cur.relative_humidity_2m??"-"}% / ${cur.wind_speed_10m??"-"}km/h</span></div>`;
+  }catch(e){ w.querySelector(".w-big").textContent = "取得失敗"; }
+  return w;
+}
+/* カレンダー */
+function buildCalWidget(){
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  const first = new Date(y,m,1).getDay();
+  const days = new Date(y,m+1,0).getDate();
+  const today = now.getDate();
+  const names = ["日","月","火","水","木","金","土"];
+  let cells = names.map(n=>`<span style="color:#9e9e9e;font-size:9px">${n}</span>`).join("");
+  for(let i=0;i<first;i++) cells += "<span></span>";
+  for(let d=1;d<=days;d++){
+    cells += `<span style="font-size:10px;padding:1px 0;${d===today?
+      "background:#0067C0;color:#fff;border-radius:50%;font-weight:600":""}">${d}</span>`;
+  }
+  return mkWidget(`📅 ${y}年${m+1}月`,
+    `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center">${cells}</div>`);
+}
+/* フォトフレーム */
+async function buildPhotoWidget(){
+  const dir = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
+  const w = mkWidget("🖼 フォトフレーム", `<div class="w-big" style="font-size:13px">読込中…</div>`);
+  try{
+    const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
+    photoList = (j.entries||[]).filter(e=>!e.dir && isImgExt(e.name));
+    if(!photoList.length){
+      w.innerHTML = `<div class="w-title">🖼 フォトフレーム</div><div class="w-big" style="font-size:12px">画像なし: ${esc(dir)}</div>`;
+      return w;
+    }
+    const show = ()=>{
+      const img = w.querySelector(".pf-img");
+      if(img) img.src = "/api/file?path="+encodeURIComponent(photoList[photoIdx%photoList.length].path)+"&inline=1";
+    };
+    w.innerHTML = `<div class="w-title">🖼 フォトフレーム</div>`+
+      `<div style="height:110px;border-radius:6px;overflow:hidden;background:#eceff1">`+
+      `<img class="pf-img" style="width:100%;height:100%;object-fit:cover" alt=""></div>`+
+      `<div class="w-row" style="margin-top:4px"><span class="meta">${photoIdx%photoList.length+1}/${photoList.length}</span><span class="meta">${esc(dir)}</span></div>`;
+    show();
+    photoIdx = (photoIdx+1) % photoList.length;
+    clearInterval(photoTimer);
+    photoTimer = setInterval(()=>{ photoIdx=(photoIdx+1)%photoList.length; show(); }, 10000);
+  }catch(e){ w.querySelector(".w-big").textContent = "フォルダを開けません"; }
+  return w;
+}
+/* 定期更新 */
+setInterval(async ()=>{
+  if(!anyWidget()) return;
+  const el = document.getElementById("deskWidgets");
+  const kids = el.children;
+  if(widgetOn() && kids[0]){
+    const nw = await buildStatsWidget();
+    el.replaceChild(nw, kids[0]);
+  }
+}, 5000);
+renderWidgets();
 
 /* ===== browser bookmarks & settings ===== */
 const BM_KEY = "tbl_bm", START_KEY = "tbl_bm_start";
@@ -2596,6 +2857,13 @@ function renderTbEdit(){
     unpinned.map(id=>row(id,-1,0)).join("");
   document.getElementById("tbIconOnly").checked = !!l.iconOnly;
   document.getElementById("wStatsChk").checked = widgetOn();
+  document.getElementById("wWeatherChk").checked = wGet("tbl_w_weather","0")==="1";
+  document.getElementById("wCalChk").checked = wGet("tbl_w_cal","0")==="1";
+  document.getElementById("wPhotoChk").checked = wGet("tbl_w_photo","0")==="1";
+  document.getElementById("wCity").value = wGet("tbl_w_city","Tokyo");
+  document.getElementById("wPhotoPath").value = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
+  document.getElementById("wWeatherOpt").style.display = wGet("tbl_w_weather","0")==="1"?"block":"none";
+  document.getElementById("wPhotoOpt").style.display = wGet("tbl_w_photo","0")==="1"?"block":"none";
   document.getElementById("tbCustomList").innerHTML = (l.custom||[]).map((c,i)=>
     `<tr><td>${esc(c.label)}</td><td class="meta" style="font-size:11px">${esc(c.url)}</td>`+
     `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delTbCustom(${i});return false">×</a></td></tr>`
@@ -3690,6 +3958,7 @@ document.querySelectorAll("#winSettings .set-nav-btn").forEach(b=>{
 
 /* init: ファイルウィンドウを最初に開く */
 openWin("winFiles");
+applyFeView();
 loadFiles("");
 document.getElementById("addrBar")?.addEventListener("click", e=>{
   if(!e.target.closest(".fe-crumb,.fe-addr-copy")) copyPath();

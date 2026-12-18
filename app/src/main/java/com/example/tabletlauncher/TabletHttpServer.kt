@@ -166,6 +166,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/upload" && session.method == Method.POST -> apiUpload(session)
             path == "api/system" && session.method == Method.GET -> apiSystem()
             path == "api/zip" && session.method == Method.GET -> apiZip(session)
+            path == "api/unzip" && session.method == Method.POST -> apiUnzip(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
             path == "send" -> serveSend()
             path == "setup" -> serveSetup(session)
@@ -574,6 +575,47 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         } catch (e: Exception) {
             tmp.delete()
             jsonError(Status.INTERNAL_ERROR, e.message ?: "zip failed")
+        }
+    }
+
+    // ---------- unzip ----------
+
+    private fun apiUnzip(session: IHTTPSession): Response {
+        val f = try { FileOps.resolve(relPath(session)) } catch (e: Exception) {
+            return jsonError(Status.BAD_REQUEST, "bad path")
+        }
+        if (!f.isFile || !f.name.endsWith(".zip", true)) {
+            return jsonError(Status.BAD_REQUEST, "not a zip file")
+        }
+        val dest = File(f.parentFile, f.name.removeSuffix(".zip")
+            .removeSuffix(".ZIP"))
+        var count = 0
+        return try {
+            java.util.zip.ZipInputStream(f.inputStream().buffered()).use { zis ->
+                var e: java.util.zip.ZipEntry?
+                val buf = ByteArray(64 * 1024)
+                while (zis.nextEntry.also { e = it } != null) {
+                    val name = e!!.name.replace('\\', '/')
+                    if (name.contains("..") || name.startsWith("/")) continue
+                    val out = File(dest, name)
+                    if (!out.canonicalPath.startsWith(dest.canonicalPath + File.separator) &&
+                        out.canonicalPath != dest.canonicalPath) continue
+                    if (e!!.isDirectory) { out.mkdirs(); continue }
+                    out.parentFile?.mkdirs()
+                    out.outputStream().use { outs ->
+                        while (true) {
+                            val n = zis.read(buf)
+                            if (n < 0) break
+                            outs.write(buf, 0, n)
+                        }
+                    }
+                    count++
+                }
+            }
+            json(JSONObject().put("ok", true).put("files", count)
+                .put("dir", dest.path))
+        } catch (ex: Exception) {
+            jsonError(Status.INTERNAL_ERROR, ex.message ?: "unzip failed")
         }
     }
 
