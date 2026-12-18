@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#263238">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <title>SevTabOS</title>
 <style>
   * { box-sizing: border-box; }
@@ -35,6 +37,14 @@
   }
   #deskClock .dc-t { font-size:30px; font-weight:300; letter-spacing:.5px; }
   #deskClock .dc-d { font-size:13px; opacity:.85; margin-top:2px; }
+  #deskWidgets { position:absolute; left:14px; bottom:12px; display:flex; flex-direction:column; gap:10px; }
+  .widget { background:rgba(255,255,255,.82); backdrop-filter:blur(8px);
+    border-radius:10px; padding:10px 14px; min-width:170px;
+    box-shadow:0 2px 10px rgba(0,0,0,.18); font-size:12px; color:#263238; }
+  .widget .w-title { font-weight:600; font-size:11px; color:#546e7a; margin-bottom:4px; }
+  .widget .w-row { display:flex; justify-content:space-between; padding:1px 0; }
+  .widget .w-big { font-size:22px; font-weight:300; }
+  .widget canvas { width:100%; height:36px; display:block; margin-top:4px; }
 
   /* desktop icons */
   #icons { position:absolute; top:14px; left:14px; display:flex; flex-direction:column; flex-wrap:wrap; gap:10px; max-height:90%; }
@@ -468,6 +478,7 @@
     <span id="scIcons" style="display:contents"></span>
   </div>
   <div id="deskClock"><div class="dc-t" id="dcTime">--:--</div><div class="dc-d" id="dcDate"></div></div>
+  <div id="deskWidgets"></div>
 
   <!-- ファイルエクスプローラー -->
   <div class="win" id="winFiles" style="left:30px;top:30px;width:62%;height:74%">
@@ -545,6 +556,7 @@
         <button class="ghost" onclick="sendKey('KEYCODE_POWER')">電源</button>
         <input type="text" id="keyText" placeholder="テキスト入力" style="flex:1;min-width:120px">
         <button class="act" onclick="sendText()">送信</button>
+        <button class="ghost" onclick="saveScreenshot()">📷 保存</button>
       </div>
       <div id="screenWrap" style="flex:1;overflow:auto;background:#000;display:flex;justify-content:center">
         <img id="screenImg" style="max-width:100%;cursor:crosshair;user-select:none" alt="screen"
@@ -590,6 +602,7 @@
           <div class="tm-item" data-k="mem" onclick="tmSel('mem')">▤ メモリ</div>
           <div class="tm-item" data-k="temp" onclick="tmSel('temp')">🌡 温度</div>
           <div class="tm-item" data-k="net" onclick="tmSel('net')">⇅ ネットワーク</div>
+          <div class="tm-item" data-k="bat" onclick="tmSel('bat')">🔋 バッテリー</div>
         </div>
         <div class="tm-main">
           <div class="tm-big"><span id="tmBigVal">-</span><span class="tm-bigunit" id="tmBigUnit">%</span></div>
@@ -622,6 +635,12 @@
         <button class="ghost" onclick="loadInbox()">更新</button>
         <span class="meta">タスクバー「QR送信」のQRをスマホで読み取って送信できます</span>
       </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input type="text" id="shareText" placeholder="URLまたはテキストを入力" style="flex:1">
+        <button class="act" onclick="shareQr('shareurl')">🔗 QR送信</button>
+        <button class="act" onclick="shareQr('sharetext')">📄 QR送信</button>
+      </div>
+      <div class="meta" style="margin-bottom:6px">スマホでQRを読み取ると、このURL/テキストがスマホ側に表示されます（開く/コピー）</div>
       <div id="inboxList" style="flex:1;overflow-y:auto"></div>
     </div>
   </div>
@@ -843,6 +862,11 @@
         </div>
         <table style="margin-top:6px"><tbody id="tbCustomList"></tbody></table>
       </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">デスクトップ ウィジェット</div>
+        <label class="meta"><input type="checkbox" id="wStatsChk" onchange="setWidget(this.checked)"> システム情報（バッテリー/CPU/メモリ/温度）を表示</label>
+        <div class="meta" style="margin-top:4px">このブラウザのデスクトップ左下に表示されます</div>
+      </div>
       </div>
       <div class="set-page" data-page="account">
       <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
@@ -890,6 +914,27 @@
           <input type="text" id="scTarget" placeholder="python/tk_test.py または java -jar ... &" style="flex:1">
           <button class="act" onclick="addShortcut()">追加</button>
         </div>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">アプリの更新</div>
+        <div class="meta" id="updState">GitHub Releasesを確認します</div>
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
+          <button class="ghost" onclick="checkUpdate()">更新を確認</button>
+          <button class="act" id="updDl" onclick="downloadUpdate()" style="display:none">ダウンロード</button>
+          <button class="act" id="updInst" onclick="installUpdate()" style="display:none;background:#2e7d32;border-color:#2e7d32">インストール</button>
+          <span class="meta" id="updProg"></span>
+        </div>
+        <div class="meta" id="updInfo" style="margin-top:4px;white-space:pre-wrap"></div>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">設定のバックアップ</div>
+        <div class="meta" style="margin-bottom:6px">ユーザー・壁紙・ショートカット・タスクバー・全設定をJSONで保存/復元します</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <a class="act" style="text-decoration:none;display:inline-block" href="/api/settings/export">⬇ エクスポート</a>
+          <button class="ghost" onclick="document.getElementById('impFile').click()">⬆ インポート</button>
+          <input type="file" id="impFile" accept=".json,application/json" style="display:none" onchange="importSettings(this)">
+        </div>
+        <div class="meta" id="impState" style="margin-top:4px"></div>
       </div>
       <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
         <div style="font-weight:600;margin-bottom:6px">初期化</div>
@@ -998,6 +1043,10 @@
         <button class="ghost" onclick="testQuake()">テスト通知</button>
       </div>
       <div id="qkLast" class="meta" style="margin-bottom:8px">最終検知: -</div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <button class="ghost" id="qkMapBtn" onclick="toggleQuakeMap()" style="font-size:11px">🗺 震央マップ</button>
+      </div>
+      <div id="qkMap" style="display:none;height:220px;border:1px solid #90a4ae;border-radius:6px;margin-bottom:8px"></div>
       <div style="font-weight:600;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">
         <span>地震・津波情報（全履歴）</span>
         <button class="ghost" id="qkSortBtn" onclick="toggleQkSort()" style="font-size:11px;padding:2px 8px">新しい順</button>
@@ -1712,15 +1761,23 @@ function closePreview(){
   document.getElementById("previewOverlay").classList.remove("open");
   document.getElementById("previewFrame").src = "about:blank";
 }
-function showQr(mode){
+function showQr(mode, data){
   const send = mode === "send";
   document.getElementById("qrTitle").textContent =
     send ? "スマホからテキスト送信" : "スマホからアクセス";
   document.getElementById("qrImg").src =
-    "/api/qrcode.png" + (send ? "?what=send" : "");
+    "/api/qrcode.png" + (send ? "?what=send" : "") +
+    ((mode==="shareurl"||mode==="sharetext") ?
+      "?what="+mode+"&data="+encodeURIComponent(data||"") : "");
   document.getElementById("qrUrl").textContent = send ?
     "読み取り → テキスト入力 → 送信（受信はINBOX）" : location.origin + "/";
   document.getElementById("qrOverlay").classList.add("open");
+}
+function shareQr(kind){
+  let v = document.getElementById("shareText").value.trim();
+  if(!v){ alert("URLまたはテキストを入力してください"); return; }
+  if(kind==="shareurl" && !/^https?:\/\//i.test(v)) v = "https://" + v;
+  showQr(kind, v);
 }
 function closeQr(){
   document.getElementById("qrOverlay").classList.remove("open");
@@ -1911,6 +1968,12 @@ function sendText(){
   document.getElementById("keyText").value = "";
   setTimeout(refreshScreen, 400);
 }
+function saveScreenshot(){
+  const a = document.createElement("a");
+  a.href = "/api/screen?t=" + Date.now();
+  a.download = "screenshot-" + new Date().toISOString().replace(/[:.]/g,"-") + ".png";
+  document.body.appendChild(a); a.click(); a.remove();
+}
 
 /* ===== task manager ===== */
 const IMP = {100:"前面",200:"可視",300:"サービス",400:"背景",500:"キャッシュ"};
@@ -1954,7 +2017,8 @@ openWin = function(id){
 };
 
 /* ===== task manager: performance tab ===== */
-const statHist = {cpu:[], mem:[], temp:[], net:[]};
+const statHist = {cpu:[], mem:[], temp:[], net:[], bat:[]};
+let lastBatt = null;
 let statTimer = null;
 let tmMetric = "cpu";
 let lastStats = null;
@@ -1985,6 +2049,11 @@ async function loadStats(){
     pushHist("mem", j.mem?.pct ?? 0);
     pushHist("temp", j.tempC ?? 0);
     pushHist("net", (j.net?.rxKBs||0)+(j.net?.txKBs||0));
+    try{
+      const b = await (await api("/api/battery")).json();
+      lastBatt = b;
+      if(b.level >= 0) pushHist("bat", b.level);
+    }catch(e){}
     renderTm();
   }catch(e){}
 }
@@ -2007,13 +2076,21 @@ function renderTm(){
     rows = [[T("現在の温度"), (j.tempC??"-")+"°C"],
             [T("最高"), t.length?Math.max(...t).toFixed(1)+"°C":"-"],
             [T("最低"), t.length?Math.min(...t).toFixed(1)+"°C":"-"]];
+  }else if(tmMetric==="bat"){
+    const b = lastBatt;
+    big = b && b.level >= 0 ? b.level : "-";
+    unit = "%";
+    rows = [[T("残量"), b && b.level>=0 ? b.level+"%":"-"],
+            [T("状態"), b ? (b.charging ? "⚡ "+T("充電中") : "🔋 "+T("放電中")) : "-"],
+            [T("電圧"), b && b.voltage>0 ? (b.voltage/1000).toFixed(1)+"V" : "-"],
+            [T("温度"), b && b.temp>=0 ? b.temp+"°C" : "-"]];
   }else{
     unit = "KB/s";
     big = (j.net?.rxKBs!=null || j.net?.txKBs!=null)
       ? ((j.net?.rxKBs||0)+(j.net?.txKBs||0)) : "-";
-    rows = [[T("受信速度"), (j.net?.rxKBs??"-")+" KB/s"],
-            [T("送信速度"), (j.net?.txKBs??"-")+" KB/s"],
-            [T("合計"), big+" KB/s"]];
+    rows = [[T("受信速度"),(j.net?.rxKBs??"-")+" KB/s"],
+            [T("送信速度"),(j.net?.txKBs??"-")+" KB/s"],
+            [T("合計"),big+" KB/s"]];
   }
   document.getElementById("tmBigVal").textContent = big;
   document.getElementById("tmBigUnit").textContent = unit;
@@ -2029,8 +2106,10 @@ function drawStats(){
   const ctx = cv.getContext("2d");
   ctx.clearRect(0,0,w,h);
   const d = statHist[tmMetric] || [];
-  const color = {cpu:"#e53935",mem:"#1e88e5",temp:"#fb8c00",net:"#43a047"}[tmMetric];
-  const max = (tmMetric==="temp"||tmMetric==="net") ? Math.max(50,...d,1) : 100;
+  const color = {cpu:"#e53935",mem:"#1e88e5",temp:"#fb8c00",net:"#43a047",bat:"#8e24aa"}[tmMetric];
+  const max = tmMetric==="temp" ? Math.max(50,...d,1)
+          : tmMetric==="bat" ? 100
+          : tmMetric==="net" ? Math.max(50,...d,1) : 100;
   if(d.length<2) return;
   ctx.strokeStyle = color; ctx.lineWidth = 1.5*devicePixelRatio;
   ctx.beginPath();
@@ -2041,6 +2120,56 @@ function drawStats(){
   });
   ctx.stroke();
 }
+
+/* ===== desktop widgets ===== */
+const WIDGET_KEY = "tbl_widget";
+function widgetOn(){ try{ return localStorage.getItem(WIDGET_KEY)==="1"; }catch(e){ return false; } }
+function setWidget(on){
+  try{ localStorage.setItem(WIDGET_KEY, on?"1":"0"); }catch(e){}
+  document.getElementById("deskWidgets").innerHTML = "";
+  if(on) renderWidget();
+}
+let wHist = [];
+async function renderWidget(){
+  const el = document.getElementById("deskWidgets");
+  if(!widgetOn()){ el.innerHTML=""; return; }
+  try{
+    const [st, bt] = await Promise.all([
+      (await api("/api/stats")).json().catch(()=>({})),
+      (await api("/api/battery")).json().catch(()=>({}))]);
+    const lvl = bt.level>=0 ? bt.level+"%" : "-";
+    const cpu = st.cpu?.pct ?? "-", mem = st.mem?.pct ?? "-",
+          tmp = st.tempC!=null ? st.tempC+"°C" : "-";
+    const w = document.createElement("div");
+    w.className = "widget"; w.id = "wStats";
+    w.innerHTML =
+      `<div class="w-title">🖥 ${T("システム")}</div>`+
+      `<div class="w-big">🔋 ${lvl} <span style="font-size:12px;color:#78909c">CPU ${cpu}% / MEM ${mem}%</span></div>`+
+      `<div class="w-row"><span>${T("温度")}</span><span>${tmp}</span></div>`+
+      `<div class="w-row"><span>${T("受信")}/${T("送信")}</span><span>${(st.net?.rxKBs??0)+(st.net?.txKBs??0)} KB/s</span></div>`+
+      `<canvas id="wCanvas"></canvas>`;
+    el.innerHTML = ""; el.appendChild(w);
+    wHist.push({cpu:st.cpu?.pct||0, mem:st.mem?.pct||0});
+    if(wHist.length>60) wHist.shift();
+    const cv = document.getElementById("wCanvas");
+    if(cv && wHist.length>1){
+      const c2 = cv.getContext("2d");
+      const W = cv.width = cv.clientWidth*2, H = cv.height = 72;
+      c2.clearRect(0,0,W,H);
+      [["#e53935",h=>h.cpu],["#1e88e5",h=>h.mem]].forEach(([col,f])=>{
+        c2.strokeStyle=col; c2.lineWidth=2; c2.beginPath();
+        wHist.forEach((v,i)=>{
+          const x=i/(wHist.length-1)*(W-8)+4;
+          const y=H-4-Math.min(f(v)/100,1)*(H-8);
+          i===0?c2.moveTo(x,y):c2.lineTo(x,y);
+        });
+        c2.stroke();
+      });
+    }
+  }catch(e){}
+}
+setInterval(renderWidget, 5000);
+renderWidget();
 
 /* ===== browser bookmarks & settings ===== */
 const BM_KEY = "tbl_bm", START_KEY = "tbl_bm_start";
@@ -2356,6 +2485,7 @@ function renderTbEdit(){
     sortedPinned.map((id,i)=>row(id,i,sortedPinned.length)).join("") +
     unpinned.map(id=>row(id,-1,0)).join("");
   document.getElementById("tbIconOnly").checked = !!l.iconOnly;
+  document.getElementById("wStatsChk").checked = widgetOn();
   document.getElementById("tbCustomList").innerHTML = (l.custom||[]).map((c,i)=>
     `<tr><td>${esc(c.label)}</td><td class="meta" style="font-size:11px">${esc(c.url)}</td>`+
     `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delTbCustom(${i});return false">×</a></td></tr>`
@@ -2788,6 +2918,9 @@ async function loadNotif(){
         `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" ・常駐":""}</span></div>`+
         (body ? `<div style="margin-top:2px;white-space:pre-wrap">${esc(body)}</div>` : "")+
         (n.sub ? `<div class="meta">${esc(n.sub)}</div>` : "")+
+        ((n.actions||[]).length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">`+
+          (n.actions||[]).map((a,i)=>`<button class="mini" onclick="notifAction(${JSON.stringify(n.key)},${i})">${esc(a)}</button>`).join("")+
+          `<button class="mini danger" onclick="notifAction(${JSON.stringify(n.key)},-1)">✕ 消去</button></div>` : "")+
         `<div class="meta" style="font-size:10px">${esc(t)}</div></div>`;
     }).join("") || `<div class="meta">通知はまだありません</div>`;
   }catch(e){}
@@ -2798,6 +2931,74 @@ async function clearNotif(){
 }
 async function openNotifAccess(){
   await api("/api/notif/open", {method:"POST"});
+}
+async function notifAction(key, idx){
+  try{
+    await api("/api/notif/action", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({key:key, idx:idx})});
+  }catch(e){}
+  setTimeout(loadNotif, 600);
+}
+
+/* ===== app update ===== */
+let updUrl = "";
+async function checkUpdate(){
+  const st = document.getElementById("updState");
+  st.textContent = "確認中...";
+  try{
+    const j = await (await api("/api/update/check")).json();
+    updUrl = j.url || "";
+    document.getElementById("updDl").style.display = j.update ? "" : "none";
+    document.getElementById("updInst").style.display =
+      (j.state==="downloaded" || j.state==="error") ? "" : "none";
+    if(j.update){
+      st.textContent = `新しいバージョンがあります: ${j.latest}（現在 ${j.current}）`;
+      document.getElementById("updInfo").textContent =
+        (j.notes||"").slice(0,300) + (j.size?`\nサイズ: ${(j.size/1048576).toFixed(1)} MB`:"");
+      if(j.state==="downloaded") st.textContent += "（ダウンロード済み）";
+      if(j.state==="error") st.textContent += "（DL失敗: "+(j.error||"")+")";
+    }else{
+      st.textContent = `最新です（${j.current}）` +
+        (j.state==="downloading"?` ダウンロード中 ${j.progress}%`:"") +
+        (j.state==="downloaded"?" ダウンロード済み":"") +
+        (j.state==="error"?" エラー: "+(j.error||""):"");
+    }
+    if(j.state==="downloading"){
+      document.getElementById("updProg").textContent = j.progress+"%";
+      setTimeout(checkUpdate, 2000);
+    }else document.getElementById("updProg").textContent = "";
+  }catch(e){ st.textContent = "確認失敗: "+e.message; }
+}
+async function downloadUpdate(){
+  document.getElementById("updState").textContent = "ダウンロード開始...";
+  await api("/api/update",{method:"POST",headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"download",url:updUrl})});
+  setTimeout(checkUpdate, 1500);
+}
+async function installUpdate(){
+  const j = await (await api("/api/update",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({action:"install"})})).json();
+  document.getElementById("updState").textContent =
+    j.ok ? "インストーラーを起動しました" : (j.error||"失敗");
+}
+
+/* ===== settings export/import ===== */
+async function importSettings(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  const st = document.getElementById("impState");
+  st.textContent = "インポート中...";
+  try{
+    const body = await f.text();
+    const r = await api("/api/settings/import",{method:"POST",
+      headers:{"Content-Type":"application/json"}, body:body});
+    const j = await r.json();
+    st.textContent = j.ok ? "インポート完了。再読み込みします" : "失敗: "+(j.error||"");
+    if(j.ok) setTimeout(()=>location.reload(), 1200);
+  }catch(e){ st.textContent = "失敗: "+e.message; }
+  input.value = "";
 }
 function fmtQakeTime(s){
   if(!s) return "";
@@ -2835,6 +3036,49 @@ async function loadQuake(){
         `<b>${esc(r.ttl||"")}</b> ${sh} ${esc(r.anm||"")}${mg}`+
         `<div class="meta">${esc(fmtQakeTime(r.at))}</div></div>`;
     }).join("") || `<div class="meta">まだ検知なし</div>`;
+  }catch(e){}
+}
+
+/* ===== quake epicenter map ===== */
+let qkMapObj = null, qkMarkers = null, qkMapOn = false;
+async function toggleQuakeMap(){
+  const box = document.getElementById("qkMap");
+  qkMapOn = !qkMapOn;
+  box.style.display = qkMapOn ? "block" : "none";
+  if(!qkMapOn) return;
+  if(!window.L){ document.getElementById("qkMap").innerHTML =
+    '<div class="meta" style="padding:8px">Leaflet読み込み中...（要インターネット）</div>'; return; }
+  if(!qkMapObj){
+    qkMapObj = L.map("qkMap").setView([36.5,138.0], 4);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:12, attribution:"© OpenStreetMap"}).addTo(qkMapObj);
+    qkMarkers = L.layerGroup().addTo(qkMapObj);
+    setTimeout(()=>qkMapObj.invalidateSize(), 100);
+  }
+  setTimeout(()=>qkMapObj.invalidateSize(), 50);
+  await drawQuakeMap();
+}
+async function drawQuakeMap(){
+  if(!qkMapObj || !window.L) return;
+  try{
+    const hj = await (await api("/api/quake/history")).json();
+    const pts = (hj.history||[]).filter(r=>
+      typeof r.lat==="number" && typeof r.lon==="number" &&
+      isFinite(r.lat) && isFinite(r.lon));
+    qkMarkers.clearLayers();
+    let bounds = [];
+    pts.forEach(r=>{
+      const m = Math.abs(r.mag||5);
+      const c = document.createElement("div");
+      c.style.cssText = "border-radius:50%;background:#e53935;border:2px solid #fff;"+
+        "width:"+(10+Math.min(m,9)*3)+"px;height:"+(10+Math.min(m,9)*3)+"px;opacity:.85";
+      const mk = L.marker([r.lat,r.lon],{icon:L.divIcon({html:c,iconSize:[30,30],iconAnchor:[15,15],className:""})})
+        .addTo(qkMarkers)
+        .bindPopup(`<b>${esc(r.ttl||"")}</b><br>${r.maxi?"震度"+esc(String(r.maxi))+" ":""}M${esc(String(r.mag??"-"))}<br>${esc(fmtQakeTime(r.at))}`);
+      bounds.push([r.lat,r.lon]);
+    });
+    if(bounds.length) qkMapObj.fitBounds(bounds,{padding:[20,20],maxZoom:8});
+    else qkMapObj.setView([36.5,138.0],4);
   }catch(e){}
 }
 async function refreshBatt(){

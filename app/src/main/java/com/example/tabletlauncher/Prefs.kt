@@ -1,6 +1,8 @@
 package com.example.tabletlauncher
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 object Prefs {
@@ -383,39 +385,44 @@ object Prefs {
         sp(c).edit().putString(KEY_SHORTCUTS, json).apply()
     }
 
-    // 設定のエクスポート/インポート用
+    // 設定のエクスポート/インポート用（全キー）
     fun exportJson(c: Context): String {
         val s = sp(c)
-        return org.json.JSONObject()
-            .put("device_name", deviceName(c))
-            .put("server_port", serverPort(c))
-            .put("auth_enabled", authEnabled(c))
-            .put("auth_user", authUser(c))
-            .put("auth_pass", authPass(c))
-            .put("wall_color", wallColor(c))
-            .put("wall_image", wallImage(c))
-            .put("storage_root", storageRoot(c))
-            .put("show_hidden", showHidden(c))
-            .put("keep_screen_on", keepScreenOn(c))
-            .put("auto_start", autoStart(c))
-            .toString(2)
+        val j = JSONObject()
+        s.all.forEach { (k, v) ->
+            when (v) {
+                is Boolean -> j.put(k, v)
+                is Int -> j.put(k, v)
+                is Long -> j.put(k, v)
+                is Float -> j.put(k, v.toDouble())
+                is String -> j.put(k, v)
+                is Set<*> -> j.put(k, JSONArray(v.toList()))
+                else -> j.put(k, v.toString())
+            }
+        }
+        j.put("_exported", System.currentTimeMillis())
+        j.put("_version", 1)
+        return j.toString(2)
     }
 
     fun importJson(c: Context, json: String): Boolean {
         return try {
-            val j = org.json.JSONObject(json)
+            val j = JSONObject(json)
             val e = sp(c).edit()
-            if (j.has("device_name")) e.putString(KEY_DEVICE_NAME, j.getString("device_name"))
-            if (j.has("server_port")) e.putInt(KEY_PORT, j.getInt("server_port").coerceIn(1024, 65535))
-            if (j.has("auth_enabled")) e.putBoolean(KEY_AUTH, j.getBoolean("auth_enabled"))
-            if (j.has("auth_user")) e.putString(KEY_USER, j.getString("auth_user"))
-            if (j.has("auth_pass")) e.putString(KEY_PASS, j.getString("auth_pass"))
-            if (j.has("wall_color")) e.putInt(KEY_WALL_COLOR, j.getInt("wall_color"))
-            if (j.has("wall_image")) e.putString(KEY_WALL_IMAGE, j.getString("wall_image"))
-            if (j.has("storage_root")) e.putString(KEY_STORAGE_ROOT, j.getString("storage_root"))
-            if (j.has("show_hidden")) e.putBoolean(KEY_SHOW_HIDDEN, j.getBoolean("show_hidden"))
-            if (j.has("keep_screen_on")) e.putBoolean(KEY_KEEP_SCREEN_ON, j.getBoolean("keep_screen_on"))
-            if (j.has("auto_start")) e.putBoolean(KEY_AUTO_START, j.getBoolean("auto_start"))
+            j.keys().forEach { k ->
+                if (k.startsWith("_")) return@forEach
+                when (val v = j.opt(k)) {
+                    is Boolean -> e.putBoolean(k, v)
+                    is Int -> e.putInt(k, v)
+                    is Long -> e.putLong(k, v)
+                    is Double -> e.putLong(k, v.toLong())
+                    is String -> e.putString(k, v)
+                    is JSONArray -> {
+                        val set = (0 until v.length()).map { v.optString(it) }.toSet()
+                        e.putStringSet(k, set)
+                    }
+                }
+            }
             e.apply()
             true
         } catch (ex: Exception) { false }

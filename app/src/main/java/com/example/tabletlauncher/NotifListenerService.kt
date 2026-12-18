@@ -16,6 +16,9 @@ object NotifStore {
     private var loaded = false
     private val recent = JSONArray()
     private val seenKeys = LinkedHashSet<String>()
+    // 通知キー -> アクション（PendingIntentは永続化不可なのでメモリのみ）
+    private val actionMap = HashMap<String, Array<android.app.Notification.Action>>()
+    @Volatile var listener: NotifListenerService? = null
 
     private val histFile get() = appCtx?.let { File(it.filesDir, "notif_history.jsonl") }
 
@@ -59,6 +62,15 @@ object NotifStore {
             ex.getCharSequence(name)?.toString() ?: ""
         } catch (e: Exception) { "" }
         val big = cs(Notification.EXTRA_BIG_TEXT)
+        // アクションボタンを記録（タイトルのみJSONへ。実行はactionMap経由）
+        val acts = n.actions
+        val actTitles = JSONArray()
+        if (acts != null) {
+            synchronized(actionMap) { actionMap[key] = acts }
+            acts.forEach { a ->
+                actTitles.put(a?.title?.toString() ?: "")
+            }
+        }
         val j = JSONObject()
             .put("key", key)
             .put("pkg", sbn.packageName)
@@ -67,6 +79,7 @@ object NotifStore {
             .put("sub", cs(Notification.EXTRA_SUB_TEXT))
             .put("big", big)
             .put("ongoing", (n.flags and Notification.FLAG_ONGOING_EVENT) != 0)
+            .put("actions", actTitles)
             .put("time", sbn.postTime)
         synchronized(recent) {
             recent.put(j)
@@ -87,17 +100,40 @@ object NotifStore {
 
     fun clear() {
         synchronized(recent) { while (recent.length() > 0) recent.remove(0) }
+        synchronized(actionMap) { actionMap.clear() }
         try { histFile?.writeText("") } catch (e: Exception) { }
+    }
+
+    /** 通知のアクションボタンを実行。action="dismiss" で通知を消去 */
+    fun perform(key: String, actionIdx: Int): Boolean {
+        if (actionIdx < 0) {
+            // dismiss
+            return try {
+                listener?.cancelNotification(key)
+                true
+            } catch (e: Exception) { false }
+        }
+        val acts = synchronized(actionMap) { actionMap[key] } ?: return false
+        val a = acts.getOrNull(actionIdx) ?: return false
+        return try {
+            a.actionIntent?.send()
+            true
+        } catch (e: Exception) { false }
     }
 }
 
 class NotifListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
+        NotifStore.listener = this
         NotifStore.init(applicationContext)
         try {
             activeNotifications?.forEach { NotifStore.record(it) }
         } catch (e: Exception) { }
+    }
+
+    override fun onListenerDisconnected() {
+        NotifStore.listener = null
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {

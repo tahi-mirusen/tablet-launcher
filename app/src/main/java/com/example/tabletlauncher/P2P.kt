@@ -71,9 +71,16 @@ object P2P {
         val notifyDetail = type != "DetailScale" && type != "Foreign" && type != "Other"
         if (!notifyDetail) return
 
+        // 震央座標（地図表示用）
+        val lat = hypo.optDouble("latitude", hypo.optJSONObject("coordinate")
+            ?.optDouble("latitude", Double.NaN) ?: Double.NaN)
+        val lon = hypo.optDouble("longitude", hypo.optJSONObject("coordinate")
+            ?.optDouble("longitude", Double.NaN) ?: Double.NaN)
         Quake.record(JSONObject()
             .put("at", at).put("anm", name).put("mag", if (mag >= 0) mag else "")
-            .put("maxi", scaleText(maxScale)).put("ttl", type).put("src", "p2p"))
+            .put("maxi", scaleText(maxScale)).put("ttl", type).put("src", "p2p")
+            .put("lat", if (lat.isNaN()) JSONObject.NULL else lat)
+            .put("lon", if (lon.isNaN()) JSONObject.NULL else lon))
 
         val text = buildString {
             append(type)
@@ -123,10 +130,16 @@ object P2P {
         val name = hypo.optString("name", "")
         val mag = hypo.optDouble("magnitude", -1.0)
         val shindo = I18n.intensity(ctx, scaleText(maxTo))
+        val eewLat = hypo.optDouble("latitude", hypo.optJSONObject("coordinate")
+            ?.optDouble("latitude", Double.NaN) ?: Double.NaN)
+        val eewLon = hypo.optDouble("longitude", hypo.optJSONObject("coordinate")
+            ?.optDouble("longitude", Double.NaN) ?: Double.NaN)
         Quake.record(JSONObject()
             .put("at", eq.optString("arrivalTime", ""))
             .put("anm", name).put("mag", if (mag >= 0) mag else "")
-            .put("maxi", scaleText(maxTo)).put("ttl", "緊急地震速報").put("src", "p2p"))
+            .put("maxi", scaleText(maxTo)).put("ttl", "緊急地震速報").put("src", "p2p")
+            .put("lat", if (eewLat.isNaN()) JSONObject.NULL else eewLat)
+            .put("lon", if (eewLon.isNaN()) JSONObject.NULL else eewLon))
         val eewTitle = I18n.tf(ctx, "緊急地震速報 — {0}", shindo)
         val eewText = "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  " +
             I18n.tf(ctx, "最大予測{0}", shindo)

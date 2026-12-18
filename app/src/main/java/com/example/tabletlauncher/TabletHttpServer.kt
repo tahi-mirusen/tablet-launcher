@@ -128,7 +128,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         return try {
             val raw = session.uri.removePrefix("/").substringBefore("?")
             // QR送信・ログイン関連はトークン/Cookie認証（事前認証不要）
-            val exempt = raw == "send" || raw == "api/inbox" || raw == "login" ||
+            val exempt = raw == "send" || raw == "share" || raw == "api/inbox" || raw == "login" ||
                 raw == "login.html" || raw == "i18n.js" || raw == "setup" ||
                 raw == "api/auth" || raw == "api/login" || raw == "api/setup" ||
                 raw == "api/logout" || raw == "api/lang" ||
@@ -219,6 +219,12 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/notif" -> apiNotif(session)
             path == "api/notif/clear" && session.method == Method.POST -> apiNotifClear()
             path == "api/notif/open" && session.method == Method.POST -> apiNotifOpen()
+            path == "api/notif/action" && session.method == Method.POST -> apiNotifAction(session)
+            path == "api/update/check" -> apiUpdateCheck()
+            path == "api/update" && session.method == Method.POST -> apiUpdate(session)
+            path == "api/settings/export" && session.method == Method.GET -> apiSettingsExport(session)
+            path == "api/settings/import" && session.method == Method.POST -> apiSettingsImport(session)
+            path == "share" -> serveShare(session)
             path.startsWith("api/") -> jsonError(Status.NOT_FOUND, "unknown api")
             else -> serveStatic(path)
         }
@@ -895,8 +901,22 @@ async function send(){
     } catch (e: Exception) { "127.0.0.1" }
 
     private fun apiQr(session: IHTTPSession): Response {
-        val url = if (param(session, "what") == "send") sendUrl()
-            else "http://${localIp()}:${port}/"
+        val what = param(session, "what")
+        val url = when {
+            what == "send" -> sendUrl()
+            // タブレット→スマホ共有: QRに/shareページのURLを埋め込む
+            what == "shareurl" -> {
+                val u = param(session, "data").take(500)
+                "http://${localIp()}:${port}/share?t=$sendToken&k=url&text=" +
+                    URLEncoder.encode(u, "UTF-8")
+            }
+            what == "sharetext" -> {
+                val t = param(session, "data").take(800)
+                "http://${localIp()}:${port}/share?t=$sendToken&k=text&text=" +
+                    URLEncoder.encode(t, "UTF-8")
+            }
+            else -> "http://${localIp()}:${port}/"
+        }
         return try {
             val size = 400
             val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
@@ -1725,6 +1745,91 @@ async function send(){
             suExec("am start -a android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", 8000)
         } catch (e: Exception) { }
         return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- notification actions ----------
+
+    private fun apiNotifAction(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val key = j.optString("key")
+        val idx = if (j.has("idx")) j.optInt("idx") else j.optInt("action", -2)
+        if (key.isEmpty() || idx == -2) {
+            return jsonError(Status.BAD_REQUEST, "key/action required")
+        }
+        val ok = NotifStore.perform(key, idx)
+        return if (ok) json(JSONObject().put("ok", true))
+        else jsonError(Status.NOT_FOUND, "action unavailable")
+    }
+
+    // ---------- app update ----------
+
+    private fun apiUpdateCheck(): Response = json(Updater.check(ctx))
+
+    private fun apiUpdate(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        return when (j.optString("action")) {
+            "download" -> {
+                val url = j.optString("url").ifEmpty { Updater.latest?.optString("url") ?: "" }
+                if (url.isEmpty()) jsonError(Status.BAD_REQUEST, "no url")
+                else { Updater.download(ctx, url); json(JSONObject().put("ok", true)) }
+            }
+            "install" -> json(Updater.install(ctx))
+            else -> jsonError(Status.BAD_REQUEST, "action required")
+        }
+    }
+
+    // ---------- settings export/import ----------
+
+    private fun apiSettingsExport(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        val bytes = Prefs.exportJson(ctx).toByteArray(utf8)
+        val r = newFixedLengthResponse(Status.OK, "application/json",
+            ByteArrayInputStream(bytes), bytes.size.toLong())
+        r.addHeader("Content-Disposition",
+            "attachment; filename=\"sevtabos-settings.json\"")
+        return r
+    }
+
+    private fun apiSettingsImport(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        val body = String(readBody(session), utf8)
+        if (body.length > 512 * 1024) return jsonError(Status.BAD_REQUEST, "too large")
+        return if (Prefs.importJson(ctx, body)) {
+            json(JSONObject().put("ok", true))
+        } else jsonError(Status.BAD_REQUEST, "invalid json")
+    }
+
+    // ---------- share (tablet -> phone via QR) ----------
+
+    private fun serveShare(session: IHTTPSession): Response {
+        if (param(session, "t") != sendToken) {
+            return newFixedLengthResponse(Status.FORBIDDEN, "text/html; charset=utf-8",
+                "<!DOCTYPE html><meta charset='utf-8'><p>無効なリンクです</p>")
+        }
+        val kind = param(session, "k")
+        val text = java.net.URLDecoder.decode(param(session, "text"), "UTF-8")
+        val head = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:sans-serif;max-width:480px;margin:24px auto;padding:0 16px}
+.box{background:#f5f7fa;border:1px solid #ddd;border-radius:10px;padding:16px;white-space:pre-wrap;word-break:break-all;font-size:15px}
+button,a.btn{margin-top:12px;padding:10px 24px;font-size:16px}
+a.btn{display:inline-block;background:#1E88E5;color:#fff;border-radius:8px;text-decoration:none}</style></head><body>"""
+        val esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val html = if (kind == "url" && text.matches(Regex("^https?://[^\\s]+$"))) {
+            head + "<h3>タブレットからリンクが送られました</h3>" +
+                "<a class=\"btn\" href=\"$esc\">開く</a>" +
+                "<div class=\"box\">$esc</div></body></html>"
+        } else {
+            head + "<h3>タブレットからテキストが送られました</h3>" +
+                "<div class=\"box\" id=\"t\">$esc</div>" +
+                "<button onclick=\"navigator.clipboard?.writeText(document.getElementById('t').textContent);this.textContent='コピーしました'\">コピー</button>" +
+                "</body></html>"
+        }
+        return newFixedLengthResponse(Status.OK, "text/html; charset=utf-8", html)
     }
 
     /** /sdcard 上の .py を python3 で常駐実行。戻り値は {ok,name,log} */
