@@ -133,6 +133,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                 raw == "api/auth" || raw == "api/login" || raw == "api/setup" ||
                 raw == "api/logout" || raw == "api/lang" || raw == "sw.js" ||
                 raw == "manifest.webmanifest" ||
+                raw == "icon-192.png" || raw == "icon-512.png" ||
                 raw.startsWith("api/auth/google")
             if (!authorized(session) && !exempt) {
                 return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
