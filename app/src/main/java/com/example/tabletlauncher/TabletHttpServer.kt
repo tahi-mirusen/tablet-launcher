@@ -150,6 +150,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         return when {
             path == "index.html" || path.isEmpty() -> serveIndex()
             path == "api/files" && session.method == Method.GET -> apiList(session)
+            path == "api/search" && session.method == Method.GET -> apiSearch(session)
             path == "api/file" && session.method == Method.GET -> apiDownload(session)
             path == "api/file" && session.method == Method.POST -> apiSave(session)
             path == "api/mkdir" && session.method == Method.POST -> apiMkdir(session)
@@ -313,6 +314,20 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             .put("dir", dirAbs)
             .put("parent", parent ?: JSONObject.NULL)
             .put("entries", entries))
+    }
+
+    // ---------- file search (start menu) ----------
+
+    private fun apiSearch(session: IHTTPSession): Response {
+        val q = param(session, "q").trim()
+        if (q.length < 2) return json(JSONObject().put("results", JSONArray()))
+        val entries = JSONArray()
+        FileOps.search(q, Prefs.showHidden(ctx), 40).forEach { e ->
+            entries.put(JSONObject()
+                .put("name", e.name).put("path", e.path).put("apath", e.apath)
+                .put("dir", e.isDir).put("size", e.size).put("mtime", e.mtime))
+        }
+        return json(JSONObject().put("results", entries))
     }
 
     // ---------- shared folders ----------

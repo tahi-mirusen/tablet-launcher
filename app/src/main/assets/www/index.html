@@ -1232,6 +1232,8 @@
   </div>
   <div class="sm-sec">すべてのアプリ</div>
   <div id="smGrid"></div>
+  <div class="sm-sec" id="smFileSec" style="display:none">📁 ファイル</div>
+  <div id="smFiles"></div>
   <div id="smEmpty">見つかりません</div>
   <div id="smFooter">
     <div class="sm-user"><div class="sm-avatar" id="smAvatar">?</div><span id="smUserName">-</span></div>
@@ -1634,6 +1636,10 @@ iconsEl.addEventListener("contextmenu", e=>{
   if(!ic) return;
   e.preventDefault();
   const items = [{label:"開く", fn:()=>ic.click()}];
+  if(ic.classList.contains("custicon")){
+    items.push("-",
+      {label:"削除", danger:true, fn:()=>delCustIcon(ic.dataset.ckey)});
+  }
   if(ic.classList.contains("scicon")){
     const idx = +ic.dataset.sci;
     items.push("-",
@@ -1648,6 +1654,7 @@ document.getElementById("desktop").addEventListener("contextmenu", e=>{
   e.preventDefault();
   showCtx(e.clientX, e.clientY, [
     {label:"新規フォルダ", fn:()=>{ openWin("winFiles"); newFolder(); }},
+    {label:"デスクトップアイコンを追加", fn:()=>addCustIcon()},
     {label:"ファイルをアップロード", fn:()=>document.getElementById("upFile").click()},
     "-",
     {label:"壁紙を変更", fn:()=>{ openWin("winSettings"); loadSettings(); showSetPage("personal"); }}
@@ -1675,8 +1682,12 @@ document.getElementById("taskbar").addEventListener("contextmenu", e=>{
   const l = tbLayout();
   const pinned = (l.pinned || TB_IDS.slice()).includes(id);
   showCtx(e.clientX, e.clientY, [
+    {label:"◀ 左へ移動", fn:()=>tbMove(id,-1)},
+    {label:"右へ移動 ▶", fn:()=>tbMove(id,1)},
+    "-",
     {label:"ピン留め/ピン解除", fn:()=>tbPin(id)},
     pinned ? {label:"非表示", fn:()=>tbToggle(id,false)} : null,
+    {label: l.iconOnly ? "ラベルを表示" : "アイコンのみにする", fn:()=>tbIconOnly(!l.iconOnly)},
     "-",
     {label:"タスクバーカスタマイズ", fn:()=>{ openWin("winSettings"); loadSettings(); showSetPage("personal"); }},
   ].filter(Boolean));
@@ -3051,6 +3062,7 @@ function renderStart(){
   document.getElementById("smQ").value = "";
   smFilter();
 }
+let smSearchTimer = null;
 function smFilter(){
   const q = (document.getElementById("smQ").value||"").toLowerCase();
   let visible = 0;
@@ -3060,6 +3072,43 @@ function smFilter(){
     if(hit) visible++;
   });
   document.getElementById("smEmpty").style.display = visible ? "none" : "block";
+  // ファイル検索（2文字以上、300msデバウンス）
+  clearTimeout(smSearchTimer);
+  smSearchTimer = setTimeout(()=>smFileSearch(q), 300);
+}
+let smSearchSeq = 0;
+async function smFileSearch(q){
+  const sec = document.getElementById("smFileSec");
+  const box = document.getElementById("smFiles");
+  if(q.length < 2){
+    sec.style.display = "none"; box.innerHTML = ""; return;
+  }
+  const seq = ++smSearchSeq;
+  try{
+    const j = await (await api("/api/search?q="+encodeURIComponent(q))).json();
+    if(seq !== smSearchSeq) return;
+    const list = j.results || [];
+    sec.style.display = list.length ? "" : "none";
+    if(list.length) document.getElementById("smEmpty").style.display = "none";
+    box.innerHTML = list.map((f,i)=>
+      `<div class="sm-file" data-i="${i}" style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px">`+
+      `<span style="font-size:16px">${f.dir?"📁":"📄"}</span>`+
+      `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span>`+
+      `<span class="meta" style="font-size:10px">${esc((f.apath||f.path||"").split("/").slice(0,-1).join("/"))}</span></div>`
+    ).join("");
+    box.querySelectorAll(".sm-file").forEach(el=>{
+      el.onclick = ()=>{
+        const f = list[+el.dataset.i];
+        closeStart();
+        if(f.dir){ openWin("winFiles"); loadFiles(f.path); }
+        else previewFile(f.path, f.name);
+      };
+    });
+    box.querySelectorAll(".sm-file").forEach(el=>{
+      el.onmouseenter = ()=>el.style.background="#e5f1fb";
+      el.onmouseleave = ()=>el.style.background="";
+    });
+  }catch(e){ sec.style.display="none"; box.innerHTML=""; }
 }
 function toggleStart(){
   const m = document.getElementById("startMenu");
@@ -3865,11 +3914,58 @@ pollPush();
 setInterval(pollInbox, 5000);
 pollInbox();
 
+/* ===== custom desktop icons ===== */
+const CUST_ICON_KEY = "deskCustIcons";
+function custIcons(){
+  try{ return JSON.parse(localStorage.getItem(CUST_ICON_KEY)||"[]"); }catch(e){ return []; }
+}
+function saveCustIcons(a){ localStorage.setItem(CUST_ICON_KEY, JSON.stringify(a)); }
+function custIconKey(c){ return c.label+"|"+c.target; }
+function renderCustIcons(){
+  document.querySelectorAll("#icons .custicon").forEach(e=>e.remove());
+  const icons = document.getElementById("icons");
+  custIcons().forEach(c=>{
+    const d = document.createElement("div");
+    d.className = "dicon custicon";
+    d.dataset.ckey = custIconKey(c);
+    const ico = c.type === "folder" ? "file" : "browser";
+    d.innerHTML = `<img class="icon" src="icons/${ico}.svg" alt="">`+
+      `<div class="lbl">${esc(c.label)}</div>`;
+    d.onclick = ()=>{
+      if(c.type === "folder"){ openWin("winFiles"); loadFiles(c.target); }
+      else openBrowser(c.target);
+    };
+    icons.appendChild(d);
+  });
+  applyIconPos();
+}
+function addCustIcon(){
+  const label = prompt("アイコンの名前:");
+  if(!label) return;
+  const kind = prompt("種類を入力: url（ウェブサイト） または folder（フォルダ）", "url");
+  if(!kind) return;
+  const type = kind.trim().toLowerCase().startsWith("f") ? "folder" : "url";
+  const target = prompt(type === "folder" ? "フォルダのパス（例: /sdcard/Download）" : "URL（例: https://example.com）");
+  if(!target) return;
+  let t = target.trim();
+  if(type === "url" && !/^https?:\/\//i.test(t)) t = "https://" + t;
+  const a = custIcons();
+  a.push({label: label.slice(0,20), type: type, target: t.slice(0,300)});
+  saveCustIcons(a);
+  renderCustIcons();
+}
+function delCustIcon(key){
+  const a = custIcons().filter(c=>custIconKey(c) !== key);
+  saveCustIcons(a);
+  renderCustIcons();
+}
+
 /* ===== desktop icon free positioning ===== */
 const ICON_POS_KEY = "deskIconPos";
 let suppressIconClick = false;
 function iconKey(el){
   if(el.classList.contains("scicon")) return "sc:"+(el.dataset.sci||"");
+  if(el.classList.contains("custicon")) return "c:"+(el.dataset.ckey||"");
   const lbl = (el.querySelector(".lbl")||{}).textContent || "";
   return "b:"+lbl;
 }
@@ -3992,6 +4088,7 @@ loadClip();
 loadWallpaper();
 prepTbButtons();
 applyTbLayout();
+renderCustIcons();
 applyIconPos();
 renderStart();
 loadMe();

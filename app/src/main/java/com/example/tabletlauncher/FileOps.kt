@@ -107,6 +107,34 @@ object FileOps {
         }.sortedWith(compareByDescending<Entry> { it.isDir }.thenBy { it.name.lowercase() })
     }
 
+    /** 全共有フォルダを再帰検索（深さ・件数制限あり） */
+    fun search(q: String, showHidden: Boolean, maxResults: Int = 40): List<Entry> {
+        val needle = q.lowercase()
+        val out = mutableListOf<Entry>()
+        var visited = 0
+        fun walk(dir: File, depth: Int) {
+            if (out.size >= maxResults || depth > 6 || visited > 20000) return
+            val files = dir.listFiles() ?: return
+            visited += files.size
+            for (f in files) {
+                if (out.size >= maxResults || visited > 20000) return
+                if (!showHidden && f.name.startsWith(".")) continue
+                if (f.name.lowercase().contains(needle)) {
+                    out.add(Entry(
+                        name = f.name,
+                        path = relOf(f),
+                        isDir = f.isDirectory,
+                        size = if (f.isDirectory) 0L else f.length(),
+                        mtime = f.lastModified(),
+                        apath = f.canonicalFile.path))
+                }
+                if (f.isDirectory) walk(f, depth + 1)
+            }
+        }
+        roots.forEach { walk(it, 0) }
+        return out
+    }
+
     fun mkdir(relDir: String, name: String): File {
         val dir = resolve(relDir)
         val f = File(dir, sanitize(name))
