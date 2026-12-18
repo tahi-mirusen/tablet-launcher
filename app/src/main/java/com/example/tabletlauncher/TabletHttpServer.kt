@@ -2058,7 +2058,7 @@ async function send(){
                 return jsonError(Status.BAD_REQUEST, "user create failed")
             }
             Prefs.setSetupDone(ctx, true)
-            j.optString("region").takeIf { it == "OTHER" }?.let { Prefs.setRegion(ctx, it) }
+            applySetupPrefs(j)
             GoogleAuth.remove(gflow)
             val r = json(JSONObject().put("ok", true).put("user", final).put("role", "admin"))
             r.addHeader("Set-Cookie", newSessionCookie(final, "admin"))
@@ -2069,10 +2069,21 @@ async function send(){
         }
         Prefs.addUser(ctx, name, pass, "admin")
         Prefs.setSetupDone(ctx, true)
-        j.optString("region").takeIf { it == "OTHER" }?.let { Prefs.setRegion(ctx, it) }
+        applySetupPrefs(j)
         val r = json(JSONObject().put("ok", true).put("user", name).put("role", "admin"))
         r.addHeader("Set-Cookie", newSessionCookie(name, "admin"))
         return r
+    }
+
+    // セットアップウィザードからの任意設定を適用
+    private fun applySetupPrefs(j: JSONObject) {
+        j.optString("region").takeIf { it == "OTHER" }?.let { Prefs.setRegion(ctx, it) }
+        if (j.has("quakeEnabled")) Prefs.setQuakeEnabled(ctx, j.optBoolean("quakeEnabled"))
+        if (j.has("eewSound")) Prefs.setQuakeEewSound(ctx, j.optBoolean("eewSound"))
+        if (j.has("collectEnabled")) Prefs.setCollectEnabled(ctx, j.optBoolean("collectEnabled"))
+        if (j.has("collectUrl")) Prefs.setCollectUrl(ctx, j.optString("collectUrl"))
+        if (j.has("collectSec")) Prefs.setCollectSec(ctx, j.optInt("collectSec", 60))
+        j.optString("lang").takeIf { it.isNotEmpty() }?.let { Prefs.setLang(ctx, it) }
     }
 
     private fun apiLogout(session: IHTTPSession): Response {

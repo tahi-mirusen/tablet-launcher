@@ -389,6 +389,14 @@ const STR = {
 "WebSocket接続中":["WebSocket connected","WebSocket已连接","WebSocket 연결됨","WebSocket подключён"],
 "WebSocket未接続（ポーリング監視中）":["WebSocket disconnected (polling)","WebSocket未连接（轮询监测中）","WebSocket 미연결(폴링 감시 중)","WebSocket отключён (опрос)"],
 "最終検知: ":["Last detected: ","最后检测：","마지막 검지: ","Последнее обнаружение: "],
+"表示と通知":["Display & notifications","显示与通知","표시 및 알림","Отображение и уведомления"],
+"あとから設定で変更できます。":["You can change these later in Settings.","之后可在设置中更改。","나중에 설정에서 변경할 수 있습니다.","Их можно изменить позже в настройках."],
+"EEW警報音":["EEW alarm sound","EEW警报音","EEW 경보음","Сигнал EEW"],
+"居住地域が日本以外のためEEWは無効です":["EEW is disabled because your region is outside Japan","因居住地区为日本以外，EEW已禁用","거주 지역이 일본 이외이므로 EEW가 비활성화됩니다","EEW отключено, так как регион проживания — вне Японии"],
+"収集を有効にする":["Enable data collection","启用数据收集","데이터 수집 활성화","Включить сбор данных"],
+"匿名の動作データを記録できます。ユーザー名・ファイル名・通知本文など個人が特定できる情報は収集しません。":["Records anonymous usage data. No personally identifiable information such as usernames, file names, or notification text is collected.","可记录匿名使用数据。不收集用户名、文件名、通知正文等可识别个人的信息。","익명 사용 데이터를 기록할 수 있습니다. 사용자 이름·파일 이름·알림 본문 등 개인을 특정할 수 있는 정보는 수집하지 않습니다.","Записывает анонимные данные об использовании. Личные данные (имена пользователей, имена файлов, текст уведомлений) не собираются."],
+"データはタブレット内に保存され、あとから設定→データ収集でPCに取り出せます。":["Data is stored on the tablet and can be exported to a PC later via Settings → Data collection.","数据保存在平板内，之后可通过设置→数据收集导出到电脑。","데이터는 태블릿에 저장되며 나중에 설정→데이터 수집에서 PC로 추출할 수 있습니다.","Данные хранятся на планшете и позже их можно выгрузить на ПК через Настройки → Сбор данных."],
+"言語・タイムゾーン・表示・通知の選択":["Language, time zone, display & notifications","语言、时区、显示与通知","언어·시간대·표시·알림 선택","Язык, часовой пояс, отображение и уведомления"],
 
 /* ===== Googleログイン ===== */
 "Googleでログイン":["Sign in with Google","使用Google账号登录","Google로 로그인","Войти через Google"],

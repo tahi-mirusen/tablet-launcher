@@ -197,7 +197,7 @@
         <div class="d" id="wDevice"></div>
       </div>
     </div>
-    <div class="w-dots" id="wDots"><span></span><span></span><span></span><span></span></div>
+    <div class="w-dots" id="wDots"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
   </div>
   <div class="w-body">
     <div class="w-panel">
@@ -207,7 +207,7 @@
         <h1 data-i18n="SevTabOS へようこそ">SevTabOS へようこそ</h1>
         <p class="w-lead" data-i18n="初期設定を行います。">初期設定を行います。</p>
         <ul class="setup-note" style="margin:0 0 8px;padding-left:20px">
-          <li data-i18n="言語・タイムゾーンの選択">言語・タイムゾーンの選択</li>
+          <li data-i18n="言語・タイムゾーン・表示・通知の選択">言語・タイムゾーン・表示・通知の選択</li>
           <li data-i18n="・管理者アカウントの作成">・管理者アカウントの作成</li>
           <li data-i18n="・追加ユーザーは後から設定画面で作成できます">・追加ユーザーは後から設定画面で作成できます</li>
           <li data-i18n="/sdcard以下のファイルはそのまま残ります">/sdcard以下のファイルはそのまま残ります</li>
@@ -275,9 +275,65 @@
         <div class="setup-note" id="regionNote" style="margin-top:6px">EEW（緊急地震速報）は日本国内のみ有効です</div>
         <div class="w-nav">
           <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
-          <button class="signin-btn" onclick="doSetup()" data-i18n="作成して完了">作成して完了</button>
+          <button class="next-btn" onclick="wizNext()" data-i18n="次へ">次へ</button>
         </div>
         <div class="err" id="errWiz3"></div>
+      </div>
+
+      <!-- Step 5: 表示と通知 -->
+      <div class="wstep hidden" data-step="5">
+        <h1 data-i18n="表示と通知">表示と通知</h1>
+        <p class="w-lead" data-i18n="あとから設定で変更できます。">あとから設定で変更できます。</p>
+        <label for="setTheme" data-i18n="テーマ">テーマ</label>
+        <select id="setTheme">
+          <option value="auto">自動（OSに合わせる）</option>
+          <option value="light">ライト</option>
+          <option value="dark">ダーク</option>
+        </select>
+        <label for="setUiMode" data-i18n="表示モード">表示モード</label>
+        <select id="setUiMode">
+          <option value="auto">自動（画面サイズで判定）</option>
+          <option value="pc">PC表示</option>
+          <option value="mobile">スマホ（iOS風）表示</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:14px;cursor:pointer">
+          <input type="checkbox" id="setQuake" checked style="width:auto">
+          <span data-i18n="地震速報">地震速報</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer">
+          <input type="checkbox" id="setEew" checked style="width:auto">
+          <span data-i18n="EEW警報音">EEW警報音</span>
+        </label>
+        <div class="setup-note" id="eewNote" style="margin-top:6px"></div>
+        <div class="w-nav">
+          <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
+          <button class="next-btn" onclick="wizNext()" data-i18n="次へ">次へ</button>
+        </div>
+      </div>
+
+      <!-- Step 6: データ収集 -->
+      <div class="wstep hidden" data-step="6">
+        <h1 data-i18n="データ収集">データ収集</h1>
+        <p class="w-lead" data-i18n="匿名の動作データを記録できます。ユーザー名・ファイル名・通知本文など個人が特定できる情報は収集しません。">匿名の動作データを記録できます。ユーザー名・ファイル名・通知本文など個人が特定できる情報は収集しません。</p>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="setCollect" style="width:auto">
+          <span data-i18n="収集を有効にする">収集を有効にする</span>
+        </label>
+        <div id="collectOpts" class="hidden" style="margin-top:12px">
+          <label for="setCollectSec" data-i18n="記録間隔">記録間隔</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="setCollectSec" type="number" min="15" max="3600" value="60" style="width:90px">
+            <span data-i18n="秒">秒</span>
+          </div>
+          <label for="setCollectUrl" style="margin-top:10px" data-i18n="送信先URL（空欄=このタブレット内のみに保存）">送信先URL（空欄=このタブレット内のみに保存）</label>
+          <input id="setCollectUrl" type="text" placeholder="http://192.168.x.x:8790">
+        </div>
+        <div class="setup-note" data-i18n="データはタブレット内に保存され、あとから設定→データ収集でPCに取り出せます。">データはタブレット内に保存され、あとから設定→データ収集でPCに取り出せます。</div>
+        <div class="w-nav">
+          <button class="w-back" onclick="wizBack()" data-i18n="← 戻る">← 戻る</button>
+          <button class="signin-btn" onclick="doSetup()" data-i18n="作成して完了">作成して完了</button>
+        </div>
+        <div class="err" id="errWiz4"></div>
       </div>
 
     </div>
@@ -330,7 +386,7 @@ function showWizard(){
   document.getElementById("signinCard").classList.add("hidden");
   document.getElementById("wizard").classList.remove("hidden");
   try{ wizIdx = parseInt(sessionStorage.getItem(WIZ_KEY)||"0")||0; }catch(e){ wizIdx = 0; }
-  if(wizIdx<0||wizIdx>4) wizIdx = 0;
+  if(wizIdx<0||wizIdx>6) wizIdx = 0;
   if(WEB_FLOW) wizIdx = 4;   // Google認証済みなら最終stepへ
   renderWiz();
 }
@@ -347,7 +403,7 @@ function renderWiz(){
   }
 }
 function wizNext(){
-  const err = ["","","errWiz","errWiz2","errWiz3"];
+  const err = ["","","errWiz","errWiz2","errWiz3","","errWiz4"];
   // Google経由セットアップはアカウント/パスワードstepをスキップ
   if(WEB_FLOW && wizIdx===2){ wizIdx=4; renderWiz(); return; }
   if(wizIdx===2 && !document.getElementById("sUser").value.trim()){
@@ -361,7 +417,7 @@ function wizNext(){
     }
   }
   if(err[wizIdx]) document.getElementById(err[wizIdx]).textContent = "";
-  if(wizIdx<4){ wizIdx++; renderWiz(); }
+  if(wizIdx<6){ wizIdx++; renderWiz(); }
 }
 function wizBack(){
   if(WEB_FLOW && wizIdx===4){ wizIdx=2; renderWiz(); return; }
@@ -417,13 +473,26 @@ async function doLogin(){
   else { err.textContent = T("パスワードが正しくありません"); }
 }
 async function doSetup(){
-  const err = document.getElementById("errWiz3");
+  const err = document.getElementById("errWiz4");
   err.textContent = "";
-  const p1 = document.getElementById("sPass").value;
-  const body = WEB_FLOW
-    ? {googleFlow: WEB_FLOW, region: document.getElementById("regionSel").value}
-    : {user: document.getElementById("sUser").value,
-       pass: p1, region: document.getElementById("regionSel").value};
+  // 表示設定はブラウザ(localStorage)側にも保存
+  try{
+    localStorage.setItem("theme", document.getElementById("setTheme").value);
+    localStorage.setItem("uiMode", document.getElementById("setUiMode").value);
+  }catch(e){}
+  const collectOn = document.getElementById("setCollect").checked;
+  const body = {
+    region: document.getElementById("regionSel").value,
+    quakeEnabled: document.getElementById("setQuake").checked,
+    eewSound: document.getElementById("setEew").checked,
+    collectEnabled: collectOn,
+    collectSec: parseInt(document.getElementById("setCollectSec").value)||60,
+    collectUrl: document.getElementById("setCollectUrl").value.trim(),
+    lang: curLang()
+  };
+  if(WEB_FLOW){ body.googleFlow = WEB_FLOW; }
+  else { body.user = document.getElementById("sUser").value;
+         body.pass = document.getElementById("sPass").value; }
   const r = await fetch("/api/setup", {method:"POST",
     headers:{"Content-Type":"application/json"},
     body: JSON.stringify(body)});
@@ -436,6 +505,18 @@ function updRegionNote(){
   document.getElementById("regionNote").textContent = other
     ? T("EEWは無効です（居住地域が日本以外に設定されています）")
     : T("EEW（緊急地震速報）は日本国内のみ有効です。日本以外を選ぶと自動的に無効になります");
+  const eew = document.getElementById("setEew");
+  if(eew){
+    if(other){
+      if(!eew.disabled) eew.dataset.prev = eew.checked ? "1" : "0";
+      eew.checked = false; eew.disabled = true;
+    }else{
+      eew.disabled = false;
+      if(eew.dataset.prev !== undefined){ eew.checked = eew.dataset.prev === "1"; delete eew.dataset.prev; }
+    }
+  }
+  const en = document.getElementById("eewNote");
+  if(en) en.textContent = other ? T("居住地域が日本以外のためEEWは無効です") : "";
 }
 function initRegionSelects(){
   const ls = document.getElementById("langSel");
@@ -477,6 +558,16 @@ function initRegionSelects(){
   if(tz) tz.addEventListener("change", e=> setTz(e.target.value));
   document.getElementById("regionSel").addEventListener("change", updRegionNote);
   updRegionNote();
+  // 表示設定の初期値（localStorage）
+  const th = document.getElementById("setTheme");
+  if(th) th.value = localStorage.getItem("theme")||"auto";
+  const um = document.getElementById("setUiMode");
+  if(um) um.value = localStorage.getItem("uiMode")||"auto";
+  // データ収集オプションの表示切替
+  const co = document.getElementById("setCollect");
+  if(co) co.addEventListener("change", ()=>{
+    document.getElementById("collectOpts").classList.toggle("hidden", !co.checked);
+  });
 }
 /* ===== Googleログイン ===== */
 const G = {flow:null, timer:null, purpose:null, onDone:null, interval:5};
