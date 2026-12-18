@@ -4120,5 +4120,11 @@ if(_openParam){
     <button class="ghost" style="margin-top:14px" onclick="googleLinkCancel()" data-i18n="キャンセル">キャンセル</button>
   </div>
 </div>
+<script>
+// PWA Service Worker（HTTPS/localhostのみ有効。HTTPのLAN IPではブラウザが登録を拒否する）
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("/sw.js").catch(()=>{});
+}
+</script>
 </body>
 </html>

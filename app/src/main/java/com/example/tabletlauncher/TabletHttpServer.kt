@@ -131,7 +131,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             val exempt = raw == "send" || raw == "share" || raw == "api/inbox" || raw == "login" ||
                 raw == "login.html" || raw == "i18n.js" || raw == "setup" ||
                 raw == "api/auth" || raw == "api/login" || raw == "api/setup" ||
-                raw == "api/logout" || raw == "api/lang" ||
+                raw == "api/logout" || raw == "api/lang" || raw == "sw.js" ||
+                raw == "manifest.webmanifest" ||
                 raw.startsWith("api/auth/google")
             if (!authorized(session) && !exempt) {
                 return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
