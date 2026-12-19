@@ -17,11 +17,26 @@
     font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;
     background:var(--bg); color:var(--txt); line-height:1.7;
   }
-  .wrap { max-width:960px; margin:0 auto; padding:0 20px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 20px; }
+
+  /* nav */
+  nav {
+    position:sticky; top:0; z-index:50;
+    background:rgba(10,17,40,.85); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  nav .wrap { display:flex; align-items:center; gap:18px; height:52px; }
+  nav .logo-t { font-weight:700; font-size:15px; display:flex; align-items:center; gap:8px; }
+  nav .logo-t img { width:26px; height:26px; border-radius:7px; }
+  nav a.nl { color:var(--sub); text-decoration:none; font-size:13px; }
+  nav a.nl:hover { color:#fff; }
+  nav .sp { flex:1; }
+  nav .ver { font-size:11px; color:var(--acc2); border:1px solid var(--line);
+    padding:2px 9px; border-radius:20px; }
 
   /* hero */
   .hero {
-    text-align:center; padding:90px 20px 70px;
+    text-align:center; padding:80px 20px 60px;
     background:
       radial-gradient(700px 400px at 20% 0%, rgba(66,165,245,.25), transparent 60%),
       radial-gradient(700px 500px at 85% 20%, rgba(57,73,171,.35), transparent 60%),
@@ -32,7 +47,8 @@
   .hero h1 { font-size:52px; font-weight:700; letter-spacing:1px; margin:22px 0 6px;
     background:linear-gradient(90deg,#fff,#7ec8ff); -webkit-background-clip:text;
     background-clip:text; color:transparent; }
-  .hero .tag { font-size:18px; color:var(--sub); margin-bottom:28px; }
+  .hero .tag { font-size:18px; color:var(--sub); margin-bottom:10px; }
+  .hero .sub2 { font-size:14px; color:var(--sub); margin-bottom:28px; max-width:640px; margin-left:auto; margin-right:auto; }
   .btn {
     display:inline-block; padding:13px 34px; border-radius:8px; font-size:16px;
     font-weight:600; text-decoration:none; margin:6px;
@@ -41,12 +57,18 @@
   }
   .btn:hover { transform:translateY(-2px); box-shadow:0 10px 26px rgba(30,136,229,.5); }
   .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--txt); box-shadow:none; }
+  .hero .badges { margin-top:26px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .hero .badge { font-size:12px; color:var(--sub); border:1px solid var(--line);
+    border-radius:20px; padding:5px 14px; background:rgba(255,255,255,.03); }
+  .hero .badge b { color:var(--acc2); }
 
   /* sections */
   section { padding:56px 0; }
+  section.alt { background:var(--bg2); }
   h2 { font-size:28px; margin-bottom:8px; }
+  h2 .num { color:var(--acc); font-size:15px; font-weight:600; display:block; margin-bottom:2px; }
   .lead { color:var(--sub); margin-bottom:34px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
   .card {
     background:var(--card); border:1px solid var(--line); border-radius:14px;
     padding:22px; transition:.15s;
@@ -55,6 +77,19 @@
   .card .ic { font-size:28px; margin-bottom:10px; }
   .card h3 { font-size:16px; margin-bottom:6px; color:#fff; }
   .card p { font-size:13px; color:var(--sub); }
+  .card .tag2 { display:inline-block; font-size:10px; color:var(--acc2);
+    border:1px solid var(--line); border-radius:10px; padding:1px 7px; margin-left:6px; }
+
+  /* steps */
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; counter-reset:st; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; position:relative; }
+  .step::before { counter-increment:st; content:counter(st); position:absolute; top:-14px; left:18px;
+    width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(90deg,#1E88E5,#3949AB); font-weight:700; font-size:14px; color:#fff;
+    box-shadow:0 4px 12px rgba(30,136,229,.4); }
+  .step h3 { margin-top:8px; font-size:15px; }
+  .step p { font-size:13px; color:var(--sub); margin-top:6px; }
+  .step code { background:rgba(255,255,255,.07); padding:1px 6px; border-radius:4px; font-size:12px; }
 
   /* specs table */
   table.spec { width:100%; border-collapse:collapse; font-size:14px; }
@@ -86,19 +121,45 @@
   footer { border-top:1px solid var(--line); padding:28px 0; text-align:center;
     color:var(--sub); font-size:13px; }
   footer a { color:var(--acc2); text-decoration:none; }
+  footer .fgrid { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; margin-bottom:14px; }
+  footer .fgrid div { text-align:left; }
+  footer .fgrid b { display:block; color:var(--txt); font-size:12px; margin-bottom:4px; }
 
   @media (max-width:640px){ .hero h1{ font-size:36px; } }
 </style>
 </head>
 <body>
 
+<nav>
+  <div class="wrap">
+    <div class="logo-t"><img src="icon-192.png?v=2" alt="">SevTabOS</div>
+    <a class="nl" href="#features">機能</a>
+    <a class="nl" href="#new">新機能</a>
+    <a class="nl" href="#shots">スクリーンショット</a>
+    <a class="nl" href="#setup">はじめ方</a>
+    <a class="nl" href="#spec">動作環境</a>
+    <span class="sp"></span>
+    <span class="ver">v2.6.2</span>
+    <a class="btn" style="padding:7px 18px;font-size:13px" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">DL</a>
+  </div>
+</nav>
+
 <header class="hero">
   <img class="logo" src="icon-512.png?v=2" alt="SevTabOS">
   <h1>SevTabOS</h1>
-  <p class="tag">タブレットをサーバー化。</p>
+  <p class="tag">タブレットをサーバー化。OSにする。</p>
+  <p class="sub2">root化したAndroidタブレットに Windowsライクなデスクトップ環境を丸ごと搭載。<br>
+  PC・スマホのブラウザからも同じ画面を操作できます。</p>
   <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">ダウンロード</a>
-  <a class="btn ghost" href="setup.html">セットアップ</a>
+  <a class="btn ghost" href="setup.html">セットアップガイド</a>
   <a class="btn ghost" href="https://github.com/tahi-mirusen/tablet-launcher">GitHub</a>
+  <div class="badges">
+    <span class="badge"><b>5</b>言語対応</span>
+    <span class="badge"><b>PWA</b>対応</span>
+    <span class="badge"><b>MIT</b> License</span>
+    <span class="badge"><b>Android 7.0+</b></span>
+    <span class="badge"><b>root必須</b></span>
+  </div>
 </header>
 
 <div class="wrap">
@@ -112,7 +173,38 @@
   <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">ダウンロード</a>
 </div>
 
-<section>
+<section id="new">
+  <h2><span class="num">NEW in v2.6</span>最新の追加機能</h2>
+  <p class="lead">v2.5 → v2.6.2 で追加されたハイライト機能です。</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🗑️</div><h3>ゴミ箱管理</h3>
+      <p>削除したファイルはゴミ箱へ。元に戻す・日数指定の自動削除・一括操作に対応。</p></div>
+    <div class="card"><div class="ic">🖌️</div><h3>画像編集</h3>
+      <p>ペン/マーカー/テキスト/矩形/矢印・回転・Undo・リサイズ保存。一括変換（JPEG/PNG/WebP）も。</p></div>
+    <div class="card"><div class="ic">🔍</div><h3>全文検索</h3>
+      <p>ファイル名だけでなく中身も検索。ヒット箇所のスニペット付きで結果表示。</p></div>
+    <div class="card"><div class="ic">📋</div><h3>クリップボード履歴</h3>
+      <p>コピーしたテキスト・画像を自動記録。ワンクリックで再コピー・サムネイル表示。</p></div>
+    <div class="card"><div class="ic">📅</div><h3>タスクスケジューラ</h3>
+      <p>毎日/毎時/毎週で定期実行。送信・記録・クリア・ゴミ箱削除など4種のタスク＋実行ログ。</p></div>
+    <div class="card"><div class="ic">📡</div><h3>マルチデバイス</h3>
+      <p>複数台のSevTabOSを登録して電池・温度・容量を一覧表示。</p></div>
+    <div class="card"><div class="ic">📶</div><h3>オフラインキュー</h3>
+      <p>圏外時の送信を自動キューイング。オンライン復帰で順次送信。</p></div>
+    <div class="card"><div class="ic">🔔</div><h3>通知強化</h3>
+      <p>既読/未読管理・定型返信・期間レポート・常駐フィルタ・pkg別非表示。</p></div>
+    <div class="card"><div class="ic">🧩</div><h3>ウィジェット</h3>
+      <p>天気/カレンダー/フォトフレーム/メモ/システム情報/地震計。個数0〜4・サイズ・透明度調整。</p></div>
+    <div class="card"><div class="ic">📈</div><h3>簡易地震計</h3>
+      <p>加速度センサーでリアルタイム波形を描画。現在値をGal換算・揺れ検知表示。</p></div>
+    <div class="card"><div class="ic">🔐</div><h3>チェックサム</h3>
+      <p>SHA-256をワンクリック計算・コピー。ファイル整合性の確認に。</p></div>
+    <div class="card"><div class="ic">🐧</div><h3>Alpine Linux</h3>
+      <p>Web UIからワンクリックでインストール。Python実行・X11アプリ・コンソール内蔵。</p></div>
+  </div>
+</section>
+
+<section id="features" class="alt">
   <h2>できること</h2>
   <p class="lead">root化したAndroidタブレットに、Windowsライクなデスクトップ環境を丸ごと載せます。</p>
   <div class="grid">
@@ -121,9 +213,9 @@
     <div class="card"><div class="ic">👥</div><h3>マルチユーザー</h3>
       <p>複数アカウント＋ロール管理（管理者/ユーザー）。初期設定ウィザードでかんたんセットアップ。</p></div>
     <div class="card"><div class="ic">📁</div><h3>ファイル管理</h3>
-      <p>エクスプローラー、ZIP化、一括ダウンロード、ユーザー専用フォルダ、USB自動バックアップ。</p></div>
+      <p>エクスプローラー、ZIP化、一括ダウンロード/移動/リネーム、ピン留め、容量表示、画像編集。</p></div>
     <div class="card"><div class="ic">📊</div><h3>タスクマネージャー</h3>
-      <p>CPU・メモリ・温度・ネットワークをリアルタイムグラフ表示。プロセスの強制終了も。</p></div>
+      <p>CPU・メモリ・温度・ネットワークをリアルタイムグラフ表示。プロセス毎CPU%・詳細情報・強制終了。</p></div>
     <div class="card"><div class="ic">🎮</div><h3>Minecraft管理</h3>
       <p>統合サーバーの起動/停止/再起動、コンソールコマンド送信、ログ表示をWebから。</p></div>
     <div class="card"><div class="ic">🌊</div><h3>地震監視</h3>
@@ -132,14 +224,18 @@
       <p>WebSocket経由の画面ストリームとリモート操作。外出先からタブレットを使える。</p></div>
     <div class="card"><div class="ic">📱</div><h3>PWA対応</h3>
       <p>スマホブラウザからそのまま使える。ホーム画面に追加すればアプリのように動作。</p></div>
-    <div class="card"><div class="ic">🔔</div><h3>通知集約</h3>
-      <p>Androidの全通知をWeb UIに集約。トースト通知・受信ボックス（QRテキスト送信）。</p></div>
-    <div class="card"><div class="ic">🐧</div><h3>Alpine Linux</h3>
-      <p>proot上のAlpine環境。Python実行・X11アプリ・Alpineコンソールを内蔵。</p></div>
+    <div class="card"><div class="ic">🌐</div><h3>5言語対応</h3>
+      <p>日本語・英語・中国語・韓国語・ロシア語。全タイムゾーン・居住地域選択。</p></div>
+    <div class="card"><div class="ic">🔒</div><h3>自動ロック</h3>
+      <p>一定時間操作なしで自動ロック。タップで解除。パスワード・Googleログイン対応。</p></div>
+    <div class="card"><div class="ic">📶</div><h3>データ収集</h3>
+      <p>メトリクス・通知・アプリ使用を匿名収集。外部送信先への自動バックアップ・世代管理。</p></div>
+    <div class="card"><div class="ic">🛠️</div><h3>PC用インストーラー</h3>
+      <p>Windows/Mac/Linux用の対話式インストーラー。adb自動セットアップ・APK導入まで。</p></div>
   </div>
 </section>
 
-<section>
+<section id="shots">
   <h2>スクリーンショット</h2>
   <p class="lead">Windows 11風のデスクトップがそのまま動きます。</p>
   <div class="shots">
@@ -150,36 +246,70 @@
   </div>
 </section>
 
-<section>
+<section id="setup" class="alt">
+  <h2>はじめ方</h2>
+  <p class="lead">3ステップで使い始められます。</p>
+  <div class="steps">
+    <div class="step">
+      <h3>1. APKをインストール</h3>
+      <p>Releasesから <code>sevtabos-x.x.x.apk</code> をDLしてタブレットにインストール。PCからなら <code>tools/install.bat</code> / <code>install.sh</code> で自動化も可能。</p>
+    </div>
+    <div class="step">
+      <h3>2. 初期設定</h3>
+      <p>初回起動でセットアップウィザードが起動。ユーザー作成・通知アクセス許可・（任意で）Alpine Linuxインストールを案内。</p>
+    </div>
+    <div class="step">
+      <h3>3. ブラウザでアクセス</h3>
+      <p>PC/スマホのブラウザで <code>http://&lt;タブレットIP&gt;:8080</code> を開くだけ。PWAとしてホーム画面に追加もOK。</p>
+    </div>
+  </div>
+  <div style="text-align:center;margin-top:34px">
+    <a class="btn" href="setup.html">セットアップガイド（詳細）</a>
+    <a class="btn ghost" href="SevTabOS-Manual.pdf">取扱説明書 (PDF)</a>
+    <a class="btn ghost" href="SEVTABOS.md">詳細仕様書</a>
+  </div>
+</section>
+
+<section id="spec">
   <h2>動作環境</h2>
   <div class="card" style="padding:0;overflow:hidden">
     <table class="spec">
       <tr><td>OS</td><td>Android 7.0+ (API 24) / arm64</td></tr>
       <tr><td>必須</td><td>root (Magisk等) — 一部機能でsu使用</td></tr>
-      <tr><td>推奨</td><td>Wi-Fi接続・5GHz帯</td></tr>
+      <tr><td>推奨</td><td>Wi-Fi接続・5GHz帯・RAM 2GB以上</td></tr>
       <tr><td>言語</td><td>Kotlin + HTML/JS（Web UI）</td></tr>
       <tr><td>サーバー</td><td>NanoHTTPD :8080（HTTP + WebSocket）</td></tr>
       <tr><td>対応UI</td><td>PC: Windows 11風 / スマホ: iOS風（自動切替）</td></tr>
+      <tr><td>対応言語</td><td>日本語 / English / 中文 / 한국어 / Русский</td></tr>
+      <tr><td>ライセンス</td><td>MIT</td></tr>
     </table>
   </div>
 </section>
 
 <section style="text-align:center">
-  <h2>はじめる</h2>
-  <p class="lead">ReleasesページからAPKをダウンロードしてインストール。<br>初回起動時に初期設定ウィザードが案内します。</p>
-  <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">最新リリースを取得</a>
-  <a class="btn ghost" href="SEVTABOS.md">詳細仕様書</a>
-  <a class="btn ghost" href="SevTabOS-Manual.pdf">取扱説明書 (PDF)</a>
+  <h2>ダウンロード</h2>
+  <p class="lead">最新リリースはGitHub Releasesから。アプリ内「アプリの更新」からも更新できます。</p>
+  <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">最新リリースを取得 (v2.6.2)</a>
 </section>
 
 </div>
 
 <footer>
   <div class="wrap">
-    SevTabOS Project — <a href="https://github.com/tahi-mirusen/tablet-launcher">GitHub</a> —
-    <a href="https://github.com/tahi-mirusen/tablet-launcher/blob/master/LICENSE">MIT License</a> —
-    <a href="terms.html">利用規約</a> —
-    <a href="SevTabOS-Manual.pdf">取扱説明書</a>
+    <div class="fgrid">
+      <div><b>プロジェクト</b>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher">GitHub</a><br>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher/releases">Releases</a><br>
+        <a href="SEVTABOS.md">詳細仕様書</a></div>
+      <div><b>ドキュメント</b>
+        <a href="SevTabOS-Manual.pdf">取扱説明書 (PDF)</a><br>
+        <a href="setup.html">セットアップガイド</a><br>
+        <a href="terms.html">利用規約</a></div>
+      <div><b>その他</b>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher/blob/master/LICENSE">MIT License</a><br>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher/issues">Issue報告</a></div>
+    </div>
+    SevTabOS Project — AndroidタブレットをOSにする
   </div>
 </footer>
 
