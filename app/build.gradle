@@ -11,8 +11,8 @@ android {
         applicationId "com.example.tabletlauncher"
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName "2.6"
+        versionCode 9
+        versionName "2.6.1"
 
         // Googleログイン用OAuthクライアント（「TV・入力制限デバイス」型）
         // gradle.properties または環境変数 GOOGLE_OAUTH_CLIENT_ID / _SECRET で設定
