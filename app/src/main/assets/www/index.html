@@ -575,6 +575,7 @@
         <div id="selBar" style="display:none;gap:8px;align-items:center;margin:0 10px 6px;padding:4px 8px;background:#e3f2fd;border:1px solid #90caf9;border-radius:4px">
           <span class="meta">選択: <b id="selCount">0</b>件</span>
           <button class="act" onclick="zipSelected()">📦 選択をZIP</button>
+          <button class="ghost" onclick="moveSelected()">📁 移動</button>
           <button class="ghost" onclick="clearSel()">解除</button>
         </div>
         <div class="fe-listwrap" id="feListWrap">
@@ -797,6 +798,17 @@
         <div class="meta" style="margin-top:4px">スマホ表示はアイコンのみのタスクバーとiOS風UIになります</div>
       </div>
       <div style="margin-bottom:14px">
+        <div style="font-weight:600;margin-bottom:6px">自動ロック</div>
+        <select id="idleSel" onchange="setIdle(this.value)" style="padding:4px">
+          <option value="0">オフ</option>
+          <option value="5">5分</option>
+          <option value="15">15分</option>
+          <option value="30">30分</option>
+          <option value="60">60分</option>
+        </select>
+        <div class="meta" style="margin-top:4px">指定時間操作がないと画面をロックします（タップで解除）</div>
+      </div>
+      <div style="margin-bottom:14px">
         <div style="font-weight:600;margin-bottom:6px">言語</div>
         <select id="langSel" onchange="setLang(this.value)" style="padding:4px;width:100%"></select>
         <div class="meta" style="margin-top:4px">このブラウザにのみ適用されます</div>
@@ -962,6 +974,11 @@
         <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wPhotoChk" onchange="wToggle('tbl_w_photo',this.checked)"> フォトフレーム（画像スライドショー）</label>
         <div id="wPhotoOpt" style="margin:4px 0 0 22px;display:none">
           <input id="wPhotoPath" type="text" placeholder="画像フォルダ（例: /sdcard/DCIM/Camera）" style="width:100%;padding:4px" onchange="wSet('tbl_w_photo_path',this.value);renderWidgets()">
+        </div>
+        <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wMemoChk" onchange="wToggle('tbl_w_memo',this.checked)"> メモ（自由記述）</label>
+        <div id="wMemoOpt" style="margin:4px 0 0 22px;display:none">
+          <textarea id="wMemoText" rows="4" placeholder="メモを入力..." style="width:100%;padding:4px;font-size:12px"
+                    onchange="wSet('tbl_w_memo_text',this.value);renderWidgets()"></textarea>
         </div>
         <div class="meta" style="margin-top:4px">このブラウザのデスクトップに表示されます</div>
       </div>
@@ -1196,9 +1213,11 @@
         <button class="act" onclick="openNotifAccess()">通知へのアクセスを許可する</button>
         <div class="meta" style="margin-top:4px">タブレットに「通知へのアクセス」設定画面が開きます。「SevTabOS」をONにしてください</div>
       </div>
-      <div style="display:flex;gap:8px;margin:8px 0">
+      <div style="display:flex;gap:8px;margin:8px 0;align-items:center">
         <button class="ghost" onclick="loadNotif()">更新</button>
         <button class="ghost" onclick="clearNotif()">全消去</button>
+        <input id="nfFilter" type="text" placeholder="🔍 絞り込み" style="flex:1;padding:4px;font-size:12px"
+               oninput="renderNotif()">
         <span class="meta" id="nfCount" style="margin-left:auto;align-self:center"></span>
       </div>
       <div id="nfList" style="flex:1;overflow-y:auto;font-size:12px"></div>
@@ -1232,6 +1251,7 @@
   <button class="tb-btn" id="tbUpload" onclick="openWin('winFiles');document.getElementById('upFile').click()">⬆ アップロード</button>
   <button class="tb-btn" id="tbFolder" onclick="newFolder()">＋ フォルダ</button>
   </div>
+  <span id="tbInfo" class="meta" style="margin-left:auto;font-size:11px;white-space:nowrap"></span>
   <span id="clock"></span>
 </div>
 
@@ -1460,6 +1480,8 @@ async function renderNav(){
   let html = `<div class="fe-nav-sec">${T("クイック アクセス")}</div>`;
   if(ME) html += item("👤",T("自分のフォルダー"),"/sdcard/users/"+ME);
   html += item("⬇",T("ダウンロード"),"/sdcard/Download");
+  html += `<div class="fe-nav-item" data-p=".trash"><span class="fe-ico">🗑</span>${T("ゴミ箱")}</div>`;
+  html += `<div class="fe-nav-item" data-act="emptytrash"><span class="fe-ico">🧹</span>${T("ゴミ箱を空にする")}</div>`;
   html += `<div class="fe-nav-sec">${T("この PC")}</div>`;
   html += item("💽",T("内部ストレージ"),"");
   try{
@@ -1487,6 +1509,7 @@ async function renderNav(){
     };
   });
   nav.querySelector('[data-act="addshare"]')?.addEventListener("click", addSharePrompt);
+  nav.querySelector('[data-act="emptytrash"]')?.addEventListener("click", emptyTrash);
 }
 /* ===== explorer view toggle ===== */
 const FE_VIEW_KEY = "tbl_fe_view";
@@ -1611,6 +1634,17 @@ async function renameFile(path, oldName){
 }
 function fileCtx(e, x, y){
   const p = e.path, name = e.name;
+  const inTrash = /(^|\/)\.trash(\/|$)/.test(p);
+  if(inTrash){
+    showCtx(x, y, [
+      {label:"元に戻す", fn:()=>restoreTrash(p)},
+      "-",
+      {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(e.apath||p); }},
+      "-",
+      {label:"完全に削除", danger:true, fn:()=>delFile(p,name,true)},
+    ]);
+    return;
+  }
   const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
   const canEdit = TEXT_EXT.includes(ext);
   const items = [];
@@ -1889,10 +1923,37 @@ async function unzipFile(path,name){
     if(j.dir) loadFiles(j.dir); else loadFiles(currentPath);
   }else alert(T("解凍失敗")+": "+(j.error||r.status));
 }
-async function delFile(path,name){
-  if(!confirm(name + " " + T("をゴミ箱に移動しますか？"))) return;
+async function delFile(path,name,forever){
+  const msg = forever ? T("完全に削除しますか？（元に戻せません）")
+                      : name + " " + T("をゴミ箱に移動しますか？");
+  if(!confirm(msg)) return;
   await api("/api/delete?path="+encodeURIComponent(path),{method:"POST"});
   loadFiles(currentPath);
+}
+async function restoreTrash(path){
+  const r = await api("/api/trash/restore",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({path:path})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("復元に失敗しました")); return; }
+  loadFiles(currentPath);
+}
+async function emptyTrash(){
+  if(!confirm(T("ゴミ箱を空にしますか？全て完全に削除されます"))) return;
+  await api("/api/trash/empty?path="+encodeURIComponent(".trash"),{method:"POST"});
+  loadFiles(currentPath);
+}
+async function moveSelected(){
+  const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
+  if(!paths.length) return;
+  const to = prompt(T("移動先フォルダ:"), currentPath || "");
+  if(!to) return;
+  const r = await api("/api/move",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({paths:paths, to:to})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("移動に失敗しました")); return; }
+  clearSel(); loadFiles(currentPath);
 }
 
 async function newFolder(){
@@ -2454,10 +2515,12 @@ function wToggle(key,on){
   wSet(key, on?"1":"0");
   if(key==="tbl_w_weather") document.getElementById("wWeatherOpt").style.display = on?"block":"none";
   if(key==="tbl_w_photo") document.getElementById("wPhotoOpt").style.display = on?"block":"none";
+  if(key==="tbl_w_memo") document.getElementById("wMemoOpt").style.display = on?"block":"none";
   renderWidgets();
 }
 function anyWidget(){ return widgetOn() || wGet("tbl_w_weather","0")==="1" ||
-  wGet("tbl_w_cal","0")==="1" || wGet("tbl_w_photo","0")==="1"; }
+  wGet("tbl_w_cal","0")==="1" || wGet("tbl_w_photo","0")==="1" ||
+  wGet("tbl_w_memo","0")==="1"; }
 let wHist = [];
 let photoIdx = 0, photoList = [], photoTimer = null;
 
@@ -2470,13 +2533,14 @@ async function renderWidgets(){
   if(wGet("tbl_w_weather","0")==="1") el.appendChild(await buildWeatherWidget());
   if(wGet("tbl_w_cal","0")==="1") el.appendChild(buildCalWidget());
   if(wGet("tbl_w_photo","0")==="1") el.appendChild(await buildPhotoWidget());
+  if(wGet("tbl_w_memo","0")==="1") el.appendChild(buildMemoWidget());
 }
 /* ウィジェット位置（ドラッグ移動・永続化） */
 const W_POS_KEY = "tbl_w_pos";
 function wPos(){ try{ return JSON.parse(localStorage.getItem(W_POS_KEY)||"{}"); }catch(e){ return {}; } }
 function saveWPos(k,x,y){ const p=wPos(); p[k]={x,y}; wSet(W_POS_KEY,JSON.stringify(p)); }
 const W_DEFAULT_POS = {stats:{x:14,b:12}, weather:{x:14,b:190},
-  cal:{x:230,b:12}, photo:{x:230,b:210}};
+  cal:{x:230,b:12}, photo:{x:230,b:210}, memo:{x:14,b:330}};
 function mkWidget(key,title,html){
   const w = document.createElement("div");
   w.className = "widget"; w.dataset.w = key;
@@ -2618,6 +2682,15 @@ async function buildPhotoWidget(){
     clearInterval(photoTimer);
     photoTimer = setInterval(()=>{ photoIdx=(photoIdx+1)%photoList.length; show(); }, 10000);
   }catch(e){ w.querySelector(".w-big").textContent = "フォルダを開けません"; }
+  return w;
+}
+/* メモウィジェット */
+function buildMemoWidget(){
+  const w = mkWidget("memo","📝 メモ",
+    `<textarea class="w-memo" rows="5" placeholder="${T("メモを入力...")}" `+
+    `style="width:100%;border:none;background:transparent;resize:vertical;font-size:12px;outline:none">${esc(wGet("tbl_w_memo_text",""))}</textarea>`);
+  const ta = w.querySelector(".w-memo");
+  ta.addEventListener("input", ()=>wSet("tbl_w_memo_text", ta.value));
   return w;
 }
 /* 定期更新 */
@@ -2989,6 +3062,10 @@ function renderTbEdit(){
   document.getElementById("wWeatherChk").checked = wGet("tbl_w_weather","0")==="1";
   document.getElementById("wCalChk").checked = wGet("tbl_w_cal","0")==="1";
   document.getElementById("wPhotoChk").checked = wGet("tbl_w_photo","0")==="1";
+  document.getElementById("wMemoChk").checked = wGet("tbl_w_memo","0")==="1";
+  document.getElementById("wMemoText").value = wGet("tbl_w_memo_text","");
+  document.getElementById("wMemoOpt").style.display = wGet("tbl_w_memo","0")==="1"?"block":"none";
+  document.getElementById("idleSel").value = wGet("tbl_idle_min","0");
   document.getElementById("wCity").value = wGet("tbl_w_city","Tokyo");
   document.getElementById("wPhotoPath").value = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
   document.getElementById("wWeatherOpt").style.display = wGet("tbl_w_weather","0")==="1"?"block":"none";
@@ -3454,8 +3531,21 @@ async function loadNotif(){
       en ? "通知アクセス: 許可済み" : "通知アクセス: 未許可（下のボタンから設定してください）";
     document.getElementById("nfGrant").style.display = en ? "none" : "block";
     const list = (j.list || []).slice().reverse();
+    NF_ALL = list;
     document.getElementById("nfCount").textContent = list.length + "件";
-    document.getElementById("nfList").innerHTML = list.map(n=>{
+    renderNotif();
+  }catch(e){}
+}
+let NF_ALL = [];
+function renderNotif(){
+  const q = (document.getElementById("nfFilter")?.value||"").toLowerCase();
+  const list = NF_ALL.filter(n=>!q ||
+    (n.title||"").toLowerCase().includes(q) ||
+    (n.text||"").toLowerCase().includes(q) ||
+    (n.big||"").toLowerCase().includes(q) ||
+    (n.pkg||"").toLowerCase().includes(q) ||
+    (n.sub||"").toLowerCase().includes(q));
+  document.getElementById("nfList").innerHTML = list.map(n=>{
       const t = n.time ? new Date(n.time).toLocaleString("ja-JP") : "";
       const body = n.big || n.text || "";
       return `<div style="padding:6px 0;border-bottom:1px solid #eee">`+
@@ -3912,9 +4002,68 @@ function updateClock(){
         {month:"long",day:"numeric",weekday:"short",timeZone:curTz()||undefined});
   }
 }
-function tick(){ updateClock(); }
+function tick(){ updateClock(); updateTbInfo(); }
 tick(); setInterval(tick, 1000);
 // sysInfo removed from taskbar
+
+/* ===== taskbar mini info (battery) ===== */
+async function updateTbInfo(){
+  const el = document.getElementById("tbInfo");
+  if(!el) return;
+  try{
+    const j = await (await api("/api/system")).json();
+    const b = j.battery;
+    if(b && b.level != null && b.level >= 0){
+      el.textContent = "🔋" + b.level + "%" + (b.temp>0?` ${Math.round(b.temp)}°C":"");
+      el.title = "バッテリー " + b.level + "%";
+    }
+  }catch(e){}
+}
+setInterval(updateTbInfo, 60000); updateTbInfo();
+
+/* ===== auto lock ===== */
+let idleTimer = null, idleLast = Date.now();
+function setIdle(v){
+  wSet("tbl_idle_min", v);
+  resetIdle();
+}
+function resetIdle(){
+  idleLast = Date.now();
+  const lo = document.getElementById("lockOverlay");
+  if(lo && lo.style.display !== "none") return; // ロック中は解除操作のみ
+  const mins = parseInt(wGet("tbl_idle_min","0")) || 0;
+  if(idleTimer){ clearTimeout(idleTimer); idleTimer = null; }
+  if(mins > 0){
+    idleTimer = setTimeout(()=>{
+      document.getElementById("lockOverlay").style.display = "flex";
+    }, mins * 60 * 1000);
+  }
+}
+["pointerdown","keydown","touchstart"].forEach(ev=>
+  document.addEventListener(ev, resetIdle, {passive:true}));
+document.getElementById("lockOverlay").addEventListener("click", ()=>{
+  document.getElementById("lockOverlay").style.display = "none";
+  resetIdle();
+});
+resetIdle();
+
+/* ===== PWA install banner ===== */
+let pwaPromptEvt = null;
+window.addEventListener("beforeinstallprompt", e=>{
+  e.preventDefault();
+  pwaPromptEvt = e;
+  document.getElementById("pwaBanner").style.display = "flex";
+});
+window.addEventListener("appinstalled", ()=>{
+  document.getElementById("pwaBanner").style.display = "none";
+});
+async function pwaInstall(){
+  if(!pwaPromptEvt) return;
+  pwaPromptEvt.prompt();
+  await pwaPromptEvt.userChoice.catch(()=>{});
+  document.getElementById("pwaBanner").style.display = "none";
+  pwaPromptEvt = null;
+}
 
 /* ===== inbox (QR text receive) ===== */
 let inboxLast = 0;
@@ -4199,6 +4348,19 @@ if(_openParam){
     <div class="meta" id="gStatus"></div>
     <button class="ghost" style="margin-top:14px" onclick="googleLinkCancel()" data-i18n="キャンセル">キャンセル</button>
   </div>
+</div>
+<!-- 自動ロックオーバーレイ -->
+<div id="lockOverlay" style="display:none;position:fixed;inset:0;z-index:500;background:#101418;align-items:center;justify-content:center;cursor:pointer">
+  <div style="text-align:center;color:#90a4ae">
+    <div style="font-size:48px;margin-bottom:12px">🔒</div>
+    <div data-i18n="タップして解除">タップして解除</div>
+  </div>
+</div>
+<!-- PWAインストールバナー -->
+<div id="pwaBanner" style="display:none;position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:400;background:#fff;border:1px solid #90a4ae;border-radius:10px;padding:10px 16px;box-shadow:0 6px 24px rgba(0,0,0,.25);align-items:center;gap:12px">
+  <span style="font-size:13px">SevTabOS をホーム画面に追加</span>
+  <button class="act" onclick="pwaInstall()">インストール</button>
+  <button class="ghost" onclick="document.getElementById('pwaBanner').style.display='none'">✕</button>
 </div>
 <script>
 // PWA Service Worker（HTTPS/localhostのみ有効。HTTPのLAN IPではブラウザが登録を拒否する）

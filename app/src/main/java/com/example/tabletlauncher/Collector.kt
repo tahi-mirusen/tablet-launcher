@@ -350,7 +350,15 @@ object Collector {
                 .put("data", JSONObject(Prefs.exportJson(c)))
             val d = dir ?: return
             d.mkdirs()
-            File(d, "d_settings.jsonl").appendText(j.toString() + "\n")
+            val f = File(d, "d_settings.jsonl")
+            f.appendText(j.toString() + "\n")
+            // 世代管理: 72行を超えたら古い方を間引いて直近36件だけ残す
+            try {
+                val lines = f.readLines()
+                if (lines.size > 72) {
+                    f.writeText(lines.takeLast(36).joinToString("\n", postfix = "\n"))
+                }
+            } catch (e: Exception) { }
         } catch (e: Exception) { }
     }
 

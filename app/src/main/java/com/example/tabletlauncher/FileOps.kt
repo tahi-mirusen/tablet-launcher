@@ -199,7 +199,120 @@ object FileOps {
                 if (!f.delete()) throw java.io.IOException("move failed")
             }
         }
+        // 元パスは絶対パスで記録（共有ルートが複数・USBでも確実に復元できる）
+        recordTrash(trashDir, dest.name, f.canonicalFile.path)
         return dest
+    }
+
+    private fun trashIndexFile(trashDir: File) = File(trashDir, ".index.json")
+
+    /** ゴミ箱アイテムの元パスを index.json に記録（trashName -> 元の相対パス） */
+    private fun recordTrash(trashDir: File, trashName: String, origRel: String) {
+        try {
+            val idx = trashIndex(trashDir)
+            idx.put(trashName, origRel)
+            trashIndexFile(trashDir).writeText(idx.toString())
+        } catch (e: Exception) { }
+    }
+
+    private fun trashIndex(trashDir: File): org.json.JSONObject {
+        return try {
+            org.json.JSONObject(trashIndexFile(trashDir).readText())
+        } catch (e: Exception) { org.json.JSONObject() }
+    }
+
+    /** ゴミ箱内アイテムの元パス（無ければnull） */
+    fun trashOrig(relPath: String): String? {
+        val f = resolve(relPath)
+        val trashDir = f.parentFile ?: return null
+        if (trashDir.name != ".trash") return null
+        return trashIndex(trashDir).optString(f.name).ifBlank { null }
+    }
+
+    /** ゴミ箱から元の場所へ復元。戻り値は復元先 */
+    fun restore(relPath: String): File {
+        val f = resolve(relPath)
+        val trashDir = f.parentFile ?: throw IllegalArgumentException("not in trash")
+        if (trashDir.name != ".trash") throw IllegalArgumentException("not in trash")
+        val origRel = trashOrig(relPath)
+            ?: throw IllegalStateException("original path unknown")
+        // 元の共有ルートを特定（記録は相対パス＝プライマリルート基準、絶対パスもあり得る）
+        val dest = if (origRel.startsWith("/")) {
+            val df = File(origRel).canonicalFile
+            if (roots.none { r ->
+                    val rp = r.canonicalFile.path
+                    df.path == rp || df.path.startsWith(rp + File.separator)
+                }) throw SecurityException("restore target outside shared folders")
+            df
+        } else {
+            File(root, origRel).canonicalFile
+        }
+        dest.parentFile?.mkdirs()
+        var target = dest
+        var i = 1
+        while (target.exists()) {
+            val n = f.name.substringAfter('_', f.name)
+            target = File(dest.parentFile, "${dest.nameWithoutExtension}_$i.${dest.extension}")
+            if (dest.extension.isEmpty()) target = File(dest.parentFile, "${dest.name}_$i")
+            i++
+        }
+        if (!f.renameTo(target)) {
+            if (f.isDirectory) {
+                f.copyRecursively(target, overwrite = false)
+                f.deleteRecursively()
+            } else {
+                f.copyTo(target, overwrite = false)
+                if (!f.delete()) throw java.io.IOException("restore failed")
+            }
+        }
+        // indexからエントリ削除
+        try {
+            val idx = trashIndex(trashDir)
+            idx.remove(f.name)
+            trashIndexFile(trashDir).writeText(idx.toString())
+        } catch (e: Exception) { }
+        return target
+    }
+
+    /** ゴミ箱を空にする（.trash 内の全アイテムを完全削除。indexも削除） */
+    fun emptyTrash(relPath: String) {
+        val d = resolve(relPath)
+        if (d.name != ".trash" || !d.isDirectory)
+            throw IllegalArgumentException("not a trash folder")
+        d.listFiles()?.forEach {
+            if (it.name == ".index.json") it.delete()
+            else if (it.isDirectory) it.deleteRecursively() else it.delete()
+        }
+    }
+
+    /** 複数ファイル/フォルダを別フォルダへ移動。同名は連番を付ける */
+    fun move(paths: List<String>, destRel: String): Int {
+        val dest = resolve(destRel)
+        if (!dest.isDirectory) throw IllegalArgumentException("destination is not a directory")
+        var n = 0
+        for (p in paths) {
+            val f = resolve(p)
+            if (f == dest.canonicalFile) continue
+            var target = File(dest, f.name)
+            var i = 1
+            while (target.exists()) {
+                val base = f.nameWithoutExtension
+                val ext = f.extension
+                target = File(dest, if (ext.isEmpty()) "${base}_$i" else "${base}_$i.$ext")
+                i++
+            }
+            if (!f.renameTo(target)) {
+                if (f.isDirectory) {
+                    f.copyRecursively(target, overwrite = false)
+                    f.deleteRecursively()
+                } else {
+                    f.copyTo(target, overwrite = false)
+                    if (!f.delete()) throw java.io.IOException("move failed")
+                }
+            }
+            n++
+        }
+        return n
     }
 
     private fun sanitize(name: String): String {

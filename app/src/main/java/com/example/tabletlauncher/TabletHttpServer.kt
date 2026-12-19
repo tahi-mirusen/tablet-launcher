@@ -175,6 +175,10 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/linux" && session.method == Method.GET -> apiLinuxStatus()
             path == "api/linux/install" && session.method == Method.POST -> apiLinuxInstall(session)
             path == "api/linux/uninstall" && session.method == Method.POST -> apiLinuxUninstall(session)
+            path == "api/trash" && session.method == Method.GET -> apiTrashList(session)
+            path == "api/trash/restore" && session.method == Method.POST -> apiTrashRestore(session)
+            path == "api/trash/empty" && session.method == Method.POST -> apiTrashEmpty(session)
+            path == "api/move" && session.method == Method.POST -> apiMove(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
             path == "send" -> serveSend()
             path == "setup" -> serveSetup(session)
@@ -571,6 +575,49 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             return jsonError(Status.CONFLICT, "install in progress")
         LinuxManager.uninstall(ctx)
         return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- trash / move ----------
+
+    /** ゴミ箱の中身一覧（元パス付き） */
+    private fun apiTrashList(session: IHTTPSession): Response {
+        val dir = FileOps.resolve(param(session, "path").ifBlank { ".trash" })
+        if (!dir.isDirectory || dir.name != ".trash")
+            return jsonError(Status.BAD_REQUEST, "not a trash folder")
+        val arr = org.json.JSONArray()
+        dir.listFiles()?.filter { it.name != ".index.json" }?.sortedByDescending { it.lastModified() }
+            ?.forEach { f ->
+                arr.put(JSONObject()
+                    .put("name", f.name)
+                    .put("path", FileOps.relOf(f))
+                    .put("isDir", f.isDirectory)
+                    .put("size", if (f.isDirectory) 0L else f.length())
+                    .put("mtime", f.lastModified())
+                    .put("orig", FileOps.trashOrig(FileOps.relOf(f)) ?: ""))
+            }
+        return json(JSONObject().put("entries", arr))
+    }
+
+    private fun apiTrashRestore(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val f = FileOps.restore(j.optString("path"))
+        return json(JSONObject().put("ok", true).put("path", FileOps.relOf(f)))
+    }
+
+    private fun apiTrashEmpty(session: IHTTPSession): Response {
+        FileOps.emptyTrash(param(session, "path").ifBlank { ".trash" })
+        return json(JSONObject().put("ok", true))
+    }
+
+    private fun apiMove(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val paths = j.optJSONArray("paths") ?: return jsonError(Status.BAD_REQUEST, "no paths")
+        val to = j.optString("to")
+        val list = (0 until paths.length()).map { paths.getString(it) }
+        val n = FileOps.move(list, to)
+        return json(JSONObject().put("ok", true).put("moved", n))
     }
 
     private fun apiSave(session: IHTTPSession): Response {
