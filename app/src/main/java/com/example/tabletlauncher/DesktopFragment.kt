@@ -202,6 +202,14 @@ class DesktopFragment : Fragment() {
         }
     }
 
+    /** アプリアイコン取得。失敗時はアプリ→デフォルトアイコンの順でフォールバック */
+    private fun appIcon(pm: PackageManager, ri: android.content.pm.ResolveInfo,
+                        pkg: String): Drawable? {
+        try { ri.loadIcon(pm)?.let { return it } } catch (e: Exception) { }
+        try { return pm.getApplicationIcon(pkg) } catch (e: Exception) { }
+        return try { pm.defaultActivityIcon } catch (e: Exception) { null }
+    }
+
     private fun loadAppItems(ctx: android.content.Context): List<Item> {
         val pm = ctx.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -210,10 +218,11 @@ class DesktopFragment : Fragment() {
                 .filter { it.activityInfo.packageName != ctx.packageName }
                 .sortedBy { it.loadLabel(pm).toString().lowercase() }
                 .map { ri ->
+                    val pkg = ri.activityInfo.packageName
                     Item(
                         ri.loadLabel(pm).toString(),
-                        try { ri.loadIcon(pm) } catch (e: Exception) { null },
-                        ri.activityInfo.packageName,
+                        appIcon(pm, ri, pkg),
+                        pkg,
                         null
                     )
                 }

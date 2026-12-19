@@ -2573,7 +2573,10 @@ function renderApps(){
     .forEach(a=>{
       const row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #eceff1";
-      row.innerHTML = (a.icon ? `<img src="${a.icon}" style="width:28px;height:28px;border-radius:6px;flex:none" alt="">` : "") +
+      const iconHtml = a.icon ?
+        `<img src="${a.icon}" style="width:28px;height:28px;border-radius:6px;flex:none" alt="">` :
+        `<span style="width:28px;height:28px;border-radius:6px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#90a4ae;color:#fff;font-size:13px;font-weight:600">${esc((a.label||"?").charAt(0).toUpperCase())}</span>`;
+      row.innerHTML = iconHtml +
         `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.label)}</span>` +
         `<button class="act" onclick="launchApp('${esc(a.pkg)}')">起動</button>`;
       row.dataset.pkg = a.pkg;
