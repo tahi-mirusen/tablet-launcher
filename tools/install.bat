@@ -69,6 +69,7 @@ echo   Connected: %DEV%
 echo.
 
 rem ---------- 4. APK ----------
+if not exist "%WORK%" mkdir "%WORK%"
 echo [4/5] Fetching APK...
 set "APK_URL="
 for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "(Invoke-RestMethod 'https://api.github.com/repos/tahi-mirusen/tablet-launcher/releases/latest').assets | Where-Object { $_.name -like 'sevtabos-*.apk' } | Select-Object -First 1 -ExpandProperty browser_download_url"`) do set "APK_URL=%%u"

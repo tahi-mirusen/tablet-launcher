@@ -73,6 +73,7 @@ say "  接続しました: $DEV"
 echo
 
 # ---------- 4. APK ----------
+mkdir -p "$WORK"
 say "[4/5] APK を取得しています..."
 APK_URL=$(curl -fsSL "https://api.github.com/repos/tahi-mirusen/tablet-launcher/releases/latest" \
   | grep -o '"browser_download_url": *"[^"]*sevtabos-[^"]*\.apk"' \
