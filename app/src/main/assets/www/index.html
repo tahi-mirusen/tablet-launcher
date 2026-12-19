@@ -3558,7 +3558,6 @@ function renderNotif(){
           `<button class="mini danger" onclick="notifAction(${JSON.stringify(n.key)},-1)">✕ 消去</button></div>` : "")+
         `<div class="meta" style="font-size:10px">${esc(t)}</div></div>`;
     }).join("") || `<div class="meta">通知はまだありません</div>`;
-  }catch(e){}
 }
 async function clearNotif(){
   await api("/api/notif/clear", {method:"POST"});
@@ -4014,7 +4013,7 @@ async function updateTbInfo(){
     const j = await (await api("/api/system")).json();
     const b = j.battery;
     if(b && b.level != null && b.level >= 0){
-      el.textContent = "🔋" + b.level + "%" + (b.temp>0?` ${Math.round(b.temp)}°C":"");
+      el.textContent = "🔋" + b.level + "%" + (b.temp>0?` ${Math.round(b.temp)}°C`:"");
       el.title = "バッテリー " + b.level + "%";
     }
   }catch(e){}
