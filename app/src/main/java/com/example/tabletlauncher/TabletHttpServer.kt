@@ -164,6 +164,10 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/stats" -> apiStats()
             path == "api/sysgraph" && session.method == Method.GET -> apiSysGraph(session)
             path == "api/schedule" -> apiSchedule(session)
+            path == "api/filehash" && session.method == Method.GET -> apiFileHash(session)
+            path == "api/clipimg" && session.method == Method.GET -> apiClipImg(session)
+            path == "api/seismo" && session.method == Method.GET -> apiSeismo()
+            path == "api/image/convert" && session.method == Method.POST -> apiImageConvert(session)
             path == "api/devices" -> apiDevices(session)
             path == "api/wallpaper" -> apiWallpaper(session)
             path == "api/delete" && session.method == Method.POST -> apiDelete(session)
@@ -676,6 +680,108 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         }
     }
 
+    /** ファイルのSHA-256ハッシュ（512MBまで） */
+    private fun apiFileHash(session: IHTTPSession): Response {
+        return try {
+            val f = FileOps.resolve(param(session, "path"))
+            if (!f.isFile) return jsonError(Status.NOT_FOUND, "not found")
+            if (f.length() > 512L * 1024 * 1024)
+                return jsonError(Status.BAD_REQUEST, "too large")
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { ins ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            val hex = md.digest().joinToString("") { "%02x".format(it) }
+            json(JSONObject().put("ok", true).put("sha256", hex)
+                .put("size", f.length()))
+        } catch (e: Exception) {
+            jsonError(Status.BAD_REQUEST, e.message ?: "error")
+        }
+    }
+
+    /** クリップボード画像を返す */
+    private fun apiClipImg(session: IHTTPSession): Response {
+        val f = Collector.clipImgFile(param(session, "f"))
+            ?: return jsonError(Status.NOT_FOUND, "not found")
+        return newFixedLengthResponse(Status.OK, "image/jpeg",
+            FileInputStream(f), f.length())
+    }
+
+    /** 簡易地震計: 直近の加速度サンプル（m/s²） */
+    private fun apiSeismo(): Response {
+        val svc = ServerService.instance
+        val samples = svc?.seismoSamples() ?: doubleArrayOf()
+        val arr = JSONArray()
+        samples.forEach { arr.put((it * 100).toInt() / 100.0) }
+        return json(JSONObject()
+            .put("now", svc?.seismoNow ?: 0.0)
+            .put("count", samples.size)
+            .put("samples", arr))
+    }
+
+    /** 画像の一括変換（リサイズ＋JPEG/PNG/WebP） */
+    private fun apiImageConvert(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val paths = j.optJSONArray("paths") ?: return jsonError(Status.BAD_REQUEST, "paths required")
+        val format = j.optString("format", "jpeg").lowercase()
+        val compressFmt = when (format) {
+            "png" -> Bitmap.CompressFormat.PNG
+            "webp" -> Bitmap.CompressFormat.WEBP
+            else -> Bitmap.CompressFormat.JPEG
+        }
+        val ext = when (format) { "png" -> "png"; "webp" -> "webp"; else -> "jpg" }
+        val maxW = j.optInt("maxW", 0)
+        val quality = j.optInt("quality", 90).coerceIn(10, 100)
+        val results = JSONArray()
+        var done = 0; var failed = 0
+        for (i in 0 until paths.length()) {
+            val p = paths.optString(i)
+            try {
+                val src = FileOps.resolve(p)
+                if (!src.isFile) { failed++; continue }
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(src.path, opts)
+                if (opts.outWidth <= 0) { failed++; continue }
+                // デコード（maxW指定時は縮小）
+                var sample = 1
+                if (maxW > 0 && opts.outWidth > maxW) {
+                    var s = opts.outWidth / maxW
+                    while (opts.outWidth / (s * 2) >= maxW) s *= 2
+                    sample = s.coerceAtLeast(1)
+                }
+                val dopts = BitmapFactory.Options().apply { inSampleSize = sample }
+                var bmp = BitmapFactory.decodeFile(src.path, dopts)
+                if (bmp == null) { failed++; continue }
+                if (maxW > 0 && bmp.width > maxW) {
+                    val sc = maxW.toFloat() / bmp.width
+                    val nb = Bitmap.createScaledBitmap(bmp,
+                        maxW, (bmp.height * sc).toInt().coerceAtLeast(1), true)
+                    bmp.recycle(); bmp = nb
+                }
+                val dir = src.parentFile
+                if (dir == null) { bmp.recycle(); failed++; continue }
+                val nn = src.nameWithoutExtension + "-conv." + ext
+                var out = File(dir, nn); var n = 1
+                while (out.exists()) { out = File(dir, "${src.nameWithoutExtension}-conv$n.$ext"); n++ }
+                out.outputStream().use {
+                    bmp.compress(compressFmt, quality, it)
+                }
+                bmp.recycle()
+                results.put(JSONObject().put("src", p)
+                    .put("dst", FileOps.relOf(out)))
+                done++
+            } catch (e: Exception) { failed++ }
+        }
+        return json(JSONObject().put("ok", true)
+            .put("done", done).put("failed", failed).put("results", results))
+    }
+
     /** 通知履歴の期間レポート（pkg別件数・合計・時間帯） */
     private fun apiNotifReport(session: IHTTPSession): Response {
         val hours = param(session, "hours").toIntOrNull()?.coerceIn(1, 24 * 30) ?: 24
@@ -1103,7 +1209,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             return json(JSONObject()
                 .put("reboot", Prefs.schedReboot(ctx))
                 .put("dim", Prefs.schedDim(ctx))
-                .put("jobs", Prefs.schedJobsJson(ctx)))
+                .put("jobs", Prefs.schedJobsJson(ctx))
+                .put("log", ServerService.instance?.schedLogList(30)
+                    ?: JSONArray()))
         }
         val body = String(readBody(session), utf8)
         val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }

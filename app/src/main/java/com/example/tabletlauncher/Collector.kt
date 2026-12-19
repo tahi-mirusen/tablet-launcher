@@ -55,7 +55,9 @@ object Collector {
     private val dir get() = appCtx?.let { File(it.filesDir, "collector") }
     private val stateFile get() = appCtx?.let { File(it.filesDir, "collector_state.json") }
     private val clipFile get() = appCtx?.let { File(it.filesDir, "clip_history.jsonl") }
+    private val clipImgDir get() = appCtx?.let { File(it.filesDir, "clipimg") }
     @Volatile private var lastClipText = ""
+    @Volatile private var lastClipImg = ""
     @Volatile private var lastClipPoll = 0L
 
     fun init(ctx: Context) {
@@ -527,7 +529,48 @@ object Collector {
         return out
     }
 
-    fun clipClear() { try { clipFile?.delete() } catch (e: Exception) { } }
+    /** クリップボード画像をJPEGで保存し履歴に記録 */
+    fun clipRecordImage(bmp: android.graphics.Bitmap) {
+        val c = appCtx ?: return
+        try {
+            // 1024pxに縮小して保存
+            val scale = if (bmp.width > 1024 || bmp.height > 1024)
+                1024f / maxOf(bmp.width, bmp.height) else 1f
+            val w = (bmp.width * scale).toInt().coerceAtLeast(1)
+            val h = (bmp.height * scale).toInt().coerceAtLeast(1)
+            val small = if (scale < 1f)
+                android.graphics.Bitmap.createScaledBitmap(bmp, w, h, true)
+            else bmp
+            val dir = clipImgDir ?: return
+            dir.mkdirs()
+            val name = "clip_${System.currentTimeMillis()}.jpg"
+            File(dir, name).outputStream().use {
+                small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it)
+            }
+            if (small != bmp) small.recycle()
+            val f = clipFile ?: return
+            f.appendText(JSONObject()
+                .put("t", System.currentTimeMillis())
+                .put("img", name)
+                .put("w", bmp.width).put("h", bmp.height)
+                .toString() + "\n")
+            val lines = f.readLines()
+            if (lines.size > 300) f.writeText(lines.takeLast(300).joinToString("\n") + "\n")
+            lastClipImg = name
+        } catch (e: Exception) { }
+    }
+
+    fun clipClear() {
+        try { clipFile?.delete() } catch (e: Exception) { }
+        try { clipImgDir?.deleteRecursively() } catch (e: Exception) { }
+    }
+
+    /** クリップボード画像ファイルを返す（Web配信用） */
+    fun clipImgFile(name: String): File? {
+        if (!name.matches(Regex("clip_\\d+\\.jpg"))) return null
+        val f = File(clipImgDir ?: return null, name)
+        return if (f.isFile) f else null
+    }
 
     /** システムクリップボードをポーリング（Android 10+はフォアグラウンドのみ取得可） */
     private fun pollClipboard() {
@@ -537,7 +580,22 @@ object Collector {
                 as? android.content.ClipboardManager ?: return
             val clip = cm.primaryClip ?: return
             if (clip.itemCount == 0) return
-            val text = clip.getItemAt(0).coerceToText(c)?.toString() ?: return
+            val item = clip.getItemAt(0)
+            // 画像URIを優先チェック
+            val uri = try { item.uri } catch (e: Exception) { null }
+            if (uri != null && uri.scheme == "content") {
+                try {
+                    val bmp = c.contentResolver.openInputStream(uri)?.use {
+                        android.graphics.BitmapFactory.decodeStream(it)
+                    }
+                    if (bmp != null) {
+                        clipRecordImage(bmp)
+                        bmp.recycle()
+                        return
+                    }
+                } catch (e: Exception) { }
+            }
+            val text = item.coerceToText(c)?.toString() ?: return
             clipRecord(text)
         } catch (e: Exception) { }
     }

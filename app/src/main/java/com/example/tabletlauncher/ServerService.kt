@@ -31,6 +31,9 @@ class ServerService : Service() {
         @Volatile
         var activePort = PORT
             private set
+
+        @Volatile
+        var instance: ServerService? = null
     }
 
     private var server: TabletHttpServer? = null
@@ -50,10 +53,57 @@ class ServerService : Service() {
     private val quakeDetailSent = HashSet<String>()
     @Volatile private var quakeSeeded = false
 
+    // ---- 簡易地震計（加速度センサー） ----
+    private var sensorMgr: android.hardware.SensorManager? = null
+    private val seismoBuf = ArrayDeque<Double>()
+    private var lastSeismoAt = 0L
+    @Volatile var seismoNow = 0.0
+        private set
+
+    private val seismoListener = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val now = System.currentTimeMillis()
+            if (now - lastSeismoAt < 50) return  // ~20Hz
+            lastSeismoAt = now
+            val x = e.values[0].toDouble()
+            val y = e.values[1].toDouble()
+            val z = e.values[2].toDouble()
+            var mag = kotlin.math.sqrt(x * x + y * y + z * z)
+            if (e.sensor.type == android.hardware.Sensor.TYPE_ACCELEROMETER) {
+                mag = kotlin.math.abs(mag - 9.81)  // 重力分を除く簡易値
+            }
+            seismoNow = mag
+            synchronized(seismoBuf) {
+                seismoBuf.addLast(mag)
+                while (seismoBuf.size > 240) seismoBuf.removeFirst()
+            }
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) { }
+    }
+
+    fun seismoSamples(): DoubleArray {
+        synchronized(seismoBuf) { return seismoBuf.toDoubleArray() }
+    }
+
+    private fun startSeismo() {
+        try {
+            sensorMgr = getSystemService(SENSOR_SERVICE)
+                as? android.hardware.SensorManager ?: return
+            val lin = sensorMgr?.getDefaultSensor(
+                android.hardware.Sensor.TYPE_LINEAR_ACCELERATION)
+            val acc = sensorMgr?.getDefaultSensor(
+                android.hardware.Sensor.TYPE_ACCELEROMETER)
+            val s = lin ?: acc ?: return
+            sensorMgr?.registerListener(seismoListener, s,
+                android.hardware.SensorManager.SENSOR_DELAY_GAME)
+        } catch (e: Exception) { }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         FileOps.applyRoot(this)
         Quake.init(this)
         NotifStore.init(this)
@@ -66,6 +116,7 @@ class ServerService : Service() {
         startQuakeMonitor()
         startP2PQuake()
         startScheduler()
+        startSeismo()
         Collector.start()
     }
 
@@ -117,42 +168,97 @@ class ServerService : Service() {
         tickJobs(now, day)
     }
 
-    /** カスタムスケジュールジョブ（毎日 HH:mm に1回実行） */
+    /** カスタムスケジュールジョブ（day=毎日HH:mm / hour=毎時mm分 / week=毎週dow曜日HH:mm） */
     private fun tickJobs(now: String, day: String) {
         try {
             val jobs = org.json.JSONArray(Prefs.schedJobsJson(this))
             if (jobs.length() == 0) return
-            if (schedDone.size > 1000) schedDone.clear()
+            if (schedDone.size > 2000) schedDone.clear()
+            val cal = java.util.Calendar.getInstance()
+            val hh = String.format(java.util.Locale.US, "%02d", cal.get(java.util.Calendar.HOUR_OF_DAY))
+            val mm = String.format(java.util.Locale.US, "%02d", cal.get(java.util.Calendar.MINUTE))
             for (i in 0 until jobs.length()) {
                 val j = jobs.optJSONObject(i) ?: continue
                 if (!j.optBoolean("enabled", true)) continue
-                if (j.optString("time") != now) continue
-                val key = "J${j.optString("id")}$day"
-                if (schedDone.contains(key)) continue
+                val every = j.optString("every", "day")
+                val time = j.optString("time")
+                var key = ""
+                when (every) {
+                    "hour" -> {
+                        // timeの分部分で毎時実行
+                        val m = time.substringAfter(":", "00").take(2)
+                        if (m != mm) continue
+                        key = "J${j.optString("id")}$day$hh"
+                    }
+                    "week" -> {
+                        if (time != now) continue
+                        val dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 6) % 7 // 日=0〜土=6
+                        if (j.optInt("dow", -1) != dow) continue
+                        key = "J${j.optString("id")}$day"
+                    }
+                    else -> {
+                        if (time != now) continue
+                        key = "J${j.optString("id")}$day"
+                    }
+                }
+                if (key.isEmpty() || schedDone.contains(key)) continue
                 schedDone.add(key)
-                runJob(j.optString("action"))
+                val ok = runJob(j.optString("action"))
+                schedLog(j, ok)
             }
         } catch (e: Exception) { }
     }
 
-    private fun runJob(action: String) {
+    private val schedLogFile get() = java.io.File(filesDir, "sched_log.jsonl")
+
+    private fun schedLog(j: org.json.JSONObject, ok: Boolean) {
         try {
+            schedLogFile.appendText(JSONObject()
+                .put("at", System.currentTimeMillis())
+                .put("id", j.optString("id"))
+                .put("action", j.optString("action"))
+                .put("ok", ok)
+                .toString() + "\n")
+            val lines = schedLogFile.readLines()
+            if (lines.size > 200)
+                schedLogFile.writeText(lines.takeLast(200).joinToString("\n") + "\n")
+        } catch (e: Exception) { }
+    }
+
+    fun schedLogList(limit: Int = 30): org.json.JSONArray {
+        val out = org.json.JSONArray()
+        try {
+            val lines = schedLogFile.readLines()
+            for (i in lines.size - 1 downTo maxOf(0, lines.size - limit)) {
+                try { out.put(JSONObject(lines[i])) } catch (e: Exception) { }
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    private fun runJob(action: String): Boolean {
+        return try {
             when (action) {
-                "collectorUpload" -> Collector.uploadNow()
+                "collectorUpload" -> { Collector.uploadNow(); true }
                 "collectorSample" -> {
                     val b = Battery.read()
                     Collector.event("metric", JSONObject()
                         .put("bat", b.optInt("level", -1))
                         .put("batTemp", b.optDouble("temp", -1.0))
                         .put("manual", true).put("sched", true))
+                    true
                 }
-                "notifClear" -> NotifStore.clear()
-                "emptyTrash" -> FileOps.roots.forEach { r ->
-                    try { FileOps.emptyTrash(java.io.File(r, ".trash").path) }
-                    catch (e: Exception) { }
+                "notifClear" -> { NotifStore.clear(); true }
+                "emptyTrash" -> {
+                    FileOps.roots.forEach { r ->
+                        try { FileOps.emptyTrash(java.io.File(r, ".trash").path) }
+                        catch (e: Exception) { }
+                    }
+                    true
                 }
+                else -> false
             }
-        } catch (e: Exception) { }
+        } catch (e: Exception) { false }
     }
 
     // P2P地震情報 WebSocket（高速検知。切断時は自動再接続）
@@ -387,6 +493,7 @@ class ServerService : Service() {
 
     override fun onDestroy() {
         running = false
+        instance = null
         battThread?.interrupt()
         battThread = null
         quakeThread?.interrupt()
@@ -399,6 +506,8 @@ class ServerService : Service() {
         dimmed = false
         p2pThread?.interrupt()
         p2pThread = null
+        try { sensorMgr?.unregisterListener(seismoListener) } catch (e: Exception) { }
+        sensorMgr = null
         Collector.stop()
         try { server?.stop() } catch (e: Exception) { }
         server = null
