@@ -462,6 +462,7 @@
   /* ===== explorer smartphone UI ===== */
   body.compact .fe-nav { width:100%; display:flex; flex-direction:row; overflow-x:auto;
     border-right:none; border-bottom:1px solid #e0e0e0; padding:4px 6px; gap:2px; }
+  body.compact #winFiles .win-body { flex-direction:column; }
   body.compact .fe-nav-sec { display:none; }
   body.compact .fe-nav-item { flex:none; padding:6px 10px; border-radius:14px; font-size:12px; }
   body.compact .fe-cmd { gap:6px; padding:8px 8px 4px; }
@@ -483,6 +484,30 @@
   body.compact .tile .t-name { font-size:12px; }
   body.compact #feListWrap { -webkit-overflow-scrolling:touch; }
   body.compact #winFiles .fe-status { font-size:10px; }
+
+  #iosList { display:none; }
+  /* ===== iOS Files-style list ===== */
+  body.compact #feListWrap, body.compact #tileView { display:none !important; }
+  body.compact #iosList { display:block; flex:1; overflow-y:auto;
+    -webkit-overflow-scrolling:touch; background:#fff; }
+  .io-row { display:flex; align-items:center; gap:12px; padding:9px 14px;
+    border-bottom:1px solid #f0f0f0; cursor:pointer; user-select:none;
+    -webkit-user-select:none; position:relative; }
+  .io-row:active { background:#f2f2f7; }
+  .io-row.sel { background:var(--accSoft); }
+  .io-ck { width:22px; height:22px; border-radius:50%; border:1.5px solid #c7c7cc;
+    flex:none; display:flex; align-items:center; justify-content:center;
+    font-size:13px; color:#fff; background:#fff; }
+  .io-row.sel .io-ck { background:var(--acc); border-color:var(--acc); }
+  .io-ico { width:34px; height:34px; flex:none; display:flex; align-items:center;
+    justify-content:center; font-size:22px; }
+  .io-ico img { width:34px; height:34px; border-radius:8px; object-fit:cover; }
+  .io-txt { flex:1; min-width:0; }
+  .io-name { font-size:15px; color:#1c1c1e; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap; }
+  .io-meta { font-size:11px; color:#8e8e93; margin-top:1px; }
+  .io-chev { color:#c7c7cc; font-size:18px; flex:none; }
+  body.compact #feViewBtn { display:none; }
 
   /* ===== iOS-style smartphone UI ===== */
   body.compact {
@@ -630,6 +655,7 @@
           </table>
         </div>
         <div class="fe-tiles" id="tileView" style="display:none"></div>
+        <div id="iosList"></div>
         <div class="fe-status"><span id="feCount">0個の項目</span><span class="meta">右クリックでメニュー / ドラッグ&ドロップでアップロード</span></div>
       </div>
     </div>
@@ -1913,7 +1939,48 @@ function renderTiles(){
   });
   if(!entries.length) box.innerHTML = `<div class="meta" style="padding:20px">${T("項目がありません")}</div>`;
 }
+/* ===== iOS Files-style list (smartphone) ===== */
+function renderIosList(){
+  const box = document.getElementById("iosList");
+  box.innerHTML = "";
+  const entries = sortedEntries();
+  document.getElementById("feCount").textContent =
+    fileEntries.filter(e=>e.dir).length + T("個のフォルダー、") +
+    fileEntries.filter(e=>!e.dir).length + T("個のファイル");
+  if(!entries.length){
+    box.innerHTML = `<div class="meta" style="padding:30px;text-align:center">${T("項目がありません")}</div>`;
+    return;
+  }
+  entries.forEach((e,idx)=>{
+    const ext = e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : "";
+    let ico;
+    if(e.dir) ico = `<span class="io-ico">📁</span>`;
+    else if(isImgExt(e.name))
+      ico = `<span class="io-ico"><img loading="lazy" src="/api/thumb?path=${encodeURIComponent(e.path)}&size=128" alt="" onerror="this.parentElement.textContent='📄'"></span>`;
+    else ico = `<span class="io-ico">${VID_EXTS.includes(ext)?"🎬":AUD_EXTS.includes(ext)?"🎵":"📄"}</span>`;
+    const row = document.createElement("div");
+    row.className = "io-row";
+    row.innerHTML =
+      `<span class="io-ck"></span>`+ico+
+      `<span class="io-txt"><div class="io-name">${esc(e.name)}${e.dir?"/":""}</div>`+
+      `<div class="io-meta">${e.dir?T("フォルダー"):(fmtSize(e.size)+" · "+fmtTime(e.mtime))}</div></span>`+
+      `<span class="io-chev">›</span>`+
+      `<input type="checkbox" class="selc" style="display:none" value="${esc(e.apath)}">`;
+    const cb = row.querySelector(".selc"), ck = row.querySelector(".io-ck");
+    function syncSel(){ row.classList.toggle("sel", cb.checked); ck.textContent = cb.checked?"✓":""; }
+    cb.addEventListener("change", ()=>{ syncSel(); updSel(); });
+    ck.onclick = ev=>{ ev.stopPropagation(); cb.checked=!cb.checked; syncSel(); updSel(); };
+    row.onclick = ev=>{
+      if(ev.target.closest(".io-ck")||ev.target.closest(".selc")) return;
+      if(e.dir) loadFiles(e.path); else previewFile(e.path, e.name);
+    };
+    row.oncontextmenu = ev=>{ ev.preventDefault(); fileCtx(entries[idx], ev.clientX, ev.clientY); };
+    bindLongPress(row,(x,y)=>fileCtx(entries[idx],x,y));
+    box.appendChild(row);
+  });
+}
 function renderFileRows(){
+  if(document.body.classList.contains("compact")){ renderIosList(); updSel(); return; }
   const tb = document.getElementById("fileList");
   if(feView === "tiles"){ renderTiles(); updSel(); return; }
   tb.innerHTML = "";
