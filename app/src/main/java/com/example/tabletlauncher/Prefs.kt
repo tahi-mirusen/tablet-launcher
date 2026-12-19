@@ -42,6 +42,8 @@ object Prefs {
     private const val KEY_COLLECT_URL = "collect_url"
     private const val KEY_COLLECT_SEC = "collect_sec"
     private const val KEY_TRASH_DAYS = "trash_auto_days"
+    private const val KEY_DEVICES = "devices_json"
+    private const val KEY_SCHED_JOBS = "sched_jobs_json"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -378,6 +380,18 @@ object Prefs {
     fun trashAutoDays(c: Context) = sp(c).getInt(KEY_TRASH_DAYS, 0)
     fun setTrashAutoDays(c: Context, v: Int) {
         sp(c).edit().putInt(KEY_TRASH_DAYS, v.coerceIn(0, 365)).apply()
+    }
+
+    // マルチデバイス登録（JSON配列 [{name,url,user,pass}]）
+    fun devicesJson(c: Context) = sp(c).getString(KEY_DEVICES, "[]") ?: "[]"
+    fun setDevicesJson(c: Context, v: String) {
+        sp(c).edit().putString(KEY_DEVICES, v.take(20000)).apply()
+    }
+
+    // カスタムスケジュールジョブ（JSON配列 [{id,time,action,enabled}]）
+    fun schedJobsJson(c: Context) = sp(c).getString(KEY_SCHED_JOBS, "[]") ?: "[]"
+    fun setSchedJobsJson(c: Context, v: String) {
+        sp(c).edit().putString(KEY_SCHED_JOBS, v.take(20000)).apply()
     }
 
     // 省電力モード（CPUガバナー powersave/interactive）

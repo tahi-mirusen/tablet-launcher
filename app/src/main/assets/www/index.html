@@ -581,7 +581,7 @@
         </div>
         <div class="fe-listwrap" id="feListWrap">
           <table>
-            <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th class="sortable" onclick="sortFiles('name')">名前 <span id="sInd-name"></span></th><th class="sortable" onclick="sortFiles('size')" style="width:80px">サイズ <span id="sInd-size"></span></th><th class="sortable" onclick="sortFiles('mtime')" style="width:130px">更新日時 <span id="sInd-mtime"></span></th><th></th></tr></thead>
+            <thead><tr><th style="width:26px"><input type="checkbox" id="selAll" onclick="toggleSelAll(this.checked)"></th><th class="sortable" onclick="sortFiles('name')">名前 <span id="sInd-name"></span></th><th class="sortable" onclick="sortFiles('size')" style="width:80px">サイズ <span id="sInd-size"></span></th><th class="sortable" onclick="sortFiles('mtime')" style="width:130px">更新日時 <span id="sInd-mtime"></span></th><th class="sortable" onclick="sortFiles('type')" style="width:70px">種類 <span id="sInd-type"></span></th><th></th></tr></thead>
             <tbody id="fileList"></tbody>
           </table>
         </div>
@@ -619,6 +619,21 @@
       </div>
       <div id="clipStatus"></div>
       <div class="meta" style="margin-top:6px">※ 保存するとタブレット側にも反映（数秒で自動同期）</div>
+    </div>
+  </div>
+
+  <!-- クリップボード履歴 -->
+  <div class="win" id="winClipHist" style="left:230px;top:170px;width:400px;height:380px">
+    <div class="titlebar"><span class="t"><img class="tic" src="icons/inbox.svg" alt="">クリップボード履歴</span>
+      <div class="btns"><button class="wbtn" onclick="toggleMax('winClipHist')">□</button><button class="wbtn" onclick="closeWin('winClipHist')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column">
+      <div class="row" style="margin-bottom:6px">
+        <button class="ghost" onclick="loadClipHist()">更新</button>
+        <button class="ghost" onclick="clipHistClear()">全消去</button>
+        <span class="meta" id="clipHistNote" style="margin-left:auto"></span>
+      </div>
+      <div id="clipHistList" style="flex:1;overflow:auto;font-size:12px"></div>
     </div>
   </div>
 
@@ -856,6 +871,21 @@
           <button class="act" onclick="saveSchedule()">スケジュール保存</button>
         </div>
         <div class="meta" style="margin-top:4px">自動再起動はsu rebootを使用（要root）。省電力時間帯は画面輝度を20に下げ、終了時に元の輝度へ戻します</div>
+        <div style="margin-top:14px;border-top:1px dashed #90a4ae;padding-top:10px">
+          <div style="font-weight:600;margin-bottom:6px">📅 定期タスク</div>
+          <div id="schedJobs"></div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+            <input id="jobTime" type="time" style="padding:4px">
+            <select id="jobAction" style="padding:4px">
+              <option value="collectorUpload">収集データを送信</option>
+              <option value="collectorSample">メトリクスを記録</option>
+              <option value="notifClear">通知履歴をクリア</option>
+              <option value="emptyTrash">ゴミ箱を空にする</option>
+            </select>
+            <button class="ghost" onclick="addSchedJob()">＋ 追加</button>
+          </div>
+          <div class="meta" style="margin-top:4px">毎日指定時刻に1回実行されます</div>
+        </div>
       </div>
       <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
         <div style="font-weight:600;margin-bottom:6px">USB自動バックアップ</div>
@@ -1071,6 +1101,20 @@
         <div class="meta" id="impState" style="margin-top:4px"></div>
       </div>
       <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">📡 マルチデバイス</div>
+        <div class="meta" style="margin-bottom:6px">他のSevTabOSタブレットを登録すると、電池・温度・容量を一覧表示できます（各デバイスで同じユーザー名/パスワードが必要）</div>
+        <div id="devList"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+          <input id="devName" placeholder="名前" style="width:90px;padding:4px">
+          <input id="devUrl" placeholder="http://192.168.x.x:8080" style="flex:1;min-width:160px;padding:4px">
+          <input id="devUser" placeholder="ユーザー" style="width:90px;padding:4px">
+          <input id="devPass" type="password" placeholder="パスワード" style="width:100px;padding:4px">
+          <button class="act" onclick="addDevice()">追加</button>
+          <button class="ghost" onclick="loadDevices(true)">状態更新</button>
+        </div>
+        <div class="meta" id="devMsg" style="margin-top:4px"></div>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
         <div style="font-weight:600;margin-bottom:6px">初期化</div>
         <div class="meta" style="margin-bottom:8px"><span>ユーザー・設定・壁紙・ショートカットなどを全て初期状態に戻します。</span><b>/sdcard以下の個人ファイルは削除されません。</b><span>実行後は初期設定画面に戻ります。</span></div>
         <button class="act" style="background:#c62828;border-color:#c62828" onclick="factoryReset()">初期化する</button>
@@ -1227,6 +1271,8 @@
         <button class="ghost" onclick="loadNotif()">更新</button>
         <button class="ghost" onclick="clearNotif()">全消去</button>
         <button class="ghost" onclick="toggleNotifReport()">📊 レポート</button>
+        <button class="ghost" onclick="notifMarkRead()">✓ 既読</button>
+        <label class="meta" style="white-space:nowrap"><input type="checkbox" id="nfUnreadOnly" onchange="renderNotif()"> 未読のみ</label>
         <input id="nfFilter" type="text" placeholder="🔍 絞り込み" style="flex:1;padding:4px;font-size:12px"
                oninput="renderNotif()">
         <span class="meta" id="nfCount" style="margin-left:auto;align-self:center"></span>
@@ -1357,7 +1403,46 @@ function fmtSize(n){ if(n<1024)return n+" B"; if(n<1048576)return (n/1024).toFix
   if(n<1073741824)return (n/1048576).toFixed(1)+" MB"; return (n/1073741824).toFixed(1)+" GB"; }
 function fmtTime(t){ return new Date(t).toLocaleString(); }
 
-async function api(path, opts){ return fetch(path, opts); }
+/* ===== offline queue (POST失敗時にlocalStorageへ退避→復帰時に再送) ===== */
+const OFFLINE_PATHS = ["/api/input","/api/clipboard","/api/clip"];
+const OFF_Q_KEY = "offlineQueue";
+function offQueue(){ try{ return JSON.parse(localStorage.getItem(OFF_Q_KEY))||[]; }catch(e){ return []; } }
+function offQueuePush(path, opts){
+  const q = offQueue();
+  if(q.length >= 50) q.shift();
+  q.push({path:path, body:opts && opts.body ? String(opts.body) : "", t:Date.now()});
+  try{ localStorage.setItem(OFF_Q_KEY, JSON.stringify(q)); }catch(e){}
+  toast(T("オフライン"), T("送信をキューに保存しました")+"（" + q.length + "件）");
+}
+async function offQueueFlush(){
+  const q = offQueue();
+  if(!q.length) return;
+  let sent = 0;
+  while(q.length){
+    const it = q[0];
+    try{
+      const r = await fetch(it.path, {method:"POST",
+        headers:{"Content-Type":"application/json"}, body:it.body||"{}"});
+      if(!r.ok && r.status >= 500) break; // サーバーエラーは後で再試行
+      q.shift(); sent++;
+    }catch(e){ break; } // まだオフライン
+  }
+  try{ localStorage.setItem(OFF_Q_KEY, JSON.stringify(q)); }catch(e){}
+  if(sent>0) toast(T("オンライン復帰"), sent + T("件のキューを送信しました"));
+  if(q.length) setTimeout(offQueueFlush, 30000);
+}
+window.addEventListener("online", ()=>setTimeout(offQueueFlush, 1000));
+setInterval(()=>{ if(navigator.onLine===false) return; offQueueFlush(); }, 60000);
+async function api(path, opts){
+  try{ return await fetch(path, opts); }
+  catch(e){
+    if(opts && opts.method==="POST" && OFFLINE_PATHS.some(p=>path.startsWith(p))){
+      offQueuePush(path, opts);
+      return new Response('{"queued":true}',{status:202,headers:{"Content-Type":"application/json"}});
+    }
+    throw e;
+  }
+}
 
 /* ===== window manager ===== */
 let zTop = 10;
@@ -1457,11 +1542,13 @@ let curParent = null;
 let sortKey = "name", sortAsc = true;
 function sortFiles(key){
   if(sortKey === key) sortAsc = !sortAsc; else { sortKey = key; sortAsc = true; }
-  ["name","size","mtime"].forEach(k=>{
-    document.getElementById("sInd-"+k).textContent = k===sortKey ? (sortAsc?"▲":"▼") : "";
+  ["name","size","mtime","type"].forEach(k=>{
+    const el = document.getElementById("sInd-"+k);
+    if(el) el.textContent = k===sortKey ? (sortAsc?"▲":"▼") : "";
   });
   renderFileRows();
 }
+function fileExt(n){ const i=(n||"").lastIndexOf("."); return i>0?(n||"").slice(i+1).toLowerCase():""; }
 function sortedEntries(){
   const mul = sortAsc ? 1 : -1;
   return fileEntries.slice().sort((a,b)=>{
@@ -1469,6 +1556,7 @@ function sortedEntries(){
     let va, vb;
     if(sortKey==="size"){ va=a.size||0; vb=b.size||0; }
     else if(sortKey==="mtime"){ va=a.mtime||0; vb=b.mtime||0; }
+    else if(sortKey==="type"){ va=fileExt(a.name); vb=fileExt(b.name); }
     else { va=(a.name||"").toLowerCase(); vb=(b.name||"").toLowerCase(); }
     return (va<vb?-1:va>vb?1:0)*mul;
   });
@@ -1506,6 +1594,16 @@ function renderAddr(){
   });
 }
 /* Win11風ナビゲーションウィンドウ */
+const FAV_KEY = "favFolders";
+function favFolders(){ try{ return JSON.parse(localStorage.getItem(FAV_KEY))||[]; }catch(e){ return []; } }
+function favHas(path){ return favFolders().some(f=>f.path===path); }
+function favToggle(path,name){
+  let f = favFolders();
+  const i = f.findIndex(x=>x.path===path);
+  if(i>=0) f.splice(i,1); else f.push({path:path, name:(name||path).slice(0,40)});
+  try{ localStorage.setItem(FAV_KEY, JSON.stringify(f.slice(0,30))); }catch(e){}
+  renderNav();
+}
 async function renderNav(){
   const nav = document.getElementById("feNav");
   if(!nav) return;
@@ -1518,6 +1616,13 @@ async function renderNav(){
   let html = `<div class="fe-nav-sec">${T("クイック アクセス")}</div>`;
   if(ME) html += item("👤",T("自分のフォルダー"),"/sdcard/users/"+ME);
   html += item("⬇",T("ダウンロード"),"/sdcard/Download");
+  const favs = favFolders();
+  if(favs.length){
+    html += favs.map(f=>
+      `<div class="fe-nav-item" data-p="${esc(f.path)}" title="${esc(f.path)}">`+
+      `<span class="fe-ico">⭐</span>${esc(f.name||f.path)}</div>`
+    ).join("");
+  }
   html += `<div class="fe-nav-item" data-p=".trash"><span class="fe-ico">🗑</span>${T("ゴミ箱")}</div>`;
   html += `<div class="fe-nav-item" data-act="emptytrash"><span class="fe-ico">🧹</span>${T("ゴミ箱を空にする")}</div>`;
   html += `<div class="fe-nav-sec">${T("この PC")}</div>`;
@@ -1543,6 +1648,8 @@ async function renderNav(){
       e.preventDefault();
       showCtx(e.clientX, e.clientY, [
         {label:"開く", fn:()=>loadFiles(el.dataset.p)},
+        {label: favHas(el.dataset.p) ? "⭐ ピン留めを解除" : "⭐ よく使うに追加",
+         fn:()=>favToggle(el.dataset.p, el.dataset.p.split("/").pop())},
         {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(el.dataset.p); }},
         "-",
         {label:"共有を解除", danger:true, fn:()=>removeShare(el.dataset.p)},
@@ -1691,6 +1798,8 @@ function fileCtx(e, x, y){
   const items = [];
   if(e.dir){
     items.push({label:"開く", fn:()=>loadFiles(p)});
+    items.push({label: favHas(p) ? "⭐ ピン留めを解除" : "⭐ よく使うに追加",
+      fn:()=>favToggle(p, name)});
     items.push({label:"ZIPダウンロード", fn:()=>{ location.href="/api/zip?path="+encodeURIComponent(p); }});
     items.push({label:"共有フォルダに追加", fn:()=>addShare(e.apath)});
   }else{
@@ -1955,10 +2064,23 @@ async function addSharePrompt(){
   loadFolders();
 }
 
-async function unzipFile(path,name){
-  if(!confirm(T("解凍しますか？")+"\n"+name+" → "+name.replace(/\.zip$/i,"")+"/")) return;
-  const r = await api("/api/unzip?path="+encodeURIComponent(path),{method:"POST"});
+async function unzipFile(path,name,pw){
+  if(pw === undefined && !confirm(T("解凍しますか？")+"\n"+name+" → "+name.replace(/\.zip$/i,"")+"/")) return;
+  let url = "/api/unzip?path="+encodeURIComponent(path);
+  if(pw) url += "&password="+encodeURIComponent(pw);
+  const r = await api(url,{method:"POST"});
   const j = await r.json().catch(()=>({}));
+  if(j.error === "need_password"){
+    const p = prompt(T("このZIPはパスワードが必要です。パスワードを入力してください:"));
+    if(p !== null && p !== "") return unzipFile(path, name, p);
+    return;
+  }
+  if(j.error === "bad_password"){
+    alert(T("パスワードが違います"));
+    const p = prompt(T("パスワードを再入力してください:"));
+    if(p !== null && p !== "") return unzipFile(path, name, p);
+    return;
+  }
   if(j.ok){
     alert(j.files+T("個のファイルを解凍しました"));
     if(j.dir) loadFiles(j.dir); else loadFiles(currentPath);
@@ -2128,6 +2250,37 @@ function copyClip(){
   navigator.clipboard?.writeText(t.value).catch(()=>{});
 }
 setInterval(()=>loadClip(false), 4000);
+
+/* ===== clipboard history ===== */
+async function loadClipHist(){
+  const list = document.getElementById("clipHistList");
+  try{
+    const d = await (await api("/api/clipboard")).json();
+    const hist = d.history || [];
+    document.getElementById("clipHistNote").textContent = hist.length + "件";
+    list.innerHTML = hist.map((h,i)=>{
+      const t = h.t ? new Date(h.t).toLocaleString() : "";
+      const txt = (h.text||"").slice(0,200);
+      return `<div style="padding:6px 0;border-bottom:1px solid #eee">`+
+        `<div style="display:flex;gap:6px;align-items:flex-start">`+
+        `<div style="flex:1;white-space:pre-wrap;word-break:break-all">${esc(txt)}</div>`+
+        `<button class="mini" onclick="clipHistCopy(${JSON.stringify(JSON.stringify(h.text||""))})">コピー</button></div>`+
+        `<div class="meta" style="font-size:10px">${esc(t)}</div></div>`;
+    }).join("") || `<div class="meta">履歴はまだありません（テキストのコピー/共有メモ保存で記録されます）</div>`;
+  }catch(e){ list.innerHTML = `<div class="meta">取得失敗</div>`; }
+}
+async function clipHistCopy(jsonStr){
+  const text = JSON.parse(jsonStr);
+  await api("/api/clipboard",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({text:text})});
+  if(navigator.clipboard) navigator.clipboard.writeText(text).catch(()=>{});
+  loadClip(true);
+}
+async function clipHistClear(){
+  if(!confirm(T("履歴を全て削除しますか？"))) return;
+  await api("/api/clipboard/clear",{method:"POST"});
+  loadClipHist();
+}
 
 /* ===== preview / QR ===== */
 /* ===== image viewer ===== */
@@ -2911,6 +3064,57 @@ function loadSettings(){
   renderTbEdit();
   loadUsers();
   loadLinux();
+  loadDevices();
+}
+
+/* ===== multi-device ===== */
+async function loadDevices(withStatus){
+  const el = document.getElementById("devList");
+  if(!el) return;
+  try{
+    const j = await (await api("/api/devices")).json();
+    const devs = j.devices || [];
+    if(devs.length === 0){ el.innerHTML = `<div class="meta">登録されたデバイスはありません</div>`; return; }
+    el.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px">`+
+      `<tbody>`+devs.map((d,i)=>{
+        const st = d._status;
+        const stTxt = st===undefined ? `<span class="meta">未確認</span>` :
+          st.ok ? `<span style="color:#2e7d32">● ${esc(st.device||d.name)} ${st.battery?"🔋"+st.battery.level+"%":""}</span>` :
+          `<span style="color:#c62828">● ${esc(st.error||"offline")}</span>`;
+        const stg = st&&st.ok ? fmtSize(st.freeStorage||0)+" / "+fmtSize(st.totalStorage||0) : "";
+        return `<tr><td style="padding:3px 4px">${esc(d.name)}<br><span class="meta" style="font-size:10px">${esc(d.url)}</span></td>`+
+          `<td style="padding:3px 4px">${stTxt}<br><span class="meta" style="font-size:10px">${stg}</span></td>`+
+          `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delDevice(${i});return false">×</a></td></tr>`;
+      }).join("") + `</tbody></table>`;
+    if(withStatus){
+      document.getElementById("devMsg").textContent = "状態を確認中...";
+      const sj = await (await api("/api/devices",{method:"POST",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status"})})).json();
+      (sj.devices||[]).forEach(st=>{
+        const idx = devs.findIndex(d=>d.url===st.url);
+        if(idx>=0) devs[idx]._status = st;
+      });
+      document.getElementById("devMsg").textContent = "";
+      loadDevices(false);
+    }
+  }catch(e){ el.innerHTML = `<div class="meta">取得失敗</div>`; }
+}
+async function addDevice(){
+  const name = document.getElementById("devName").value.trim();
+  const url = document.getElementById("devUrl").value.trim();
+  const user = document.getElementById("devUser").value.trim();
+  const pass = document.getElementById("devPass").value;
+  if(!name || !url){ alert(T("名前とURLを入力してください")); return; }
+  await api("/api/devices",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"add",name:name,url:url,user:user,pass:pass})});
+  document.getElementById("devName").value=""; document.getElementById("devUrl").value="";
+  document.getElementById("devUser").value=""; document.getElementById("devPass").value="";
+  loadDevices(true);
+}
+async function delDevice(i){
+  await api("/api/devices",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"del",index:i})});
+  loadDevices();
 }
 
 /* ===== Alpine Linux ===== */
@@ -3290,6 +3494,7 @@ function delTbCustom(i){
 const SM_ITEMS = [
   ["file","ファイル","openWin('winFiles')"],
   ["memo","共有メモ","openWin('winClip')"],
+  ["inbox","クリップボード","openWin('winClipHist');loadClipHist()"],
   ["term","ターミナル","openWin('winTerm')"],
   ["linux","Linux","openLinux()"],
   ["console","コンソール","openConsole()"],
@@ -3466,6 +3671,31 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme
 applyTheme();
 
 /* ===== schedule power ===== */
+let SCHED_JOBS = [];
+const JOB_NAMES = {collectorUpload:"収集データを送信", collectorSample:"メトリクスを記録",
+  notifClear:"通知履歴をクリア", emptyTrash:"ゴミ箱を空にする"};
+function renderSchedJobs(){
+  const el = document.getElementById("schedJobs");
+  if(!el) return;
+  el.innerHTML = SCHED_JOBS.map((j,i)=>
+    `<div style="display:flex;gap:6px;align-items:center;padding:3px 0">`+
+    `<b style="width:56px">${esc(j.time)}</b>`+
+    `<span style="flex:1">${esc(JOB_NAMES[j.action]||j.action)}</span>`+
+    `<label class="meta"><input type="checkbox" ${j.enabled!==false?"checked":""} onchange="SCHED_JOBS[${i}].enabled=this.checked;saveSchedJobs()"> 有効</label>`+
+    `<button class="mini danger" onclick="SCHED_JOBS.splice(${i},1);renderSchedJobs();saveSchedJobs()">×</button></div>`
+  ).join("") || `<div class="meta">定期タスクはありません</div>`;
+}
+async function saveSchedJobs(){
+  await api("/api/schedule", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({jobs: SCHED_JOBS})});
+}
+function addSchedJob(){
+  const t = document.getElementById("jobTime").value;
+  const a = document.getElementById("jobAction").value;
+  if(!t) return;
+  SCHED_JOBS.push({id: Date.now().toString(36), time:t, action:a, enabled:true});
+  renderSchedJobs(); saveSchedJobs();
+}
 async function loadSchedule(){
   try{
     const j = await (await api("/api/schedule")).json();
@@ -3473,6 +3703,8 @@ async function loadSchedule(){
     const p = (j.dim || "").split("-");
     document.getElementById("schedDimS").value = (p[0]||"").trim();
     document.getElementById("schedDimE").value = (p[1]||"").trim();
+    try{ SCHED_JOBS = JSON.parse(j.jobs||"[]"); }catch(e){ SCHED_JOBS = []; }
+    renderSchedJobs();
   }catch(e){}
 }
 async function saveSchedule(){
@@ -3711,19 +3943,31 @@ async function loadNotif(){
     renderNotif();
   }catch(e){}
 }
+const NF_READ_KEY = "notifReadAt";
+function notifReadAt(){ try{ return parseInt(localStorage.getItem(NF_READ_KEY))||0; }catch(e){ return 0; } }
+function notifMarkRead(){
+  try{ localStorage.setItem(NF_READ_KEY, String(Date.now())); }catch(e){}
+  renderNotif();
+}
 let NF_ALL = [];
 function renderNotif(){
   const q = (document.getElementById("nfFilter")?.value||"").toLowerCase();
-  const list = NF_ALL.filter(n=>!q ||
+  const readAt = notifReadAt();
+  const unreadOnly = document.getElementById("nfUnreadOnly")?.checked;
+  const list = NF_ALL.filter(n=>{
+    if(unreadOnly && (n.time||0) <= readAt) return false;
+    return !q ||
     (n.title||"").toLowerCase().includes(q) ||
     (n.text||"").toLowerCase().includes(q) ||
     (n.big||"").toLowerCase().includes(q) ||
     (n.pkg||"").toLowerCase().includes(q) ||
-    (n.sub||"").toLowerCase().includes(q));
+    (n.sub||"").toLowerCase().includes(q);
+  });
   document.getElementById("nfList").innerHTML = list.map(n=>{
       const t = n.time ? new Date(n.time).toLocaleString("ja-JP") : "";
       const body = n.big || n.text || "";
-      return `<div style="padding:6px 0;border-bottom:1px solid #eee">`+
+      const unread = (n.time||0) > readAt;
+      return `<div style="padding:6px 0;border-bottom:1px solid #eee;${unread?"border-left:3px solid #1e88e5;padding-left:6px;background:#f5f9ff":""}">`+
         `<div><b>${esc(n.title||"(タイトルなし)")}</b> `+
         `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" ・常駐":""}</span></div>`+
         (body ? `<div style="margin-top:2px;white-space:pre-wrap">${esc(body)}</div>` : "")+

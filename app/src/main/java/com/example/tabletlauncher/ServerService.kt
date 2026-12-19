@@ -43,6 +43,7 @@ class ServerService : Service() {
     private var p2pThread: Thread? = null
     private var schedThread: Thread? = null
     private var schedLastKey = ""
+    private val schedDone = HashSet<String>()
     private var dimmed = false
     private var savedBrightness = -1
     private val quakeSeen = HashSet<String>()
@@ -113,6 +114,45 @@ class ServerService : Service() {
             dimmed = false
             if (savedBrightness > 0) su("settings put system screen_brightness $savedBrightness")
         }
+        tickJobs(now, day)
+    }
+
+    /** カスタムスケジュールジョブ（毎日 HH:mm に1回実行） */
+    private fun tickJobs(now: String, day: String) {
+        try {
+            val jobs = org.json.JSONArray(Prefs.schedJobsJson(this))
+            if (jobs.length() == 0) return
+            if (schedDone.size > 1000) schedDone.clear()
+            for (i in 0 until jobs.length()) {
+                val j = jobs.optJSONObject(i) ?: continue
+                if (!j.optBoolean("enabled", true)) continue
+                if (j.optString("time") != now) continue
+                val key = "J${j.optString("id")}$day"
+                if (schedDone.contains(key)) continue
+                schedDone.add(key)
+                runJob(j.optString("action"))
+            }
+        } catch (e: Exception) { }
+    }
+
+    private fun runJob(action: String) {
+        try {
+            when (action) {
+                "collectorUpload" -> Collector.uploadNow()
+                "collectorSample" -> {
+                    val b = Battery.read()
+                    Collector.event("metric", JSONObject()
+                        .put("bat", b.optInt("level", -1))
+                        .put("batTemp", b.optDouble("temp", -1.0))
+                        .put("manual", true).put("sched", true))
+                }
+                "notifClear" -> NotifStore.clear()
+                "emptyTrash" -> FileOps.roots.forEach { r ->
+                    try { FileOps.emptyTrash(java.io.File(r, ".trash").path) }
+                    catch (e: Exception) { }
+                }
+            }
+        } catch (e: Exception) { }
     }
 
     // P2P地震情報 WebSocket（高速検知。切断時は自動再接続）

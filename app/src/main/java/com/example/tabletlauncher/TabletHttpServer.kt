@@ -163,11 +163,13 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/backup" -> apiBackup(session)
             path == "api/stats" -> apiStats()
             path == "api/schedule" -> apiSchedule(session)
+            path == "api/devices" -> apiDevices(session)
             path == "api/wallpaper" -> apiWallpaper(session)
             path == "api/delete" && session.method == Method.POST -> apiDelete(session)
             path == "api/rename" && session.method == Method.POST -> apiRename(session)
             path == "api/clipboard" && session.method == Method.GET -> apiClipboardGet()
             path == "api/clipboard" && session.method == Method.POST -> apiClipboardSet(session)
+            path == "api/clipboard/clear" && session.method == Method.POST -> apiClipClear()
             path == "api/upload" && session.method == Method.POST -> apiUpload(session)
             path == "api/system" && session.method == Method.GET -> apiSystem()
             path == "api/zip" && session.method == Method.GET -> apiZip(session)
@@ -763,7 +765,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     private fun apiClipboardGet(): Response {
         val text = ctx.getSharedPreferences("server_prefs", Context.MODE_PRIVATE)
             .getString("clipboard", "") ?: ""
-        return json(JSONObject().put("text", text))
+        return json(JSONObject()
+            .put("text", text)
+            .put("history", Collector.clipHistory(50)))
     }
 
     private fun apiClipboardSet(session: IHTTPSession): Response {
@@ -776,6 +780,12 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         }
         ctx.getSharedPreferences("server_prefs", Context.MODE_PRIVATE)
             .edit().putString("clipboard", body).apply()
+        Collector.clipRecord(body)
+        return json(JSONObject().put("ok", true))
+    }
+
+    private fun apiClipClear(): Response {
+        Collector.clipClear()
         return json(JSONObject().put("ok", true))
     }
 
@@ -831,35 +841,47 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         if (!f.isFile || !f.name.endsWith(".zip", true)) {
             return jsonError(Status.BAD_REQUEST, "not a zip file")
         }
+        val password = param(session, "password")
         val dest = File(f.parentFile, f.name.removeSuffix(".zip")
             .removeSuffix(".ZIP"))
         var count = 0
         return try {
-            java.util.zip.ZipInputStream(f.inputStream().buffered()).use { zis ->
-                var e: java.util.zip.ZipEntry?
-                val buf = ByteArray(64 * 1024)
-                while (zis.nextEntry.also { e = it } != null) {
-                    val name = e!!.name.replace('\\', '/')
-                    if (name.contains("..") || name.startsWith("/")) continue
-                    val out = File(dest, name)
-                    if (!out.canonicalPath.startsWith(dest.canonicalPath + File.separator) &&
-                        out.canonicalPath != dest.canonicalPath) continue
-                    if (e!!.isDirectory) { out.mkdirs(); continue }
-                    out.parentFile?.mkdirs()
+            val zf = net.lingala.zip4j.ZipFile(f)
+            if (zf.isEncrypted) {
+                if (password.isEmpty()) {
+                    return jsonError(Status.BAD_REQUEST, "need_password")
+                }
+                zf.setPassword(password.toCharArray())
+            }
+            val buf = ByteArray(64 * 1024)
+            for (h in zf.fileHeaders) {
+                val name = h.fileName.replace('\\', '/')
+                if (name.contains("..") || name.startsWith("/")) continue
+                val out = File(dest, name)
+                if (!out.canonicalPath.startsWith(dest.canonicalPath + File.separator) &&
+                    out.canonicalPath != dest.canonicalPath) continue
+                if (h.isDirectory) { out.mkdirs(); continue }
+                out.parentFile?.mkdirs()
+                zf.getInputStream(h).use { ins ->
                     out.outputStream().use { outs ->
                         while (true) {
-                            val n = zis.read(buf)
+                            val n = ins.read(buf)
                             if (n < 0) break
                             outs.write(buf, 0, n)
                         }
                     }
-                    count++
                 }
+                count++
             }
             json(JSONObject().put("ok", true).put("files", count)
                 .put("dir", dest.path))
         } catch (ex: Exception) {
-            jsonError(Status.INTERNAL_ERROR, ex.message ?: "unzip failed")
+            val msg = ex.message ?: ""
+            if (msg.contains("password", true) || msg.contains("encrypt", true)) {
+                jsonError(Status.BAD_REQUEST, "bad_password")
+            } else {
+                jsonError(Status.INTERNAL_ERROR, msg.ifEmpty { "unzip failed" })
+            }
         }
     }
 
@@ -1051,15 +1073,100 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         if (session == null || session.method == Method.GET) {
             return json(JSONObject()
                 .put("reboot", Prefs.schedReboot(ctx))
-                .put("dim", Prefs.schedDim(ctx)))
+                .put("dim", Prefs.schedDim(ctx))
+                .put("jobs", Prefs.schedJobsJson(ctx)))
         }
         val body = String(readBody(session), utf8)
         val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
         if (j.has("reboot")) Prefs.setSchedReboot(ctx, j.optString("reboot"))
         if (j.has("dim")) Prefs.setSchedDim(ctx, j.optString("dim"))
+        if (j.has("jobs")) Prefs.setSchedJobsJson(ctx,
+            j.optJSONArray("jobs")?.toString() ?: "[]")
         return json(JSONObject().put("ok", true)
             .put("reboot", Prefs.schedReboot(ctx))
-            .put("dim", Prefs.schedDim(ctx)))
+            .put("dim", Prefs.schedDim(ctx))
+            .put("jobs", Prefs.schedJobsJson(ctx)))
+    }
+
+    // ---------- multi-device ----------
+
+    private fun apiDevices(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            val arr = try { JSONArray(Prefs.devicesJson(ctx)) } catch (e: Exception) { JSONArray() }
+            val out = JSONArray()
+            for (i in 0 until arr.length()) {
+                val d = arr.optJSONObject(i) ?: continue
+                out.put(JSONObject()
+                    .put("name", d.optString("name"))
+                    .put("url", d.optString("url"))
+                    .put("user", d.optString("user"))
+                    .put("hasPass", d.optString("pass").isNotEmpty()))
+            }
+            return json(JSONObject().put("devices", out))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val arr = try { JSONArray(Prefs.devicesJson(ctx)) } catch (e: Exception) { JSONArray() }
+        when (j.optString("action")) {
+            "add" -> {
+                val name = j.optString("name").trim()
+                var url = j.optString("url").trim().trimEnd('/')
+                if (name.isEmpty() || url.isEmpty())
+                    return jsonError(Status.BAD_REQUEST, "name/url required")
+                if (!url.startsWith("http")) url = "http://$url"
+                arr.put(JSONObject().put("name", name.take(30))
+                    .put("url", url.take(200))
+                    .put("user", j.optString("user").take(50))
+                    .put("pass", j.optString("pass").take(100)))
+                Prefs.setDevicesJson(ctx, arr.toString())
+            }
+            "del" -> {
+                val i = j.optInt("index", -1)
+                if (i in 0 until arr.length()) arr.remove(i)
+                Prefs.setDevicesJson(ctx, arr.toString())
+            }
+            "status" -> return deviceStatus(arr)
+        }
+        return json(JSONObject().put("ok", true))
+    }
+
+    /** 登録デバイスの /api/system をBasic認証でポーリング */
+    private fun deviceStatus(arr: JSONArray): Response {
+        val out = JSONArray()
+        for (i in 0 until arr.length()) {
+            val d = arr.optJSONObject(i) ?: continue
+            val base = d.optString("url").trimEnd('/')
+            val item = JSONObject()
+                .put("name", d.optString("name")).put("url", base)
+            try {
+                val req = okhttp3.Request.Builder().url("$base/api/system").get()
+                val user = d.optString("user")
+                val pass = d.optString("pass")
+                if (user.isNotEmpty()) {
+                    req.header("Authorization", "Basic " + android.util.Base64.encodeToString(
+                        "$user:$pass".toByteArray(), android.util.Base64.NO_WRAP))
+                }
+                okhttp3.OkHttpClient().newBuilder()
+                    .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                    .newCall(req.build()).execute().use { resp ->
+                        if (resp.isSuccessful && resp.body != null) {
+                            val sys = JSONObject(resp.body!!.string())
+                            item.put("ok", true)
+                            item.put("device", sys.optString("device"))
+                            item.put("port", sys.optInt("port"))
+                            item.put("battery", sys.optJSONObject("battery"))
+                            item.put("freeStorage", sys.optLong("freeStorage"))
+                            item.put("totalStorage", sys.optLong("totalStorage"))
+                        } else item.put("ok", false).put("error", "HTTP ${resp.code}")
+                    }
+            } catch (e: Exception) {
+                item.put("ok", false).put("error", e.message?.take(80) ?: "unreachable")
+            }
+            out.put(item)
+        }
+        return json(JSONObject().put("devices", out))
     }
 
     // ---------- wallpaper ----------

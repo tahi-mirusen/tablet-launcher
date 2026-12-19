@@ -54,6 +54,9 @@ object Collector {
 
     private val dir get() = appCtx?.let { File(it.filesDir, "collector") }
     private val stateFile get() = appCtx?.let { File(it.filesDir, "collector_state.json") }
+    private val clipFile get() = appCtx?.let { File(it.filesDir, "clip_history.jsonl") }
+    @Volatile private var lastClipText = ""
+    @Volatile private var lastClipPoll = 0L
 
     fun init(ctx: Context) {
         appCtx = ctx.applicationContext
@@ -87,6 +90,11 @@ object Collector {
                     if (td > 0 && System.currentTimeMillis() - lastTrashPurge > 3_600_000) {
                         lastTrashPurge = System.currentTimeMillis()
                         FileOps.purgeTrash(td)
+                    }
+                    // クリップボード監視（30秒毎。フォアグラウンド時のみ取得可）
+                    if (System.currentTimeMillis() - lastClipPoll > 30_000) {
+                        lastClipPoll = System.currentTimeMillis()
+                        pollClipboard()
                     }
                     uploadTick()
                 } catch (e: Exception) { }
@@ -482,5 +490,55 @@ object Collector {
         synchronized(offsets) { offsets.clear() }
         lastError = ""
         saveState()
+    }
+
+    // ---------- clipboard history ----------
+
+    /** テキストを履歴に記録（300件で古い方を間引き） */
+    fun clipRecord(text: String) {
+        val c = appCtx ?: return
+        val t = text.trim()
+        if (t.isEmpty() || t == lastClipText) return
+        lastClipText = t
+        val f = clipFile ?: return
+        try {
+            f.appendText(JSONObject()
+                .put("t", System.currentTimeMillis())
+                .put("text", t.take(4000))
+                .toString() + "\n")
+            // 300行超なら末尾300行だけ残す
+            val lines = f.readLines()
+            if (lines.size > 300) {
+                f.writeText(lines.takeLast(300).joinToString("\n") + "\n")
+            }
+        } catch (e: Exception) { }
+    }
+
+    /** 直近の履歴を新しい順に返す */
+    fun clipHistory(limit: Int = 50): org.json.JSONArray {
+        val f = clipFile ?: return org.json.JSONArray()
+        val out = org.json.JSONArray()
+        try {
+            val lines = f.readLines()
+            for (i in lines.size - 1 downTo maxOf(0, lines.size - limit)) {
+                try { out.put(JSONObject(lines[i])) } catch (e: Exception) { }
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
+    fun clipClear() { try { clipFile?.delete() } catch (e: Exception) { } }
+
+    /** システムクリップボードをポーリング（Android 10+はフォアグラウンドのみ取得可） */
+    private fun pollClipboard() {
+        val c = appCtx ?: return
+        try {
+            val cm = c.getSystemService(Context.CLIPBOARD_SERVICE)
+                as? android.content.ClipboardManager ?: return
+            val clip = cm.primaryClip ?: return
+            if (clip.itemCount == 0) return
+            val text = clip.getItemAt(0).coerceToText(c)?.toString() ?: return
+            clipRecord(text)
+        } catch (e: Exception) { }
     }
 }
