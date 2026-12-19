@@ -87,10 +87,14 @@
   .titlebar .tic { width:16px; height:16px; flex:none; }
   .titlebar .btns { display:flex; gap:4px; }
   .titlebar .wbtn {
-    width:26px; height:22px; border:0; border-radius:3px; background:transparent;
-    color:#fff; font-size:13px; cursor:pointer; line-height:1;
+    width:30px; height:24px; border:0; border-radius:5px;
+    background:rgba(0,0,0,.55); color:#fff; font-size:14px; font-weight:700;
+    cursor:pointer; line-height:1;
+    display:inline-flex; align-items:center; justify-content:center;
   }
-  .titlebar .wbtn:hover { background:rgba(255,255,255,.25); }
+  .titlebar .wbtn:hover { background:rgba(0,0,0,.75); }
+  .titlebar .btns .wbtn:last-child { background:rgba(0,0,0,.7); }
+  .titlebar .btns .wbtn:last-child:hover { background:#e53935; }
   .win-body { flex:1; overflow:auto; padding:10px; position:relative; }
   .win .rz {
     position:absolute; right:0; bottom:0; width:20px; height:20px;
@@ -482,10 +486,12 @@
   }
   body.compact .titlebar .t { font-size:15px; font-weight:600; }
   body.compact .titlebar .wbtn {
-    width:32px; height:32px; border-radius:50%;
-    background:rgba(120,120,128,.16); color:#1C1C1E; font-size:16px;
+    width:34px; height:34px; border-radius:50%; font-weight:700;
+    background:rgba(0,0,0,.55); color:#fff; font-size:17px;
   }
-  body.compact .titlebar .wbtn:hover { background:rgba(120,120,128,.3); }
+  body.compact .titlebar .btns .wbtn:last-child { background:rgba(0,0,0,.7); }
+  body.compact .titlebar .btns .wbtn:last-child:hover { background:#e53935; }
+  body.compact .titlebar .wbtn:hover { background:rgba(0,0,0,.75); }
   body.compact .win-body { padding:12px; }
   /* taskbar: iOS dock-like frosted bar */
   body.compact #taskbar {
