@@ -488,8 +488,12 @@
   #iosList { display:none; }
   /* ===== iOS Files-style list ===== */
   body.compact #feListWrap, body.compact #tileView { display:none !important; }
-  body.compact #iosList { display:block; flex:1; overflow-y:auto;
-    -webkit-overflow-scrolling:touch; background:#fff; }
+  body.compact .fe-main { min-height:0; }
+  body.compact #iosList { display:block; flex:1 1 auto; min-height:0;
+    overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+    touch-action:pan-y; -webkit-overflow-scrolling:touch;
+    background:#fff; scrollbar-width:none; }
+  body.compact #iosList::-webkit-scrollbar { display:none; }
   .io-row { display:flex; align-items:center; gap:12px; padding:9px 14px;
     border-bottom:1px solid #f0f0f0; cursor:pointer; user-select:none;
     -webkit-user-select:none; position:relative; }
