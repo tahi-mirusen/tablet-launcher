@@ -172,6 +172,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/system" && session.method == Method.GET -> apiSystem()
             path == "api/zip" && session.method == Method.GET -> apiZip(session)
             path == "api/unzip" && session.method == Method.POST -> apiUnzip(session)
+            path == "api/linux" && session.method == Method.GET -> apiLinuxStatus()
+            path == "api/linux/install" && session.method == Method.POST -> apiLinuxInstall(session)
+            path == "api/linux/uninstall" && session.method == Method.POST -> apiLinuxUninstall(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
             path == "send" -> serveSend()
             path == "setup" -> serveSetup(session)
@@ -523,6 +526,51 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         } catch (e: Exception) {
             jsonError(Status.INTERNAL_ERROR, e.message ?: "thumb failed")
         }
+    }
+
+    // ---------- Alpine Linux (proot) ----------
+
+    @Volatile private var linuxInstallMsg = ""
+    @Volatile private var linuxInstallState = ""   // "" / "running" / "ok" / "error"
+
+    private fun apiLinuxStatus(): Response {
+        return json(JSONObject()
+            .put("installed", LinuxManager.isInstalled(ctx))
+            .put("version", LinuxManager.version(ctx))
+            .put("arch", LinuxManager.archName())
+            .put("state", linuxInstallState)
+            .put("progress", linuxInstallMsg))
+    }
+
+    private fun apiLinuxInstall(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        if (LinuxManager.isInstalled(ctx)) {
+            return json(JSONObject().put("ok", true).put("installed", true))
+        }
+        if (linuxInstallState == "running") {
+            return json(JSONObject().put("ok", false).put("running", true)
+                .put("progress", linuxInstallMsg))
+        }
+        linuxInstallState = "running"
+        linuxInstallMsg = "開始..."
+        Thread {
+            val ok = try {
+                LinuxManager.install(ctx) { linuxInstallMsg = it }
+            } catch (e: Exception) {
+                linuxInstallMsg = e.message ?: "install failed"
+                false
+            }
+            linuxInstallState = if (ok) "ok" else "error"
+        }.apply { isDaemon = true; name = "linux-install"; start() }
+        return json(JSONObject().put("ok", true).put("started", true))
+    }
+
+    private fun apiLinuxUninstall(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        if (linuxInstallState == "running")
+            return jsonError(Status.CONFLICT, "install in progress")
+        LinuxManager.uninstall(ctx)
+        return json(JSONObject().put("ok", true))
     }
 
     private fun apiSave(session: IHTTPSession): Response {

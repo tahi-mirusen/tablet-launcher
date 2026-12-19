@@ -1014,6 +1014,15 @@
         </div>
       </div>
       <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">🐧 Alpine Linux</div>
+        <div class="meta" id="linuxState">確認中...</div>
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
+          <button class="act" id="linuxInstallBtn" onclick="installLinux()">インストール</button>
+          <button class="ghost" id="linuxUninstallBtn" onclick="uninstallLinux()" style="display:none">アンインストール</button>
+        </div>
+        <div class="meta" id="linuxProg" style="margin-top:4px"></div>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
         <div style="font-weight:600;margin-bottom:6px">アプリの更新</div>
         <div class="meta" id="updState">GitHub Releasesを確認します</div>
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
@@ -2663,6 +2672,45 @@ function loadSettings(){
   loadWallpaper();
   renderTbEdit();
   loadUsers();
+  loadLinux();
+}
+
+/* ===== Alpine Linux ===== */
+let linuxTimer = null;
+async function loadLinux(){
+  try{
+    const j = await (await api("/api/linux")).json();
+    const st = document.getElementById("linuxState");
+    const prog = document.getElementById("linuxProg");
+    const ib = document.getElementById("linuxInstallBtn");
+    const ub = document.getElementById("linuxUninstallBtn");
+    if(j.installed){
+      st.textContent = T("インストール済み") + (j.version?" — "+j.version:"");
+      ib.style.display = "none"; ub.style.display = "";
+      prog.textContent = "";
+      if(linuxTimer){ clearInterval(linuxTimer); linuxTimer=null; }
+    }else if(j.state==="running"){
+      st.textContent = T("インストール中...");
+      prog.textContent = j.progress || "";
+      ib.disabled = true; ub.style.display = "none";
+      if(!linuxTimer) linuxTimer = setInterval(loadLinux, 2000);
+    }else{
+      st.textContent = j.state==="error" ? T("インストールに失敗しました") : T("未インストール") + " (" + (j.arch||"") + ")";
+      prog.textContent = j.progress || "";
+      ib.disabled = false; ib.style.display = ""; ub.style.display = "none";
+      if(linuxTimer){ clearInterval(linuxTimer); linuxTimer=null; }
+    }
+  }catch(e){ document.getElementById("linuxState").textContent = T("取得に失敗しました"); }
+}
+async function installLinux(){
+  if(!confirm(T("Alpine Linuxをインストールしますか？（約10MBダウンロード）"))) return;
+  await api("/api/linux/install",{method:"POST"});
+  loadLinux();
+}
+async function uninstallLinux(){
+  if(!confirm(T("Alpine Linuxをアンインストールしますか？rootfsとprootが削除されます"))) return;
+  await api("/api/linux/uninstall",{method:"POST"});
+  loadLinux();
 }
 
 /* ===== user management ===== */

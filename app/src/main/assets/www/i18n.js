@@ -574,6 +574,11 @@ const STR = {
 "（ダウンロード済み）":[" (downloaded)","（已下载）","(다운로드됨)"," (загружено)"],
 "をゴミ箱に移動しますか？":["move to trash?","移至回收站？","휴지통으로 이동할까요?","переместить в корзину?"],
 "ダウンロード":["Download","下载","다운로드","Скачать"],
+"インストール中...":["Installing...","安装中...","설치 중...","Установка..."],
+"インストールに失敗しました":["Installation failed","安装失败","설치에 실패했습니다","Ошибка установки"],
+"未インストール":["Not installed","未安装","미설치","Не установлено"],
+"Alpine Linuxをインストールしますか？（約10MBダウンロード）":["Install Alpine Linux? (downloads ~10MB)","要安装Alpine Linux吗？（约下载10MB）","Alpine Linux를 설치하시겠습니까? (약 10MB 다운로드)","Установить Alpine Linux? (загрузка ~10 МБ)"],
+"Alpine Linuxをアンインストールしますか？rootfsとprootが削除されます":["Uninstall Alpine Linux? rootfs and proot will be deleted","要卸载Alpine Linux吗？将删除rootfs和proot","Alpine Linux를 제거하시겠습니까? rootfs와 proot가 삭제됩니다","Удалить Alpine Linux? rootfs и proot будут удалены"],
 };
 
 function curLang(){
