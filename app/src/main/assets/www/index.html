@@ -564,7 +564,7 @@
     <div style="background:#fff;border-radius:10px;padding:16px;min-width:340px;max-width:520px;max-height:80vh;overflow:auto">
       <div id="pdTitle" style="font-weight:600;margin-bottom:8px"></div>
       <pre id="pdBody" style="font-size:12px;white-space:pre-wrap;font-family:monospace;margin:0 0 10px"></pre>
-      <button class="ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('pdBody').textContent);this.textContent='✓'">コピー</button>
+      <button class="ghost" onclick="copyText(document.getElementById('pdBody').textContent);this.textContent='✓'">コピー</button>
       <button class="ghost" onclick="document.getElementById('procDetail').style.display='none'">閉じる</button>
     </div>
   </div>
@@ -1599,6 +1599,26 @@ async function api(path, opts){
     throw e;
   }
 }
+/* クリップボード書き込み（HTTP/LAN環境では navigator.clipboard が使えないためexecCommandにフォールバック） */
+function copyText(t){
+  t = String(t ?? "");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).catch(()=>copyTextFallback(t));
+    return;
+  }
+  copyTextFallback(t);
+}
+function copyTextFallback(t){
+  try{
+    const ta = document.createElement("textarea");
+    ta.value = t;
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }catch(e){}
+}
 
 /* ===== window manager ===== */
 let zTop = 10;
@@ -1806,7 +1826,7 @@ async function renderNav(){
         {label:"開く", fn:()=>loadFiles(el.dataset.p)},
         {label: favHas(el.dataset.p) ? "⭐ ピン留めを解除" : "⭐ よく使うに追加",
          fn:()=>favToggle(el.dataset.p, el.dataset.p.split("/").pop())},
-        {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(el.dataset.p); }},
+        {label:"パスをコピー", fn:()=>{ copyText(el.dataset.p); }},
         "-",
         {label:"共有を解除", danger:true, fn:()=>removeShare(el.dataset.p)},
       ]);
@@ -1929,7 +1949,7 @@ addEventListener("resize", hideCtx);
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") hideCtx(); });
 
 function copyPath(){
-  if(curDirAbs && navigator.clipboard) navigator.clipboard.writeText(curDirAbs);
+  if(curDirAbs) copyText(curDirAbs);
 }
 async function renameFile(path, oldName){
   const n = prompt("新しい名前:", oldName);
@@ -1944,7 +1964,7 @@ function fileCtx(e, x, y){
     showCtx(x, y, [
       {label:"元に戻す", fn:()=>restoreTrash(p)},
       "-",
-      {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(e.apath||p); }},
+      {label:"パスをコピー", fn:()=>{ copyText(e.apath||p); }},
       "-",
       {label:"完全に削除", danger:true, fn:()=>delFile(p,name,true)},
     ]);
@@ -1971,7 +1991,7 @@ function fileCtx(e, x, y){
     {label:"切り取り", fn:()=>fcCopyOne(p,true)},
     "-",
     {label:"名前の変更", fn:()=>renameFile(p,name)},
-    {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(e.apath||p); }},
+    {label:"パスをコピー", fn:()=>{ copyText(e.apath||p); }},
     "-",
     {label:"削除", danger:true, fn:()=>delFile(p,name)});
   showCtx(x,y,items);
@@ -2063,7 +2083,7 @@ document.getElementById("appList").addEventListener("contextmenu", e=>{
   const pkg = row.dataset.pkg;
   showCtx(e.clientX, e.clientY, [
     {label:"起動", fn:()=>launchApp(pkg)},
-    {label:"パッケージ名をコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(pkg); }},
+    {label:"パッケージ名をコピー", fn:()=>{ copyText(pkg); }},
   ]);
 });
 
@@ -2075,7 +2095,7 @@ document.getElementById("procList").addEventListener("contextmenu", e=>{
   const pid = tr.dataset.pid;
   showCtx(e.clientX, e.clientY, [
     {label:"プロセスを終了", danger:true, fn:()=>killProc(+pid)},
-    {label:"PIDをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(pid); }},
+    {label:"PIDをコピー", fn:()=>{ copyText(pid); }},
   ]);
 });
 
@@ -2087,7 +2107,7 @@ document.getElementById("inboxList").addEventListener("contextmenu", e=>{
   const m = inboxItems[+it.dataset.i];
   if(!m) return;
   showCtx(e.clientX, e.clientY, [
-    {label:"テキストをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(m.text||""); }},
+    {label:"テキストをコピー", fn:()=>{ copyText(m.text||""); }},
   ]);
 });
 
@@ -2096,7 +2116,7 @@ document.getElementById("nfList").addEventListener("contextmenu", e=>{
   e.preventDefault();
   const item = e.target.closest("div[style*='border-bottom']");
   const items = [];
-  if(item) items.push({label:"内容をコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(item.innerText); }});
+  if(item) items.push({label:"内容をコピー", fn:()=>{ copyText(item.innerText); }});
   items.push("-", {label:"すべてクリア", danger:true, fn:clearNotif});
   showCtx(e.clientX, e.clientY, items);
 });
@@ -2229,7 +2249,7 @@ async function loadFolders(){
       const p = c.dataset.path;
       const items = [
         {label:"開く", fn:()=>loadFiles(p)},
-        {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(p); }},
+        {label:"パスをコピー", fn:()=>{ copyText(p); }},
       ];
       if(c.dataset.mine !== "1" && c.dataset.usb !== "1")
         items.push("-", {label:"共有を解除", danger:true, fn:()=>removeShare(p)});
@@ -2487,7 +2507,7 @@ async function saveClip(){
 function copyClip(){
   const t = clipEl();
   t.select(); document.execCommand("copy");
-  navigator.clipboard?.writeText(t.value).catch(()=>{});
+  copyText(t.value);
 }
 setInterval(()=>loadClip(false), 4000);
 
@@ -2522,7 +2542,7 @@ async function clipHistCopy(jsonStr){
   const text = JSON.parse(jsonStr);
   await api("/api/clipboard",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({text:text})});
-  if(navigator.clipboard) navigator.clipboard.writeText(text).catch(()=>{});
+  copyText(text);
   loadClip(true);
 }
 function clipHistDl(img){
@@ -5557,7 +5577,7 @@ async function qrScanStart(){
         if(codes.length){
           const txt = codes[0].rawValue;
           out.innerHTML = "検出: <b>"+esc(txt)+"</b> "+
-            `<button class="ghost" style="padding:1px 8px;font-size:11px" onclick="navigator.clipboard.writeText('${txt.replace(/'/g,"\\'")}')">コピー</button>`;
+            `<button class="ghost" style="padding:1px 8px;font-size:11px" onclick="copyText('${txt.replace(/'/g,"\\'")}')">コピー</button>`;
           qrScanStop(); return;
         }
       }catch(e){}
