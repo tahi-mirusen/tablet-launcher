@@ -285,6 +285,77 @@ object FileOps {
         }
     }
 
+    /** 全共有ルートの .trash で days 日より古いアイテムを完全削除。削除数を返す */
+    fun purgeTrash(days: Int): Int {
+        if (days <= 0) return 0
+        val cutoff = System.currentTimeMillis() - days * 86_400_000L
+        var n = 0
+        roots.forEach { r ->
+            val td = File(r, ".trash")
+            if (!td.isDirectory) return@forEach
+            val removed = mutableListOf<String>()
+            td.listFiles()?.forEach { f ->
+                if (f.name == ".index.json") return@forEach
+                if (f.lastModified() < cutoff) {
+                    if (f.isDirectory) f.deleteRecursively() else f.delete()
+                    removed.add(f.name); n++
+                }
+            }
+            if (removed.isNotEmpty()) {
+                try {
+                    val idxFile = File(td, ".index.json")
+                    val idx = org.json.JSONObject(idxFile.readText())
+                    removed.forEach { idx.remove(it) }
+                    idxFile.writeText(idx.toString())
+                } catch (e: Exception) { }
+            }
+        }
+        return n
+    }
+
+    /** ディレクトリ使用量（上限エントリ数で打ち切り） */
+    fun dirSize(dir: File, maxEntries: Int = 200_000): Long {
+        var total = 0L
+        var visited = 0
+        val stack = ArrayDeque<File>()
+        stack.add(dir)
+        while (stack.isNotEmpty() && visited < maxEntries) {
+            val f = stack.removeLast()
+            val kids = f.listFiles() ?: continue
+            for (k in kids) {
+                visited++
+                if (k.isDirectory) stack.add(k)
+                else total += k.length()
+                if (visited >= maxEntries) break
+            }
+        }
+        return total
+    }
+
+    /** 複数ファイルの一括リネーム。mode: seq=連番, pre=接頭辞, suf=接尾辞 */
+    fun renameMulti(paths: List<String>, mode: String, value: String): Int {
+        var n = 0
+        paths.forEachIndexed { idx, p ->
+            val f = resolve(p)
+            if (!f.isFile) return@forEachIndexed
+            val ext = f.extension
+            val base = f.nameWithoutExtension
+            val nn = when (mode) {
+                "pre" -> value + f.name
+                "suf" -> if (ext.isEmpty()) f.name + value else "$base$value.$ext"
+                else -> { // seq: name_001.ext
+                    val num = "%03d".format(idx + 1)
+                    if (ext.isEmpty()) "${f.name}_$num"
+                    else "${f.nameWithoutExtension}_$num.$ext"
+                }
+            }
+            val target = File(f.parentFile, sanitize(nn))
+            if (target == f || target.exists()) return@forEachIndexed
+            if (f.renameTo(target)) n++
+        }
+        return n
+    }
+
     /** 複数ファイル/フォルダを別フォルダへ移動。同名は連番を付ける */
     fun move(paths: List<String>, destRel: String): Int {
         val dest = resolve(destRel)

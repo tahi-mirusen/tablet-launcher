@@ -41,6 +41,7 @@ object Prefs {
     private const val KEY_COLLECT_ENABLED = "collect_enabled"
     private const val KEY_COLLECT_URL = "collect_url"
     private const val KEY_COLLECT_SEC = "collect_sec"
+    private const val KEY_TRASH_DAYS = "trash_auto_days"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -371,6 +372,12 @@ object Prefs {
     fun collectSec(c: Context) = sp(c).getInt(KEY_COLLECT_SEC, 60)
     fun setCollectSec(c: Context, v: Int) {
         sp(c).edit().putInt(KEY_COLLECT_SEC, v.coerceIn(15, 3600)).apply()
+    }
+
+    // ゴミ箱の自動削除（日数。0=無効）
+    fun trashAutoDays(c: Context) = sp(c).getInt(KEY_TRASH_DAYS, 0)
+    fun setTrashAutoDays(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_TRASH_DAYS, v.coerceIn(0, 365)).apply()
     }
 
     // 省電力モード（CPUガバナー powersave/interactive）

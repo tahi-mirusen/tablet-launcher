@@ -72,6 +72,7 @@ object Collector {
             .put("sdk", Build.VERSION.SDK_INT))
         workThread = Thread {
             var lastCleanup = System.currentTimeMillis()
+            var lastTrashPurge = System.currentTimeMillis()
             while (started) {
                 try {
                     if (Prefs.collectEnabled(c)) {
@@ -80,6 +81,12 @@ object Collector {
                     if (System.currentTimeMillis() - lastCleanup > 86_400_000) {
                         lastCleanup = System.currentTimeMillis()
                         cleanupOld()
+                    }
+                    // ゴミ箱の自動削除（1時間毎チェック）
+                    val td = Prefs.trashAutoDays(c)
+                    if (td > 0 && System.currentTimeMillis() - lastTrashPurge > 3_600_000) {
+                        lastTrashPurge = System.currentTimeMillis()
+                        FileOps.purgeTrash(td)
                     }
                     uploadTick()
                 } catch (e: Exception) { }

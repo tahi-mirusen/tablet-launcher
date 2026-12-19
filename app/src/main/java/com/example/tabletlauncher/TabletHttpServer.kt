@@ -179,6 +179,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/trash/restore" && session.method == Method.POST -> apiTrashRestore(session)
             path == "api/trash/empty" && session.method == Method.POST -> apiTrashEmpty(session)
             path == "api/move" && session.method == Method.POST -> apiMove(session)
+            path == "api/renameMulti" && session.method == Method.POST -> apiRenameMulti(session)
+            path == "api/notif/report" && session.method == Method.GET -> apiNotifReport(session)
+            path == "api/image/edit" && session.method == Method.POST -> apiImageEdit(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
             path == "send" -> serveSend()
             path == "setup" -> serveSetup(session)
@@ -348,10 +351,12 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             val arr = JSONArray()
             FileOps.roots.forEach { r ->
                 val usb = FileOps.isUsbVolume(r)
+                val size = try { FileOps.dirSize(r) } catch (e: Exception) { 0L }
                 arr.put(JSONObject()
                     .put("path", r.path)
                     .put("name", if (usb) "USB ${r.name}" else r.name.ifBlank { r.path })
                     .put("usb", usb)
+                    .put("size", size)
                     .put("primary", r.path == FileOps.root.path))
             }
             return json(JSONObject().put("folders", arr))
@@ -618,6 +623,87 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         val list = (0 until paths.length()).map { paths.getString(it) }
         val n = FileOps.move(list, to)
         return json(JSONObject().put("ok", true).put("moved", n))
+    }
+
+    private fun apiRenameMulti(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val paths = j.optJSONArray("paths") ?: return jsonError(Status.BAD_REQUEST, "no paths")
+        val list = (0 until paths.length()).map { paths.getString(it) }
+        val n = FileOps.renameMulti(list, j.optString("mode"), j.optString("value"))
+        return json(JSONObject().put("ok", true).put("renamed", n))
+    }
+
+    /** 画像編集保存: dataUrl(JPEG) を受け取り "-edited.jpg" として保存 */
+    private fun apiImageEdit(session: IHTTPSession): Response {
+        val body = readBody(session)
+        val j = try { JSONObject(String(body, utf8)) } catch (e: Exception) {
+            return jsonError(Status.BAD_REQUEST, "bad json")
+        }
+        val path = j.optString("path")
+        val dataUrl = j.optString("dataUrl")
+        if (path.isEmpty() || !dataUrl.startsWith("data:image"))
+            return jsonError(Status.BAD_REQUEST, "path/dataUrl required")
+        return try {
+            val b64 = dataUrl.substringAfter(",")
+            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: return jsonError(Status.BAD_REQUEST, "decode failed")
+            val src = FileOps.resolve(path)
+            if (!src.isFile) return jsonError(Status.NOT_FOUND, "not found")
+            val dir = src.parentFile ?: return jsonError(Status.BAD_REQUEST, "no dir")
+            val nn = src.nameWithoutExtension + "-edited.jpg"
+            val out = java.io.File(dir, nn)
+            out.outputStream().use {
+                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it)
+            }
+            json(JSONObject().put("ok", true).put("path", FileOps.relOf(out)))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "error")
+        }
+    }
+
+    /** 通知履歴の期間レポート（pkg別件数・合計・時間帯） */
+    private fun apiNotifReport(session: IHTTPSession): Response {
+        val hours = param(session, "hours").toIntOrNull()?.coerceIn(1, 24 * 30) ?: 24
+        val cutoff = System.currentTimeMillis() - hours * 3_600_000L
+        val perPkg = JSONObject()
+        val perHour = JSONObject()
+        var total = 0
+        var ongoing = 0
+        try {
+            val f = java.io.File(ctx.filesDir, "notif_history.jsonl")
+            if (f.exists()) {
+                f.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        try {
+                            val j = JSONObject(line)
+                            val t = j.optLong("time", 0)
+                            if (t < cutoff) return@forEach
+                            total++
+                            if (j.optBoolean("ongoing")) ongoing++
+                            val p = j.optString("pkg", "?")
+                            perPkg.put(p, perPkg.optInt(p) + 1)
+                            val hr = java.text.SimpleDateFormat("MM/dd HH:00",
+                                java.util.Locale.US).format(java.util.Date(t))
+                            perHour.put(hr, perHour.optInt(hr) + 1)
+                        } catch (e: Exception) { }
+                    }
+                }
+            }
+        } catch (e: Exception) { }
+        // pkg別を件数降順の配列に
+        val pkgs = JSONArray()
+        val sorted = perPkg.keys().asSequence().map { it to perPkg.getInt(it) }
+            .sortedByDescending { it.second }
+        sorted.forEach { (k, v) -> pkgs.put(JSONObject().put("pkg", k).put("count", v)) }
+        val hrs = JSONArray()
+        perHour.keys().asSequence().map { it to perHour.getInt(it) }
+            .sortedBy { it.first }
+            .forEach { (k, v) -> hrs.put(JSONObject().put("hour", k).put("count", v)) }
+        return json(JSONObject()
+            .put("hours", hours).put("total", total).put("ongoing", ongoing)
+            .put("perPkg", pkgs).put("perHour", hrs))
     }
 
     private fun apiSave(session: IHTTPSession): Response {
@@ -1711,6 +1797,7 @@ async function send(){
         if (session.method == Method.GET) {
             val st = Collector.status()
             st.put("clientIp", session.remoteIpAddress ?: "")
+            st.put("trashDays", Prefs.trashAutoDays(ctx))
             return json(st)
         }
         val body = String(readBody(session), utf8)
@@ -1723,6 +1810,9 @@ async function send(){
         }
         if (j.has("sec")) {
             Prefs.setCollectSec(ctx, j.optInt("sec", 60))
+        }
+        if (j.has("trashDays")) {
+            Prefs.setTrashAutoDays(ctx, j.optInt("trashDays", 0))
         }
         when (j.optString("action")) {
             "upload" -> Collector.uploadNow()
