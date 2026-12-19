@@ -118,6 +118,43 @@
   }
   .announce-sub { display:block; font-size:13px; color:var(--sub); margin-top:2px; }
 
+  /* releases */
+  .rel { display:flex; gap:14px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .rel:last-child { border-bottom:none; }
+  .rel .v { font-weight:700; color:var(--acc2); white-space:nowrap; min-width:70px; }
+  .rel .d { font-size:12px; color:var(--sub); white-space:nowrap; }
+  .rel .n { font-size:13px; color:var(--txt); flex:1; }
+
+  /* faq */
+  details.faq { background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:0; margin-bottom:10px; overflow:hidden; }
+  details.faq summary { padding:14px 18px; font-size:14px; font-weight:600; cursor:pointer;
+    list-style:none; display:flex; justify-content:space-between; align-items:center; }
+  details.faq summary::after { content:"+"; color:var(--acc); font-size:18px; }
+  details.faq[open] summary::after { content:"−"; }
+  details.faq .a { padding:0 18px 14px; font-size:13px; color:var(--sub); }
+  details.faq .a code { background:rgba(255,255,255,.07); padding:1px 6px; border-radius:4px; font-size:12px; }
+
+  /* usecase */
+  .uc { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .uc h3 { font-size:15px; margin-bottom:8px; }
+  .uc p { font-size:13px; color:var(--sub); }
+
+  /* cmd snippet */
+  .cmd { background:#060b1c; border:1px solid var(--line); border-radius:12px;
+    padding:16px 18px; font-family:Consolas,"Courier New",monospace; font-size:13px;
+    color:#9fd0ff; overflow-x:auto; position:relative; margin-top:14px; }
+  .cmd .cp { position:absolute; top:8px; right:8px; background:var(--card); border:1px solid var(--line);
+    color:var(--sub); border-radius:6px; font-size:11px; padding:3px 10px; cursor:pointer; }
+  .cmd .cp:hover { color:#fff; border-color:var(--acc); }
+  .cmd .p { color:#7ec8ff; }
+
+  /* stats */
+  .stats { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; margin:18px 0 4px; }
+  .stat { text-align:center; }
+  .stat .n { font-size:26px; font-weight:700; color:var(--acc2); }
+  .stat .l { font-size:11px; color:var(--sub); }
+
   footer { border-top:1px solid var(--line); padding:28px 0; text-align:center;
     color:var(--sub); font-size:13px; }
   footer a { color:var(--acc2); text-decoration:none; }
@@ -235,7 +272,26 @@
   </div>
 </section>
 
-<section id="shots">
+<section class="alt">
+  <h2>こんな使い方</h2>
+  <p class="lead">「ただのランチャー」ではなく、タブレットを常時稼働サーバーに変えます。</p>
+  <div class="grid">
+    <div class="uc"><h3>🏠 家族用キオスク</h3>
+      <p>時計・天気・地震・フォトフレーム・メモをダッシュボード表示。壁掛けタブレットを情報端末に。</p></div>
+    <div class="uc"><h3>🖥️ 自宅サーバー</h3>
+      <p>ファイル共有・Minecraftサーバー・タスクスケジューラ・Alpine Linuxを1台で。外出先からブラウザで操作。</p></div>
+    <div class="uc"><h3>📺 画面共有モニター</h3>
+      <p>PCの画面をタブレットに映し、別室から操作。VNC経由でキーボード/マウス入力も。</p></div>
+    <div class="uc"><h3>🛡️ 防犯・見守り</h3>
+      <p>定期スクリーンショット・センサー監視・通知集約で、離れた場所のタブレットを管理。</p></div>
+    <div class="uc"><h3>👶 子供用デバイス</h3>
+      <p>マルチユーザーで権限分離。使えるアプリ・時間を制限した安全な環境を構築。</p></div>
+    <div class="uc"><h3>🧪 実験・学習用</h3>
+      <p>proot上のAlpine LinuxでPython実行・パッケージ管理。root化タブレットの遊び場に。</p></div>
+  </div>
+</section>
+
+<section>
   <h2>スクリーンショット</h2>
   <p class="lead">Windows 11風のデスクトップがそのまま動きます。</p>
   <div class="shots">
@@ -246,7 +302,31 @@
   </div>
 </section>
 
-<section id="setup" class="alt">
+<section id="releases" class="alt">
+  <h2>リリース履歴</h2>
+  <p class="lead">GitHub Releasesから自動取得しています。</p>
+  <div class="card" style="padding:8px 22px" id="relList">
+    <div class="rel"><span class="v">読み込み中…</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>よくある質問</h2>
+  <details class="faq"><summary>rootは必須ですか？</summary>
+    <div class="a">はい。一部機能（プロセス管理・su関連）でrootを使いますが、Magisk等でroot化したタブレットが前提です。root化していなくても基本機能は動きます。</div></details>
+  <details class="faq"><summary>PCからインストールする方法は？</summary>
+    <div class="a">GitHubの <code>tools/</code> にWindows用 <code>install.bat</code>、Mac/Linux用 <code>install.sh</code> があります。adb接続・APKダウンロード・インストールまで自動で行います。</div></details>
+  <details class="faq"><summary>タブレットのIPアドレスがわからない</summary>
+    <div class="a">タブレットのWi-Fi設定画面で確認するか、ルーターの管理画面でデバイス一覧を見てください。デフォルトの接続先は <code>192.168.2.100</code> です。</div></details>
+  <details class="faq"><summary>外出先から使えますか？</summary>
+    <div class="a">同一ネットワーク内ならそのまま使えます。外出先からはTailscale等のVPN経由、または画面共有機能を使ってください。</div></details>
+  <details class="faq"><summary>データはどこに保存されますか？</summary>
+    <div class="a">共有フォルダは <code>/sdcard/SevTabOS/</code> 配下。設定・履歴はアプリの内部ストレージに保存され、エクスポート機能でバックアップできます。</div></details>
+  <details class="faq"><summary>対応しているAndroidバージョンは？</summary>
+    <div class="a">Android 7.0 (API 24) 以降、arm64アーキテクチャ。Android 10以降でファイルアクセス権限の追加許可が必要な場合があります。</div></details>
+</section>
+
+<section class="alt" id="setup">
   <h2>はじめ方</h2>
   <p class="lead">3ステップで使い始められます。</p>
   <div class="steps">
@@ -268,6 +348,10 @@
     <a class="btn ghost" href="SevTabOS-Manual.pdf">取扱説明書 (PDF)</a>
     <a class="btn ghost" href="SEVTABOS.md">詳細仕様書</a>
   </div>
+
+  <h3 style="margin-top:36px;font-size:15px">手動インストール（adb）</h3>
+  <div class="cmd" id="cmd1">adb connect &lt;タブレットIP&gt;:5555<span class="p">&nbsp; # ワイヤレスデバッグの場合はペアリング後</span>
+adb install -r sevtabos-x.x.x.apk<button class="cp" onclick="cpCmd(this)">コピー</button></div>
 </section>
 
 <section id="spec">
@@ -289,6 +373,7 @@
 <section style="text-align:center">
   <h2>ダウンロード</h2>
   <p class="lead">最新リリースはGitHub Releasesから。アプリ内「アプリの更新」からも更新できます。</p>
+  <div class="stats" id="dlStats"></div>
   <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">最新リリースを取得 (v2.6.2)</a>
 </section>
 
@@ -312,6 +397,38 @@
     SevTabOS Project — AndroidタブレットをOSにする
   </div>
 </footer>
+
+<script>
+function cpCmd(btn){
+  var t = btn.parentElement.innerText.replace(/\n?コピー\s*$/,"").trim();
+  navigator.clipboard.writeText(t).then(function(){
+    btn.textContent="コピー済"; setTimeout(function(){btn.textContent="コピー";},1200);
+  });
+}
+(function(){
+  fetch("https://api.github.com/repos/tahi-mirusen/tablet-launcher/releases?per_page=8")
+    .then(function(r){return r.json();})
+    .then(function(rs){
+      if(!Array.isArray(rs)||!rs.length){ document.getElementById("relList").innerHTML='<div class="rel"><span class="v">—</span></div>'; return; }
+      var html="", dl=0;
+      rs.forEach(function(r){
+        var assets=r.assets||[];
+        var apk=assets.find(function(a){return /\.apk$/i.test(a.name);});
+        if(apk) dl+=apk.download_count||0;
+        var body=(r.body||"").split("\n").slice(0,4).map(function(l){return l.replace(/^[-*]\s*/,"").trim();}).filter(Boolean).join(" / ");
+        html+='<div class="rel"><span class="v">'+(r.tag_name||r.name)+'</span><span class="d">'+new Date(r.published_at).toLocaleDateString("ja-JP")+'</span><span class="n">'+(body||"(no notes)")+'</span></div>';
+      });
+      document.getElementById("relList").innerHTML=html;
+      if(dl>0){
+        document.getElementById("dlStats").innerHTML=
+          '<div class="stat"><div class="n">'+dl.toLocaleString()+'</div><div class="l">APKダウンロード数（累計）</div></div>'+
+          '<div class="stat"><div class="n">'+rs.length+'</div><div class="l">リリース数</div></div>'+
+          '<div class="stat"><div class="n">MIT</div><div class="l">ライセンス</div></div>';
+      }
+    })
+    .catch(function(){ document.getElementById("relList").innerHTML='<div class="rel"><span class="v">取得失敗</span><span class="n">GitHub APIに接続できませんでした</span></div>'; });
+})();
+</script>
 
 </body>
 </html>
