@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SevTabOS — Turn your Android tablet into an OS</title>
+<meta name="description" content="SevTabOS: a launcher that turns a rooted Android tablet into a server. Windows-style desktop OS, multi-user, file manager, task manager, Minecraft manager, earthquake monitoring and more.">
+<link rel="icon" type="image/png" href="icon-192.png?v=2">
+<link rel="apple-touch-icon" href="icon-192.png?v=2">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  :root {
+    --bg:#0a1128; --bg2:#0e1a3a; --card:#131f42; --line:#24356a;
+    --txt:#e8eefc; --sub:#9db0d8; --acc:#42A5F5; --acc2:#80D8FF;
+  }
+  body {
+    font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:var(--bg); color:var(--txt); line-height:1.7;
+  }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 20px; }
+  nav { position:sticky; top:0; z-index:50;
+    background:rgba(10,17,40,.85); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; align-items:center; gap:18px; height:52px; }
+  nav .logo-t { font-weight:700; font-size:15px; display:flex; align-items:center; gap:8px; }
+  nav .logo-t img { width:26px; height:26px; border-radius:7px; }
+  nav a.nl { color:var(--sub); text-decoration:none; font-size:13px; }
+  nav a.nl:hover { color:#fff; }
+  nav .sp { flex:1; }
+  nav .ver { font-size:11px; color:var(--acc2); border:1px solid var(--line);
+    padding:2px 9px; border-radius:20px; }
+  .hero { text-align:center; padding:80px 20px 60px;
+    background:
+      radial-gradient(700px 400px at 20% 0%, rgba(66,165,245,.25), transparent 60%),
+      radial-gradient(700px 500px at 85% 20%, rgba(57,73,171,.35), transparent 60%),
+      linear-gradient(180deg,#0a1f4d,#0a1128); }
+  .hero img.logo { width:110px; height:110px; border-radius:26px;
+    box-shadow:0 12px 40px rgba(66,165,245,.35); }
+  .hero h1 { font-size:52px; font-weight:700; letter-spacing:1px; margin:22px 0 6px;
+    background:linear-gradient(90deg,#fff,#7ec8ff); -webkit-background-clip:text;
+    background-clip:text; color:transparent; }
+  .hero .tag { font-size:18px; color:var(--sub); margin-bottom:10px; }
+  .hero .sub2 { font-size:14px; color:var(--sub); margin-bottom:28px; max-width:640px; margin-left:auto; margin-right:auto; }
+  .btn { display:inline-block; padding:13px 34px; border-radius:8px; font-size:16px;
+    font-weight:600; text-decoration:none; margin:6px;
+    background:linear-gradient(90deg,#1E88E5,#3949AB); color:#fff;
+    box-shadow:0 6px 20px rgba(30,136,229,.4); transition:.15s; }
+  .btn:hover { transform:translateY(-2px); box-shadow:0 10px 26px rgba(30,136,229,.5); }
+  .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--txt); box-shadow:none; }
+  .hero .badges { margin-top:26px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .hero .badge { font-size:12px; color:var(--sub); border:1px solid var(--line);
+    border-radius:20px; padding:5px 14px; background:rgba(255,255,255,.03); }
+  .hero .badge b { color:var(--acc2); }
+  section { padding:56px 0; }
+  section.alt { background:var(--bg2); }
+  h2 { font-size:28px; margin-bottom:8px; }
+  h2 .num { color:var(--acc); font-size:15px; font-weight:600; display:block; margin-bottom:2px; }
+  .lead { color:var(--sub); margin-bottom:34px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:22px; transition:.15s; }
+  .card:hover { border-color:var(--acc); transform:translateY(-3px); }
+  .card .ic { font-size:28px; margin-bottom:10px; }
+  .card h3 { font-size:16px; margin-bottom:6px; color:#fff; }
+  .card p { font-size:13px; color:var(--sub); }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; counter-reset:st; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; position:relative; }
+  .step::before { counter-increment:st; content:counter(st); position:absolute; top:-14px; left:18px;
+    width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(90deg,#1E88E5,#3949AB); font-weight:700; font-size:14px; color:#fff;
+    box-shadow:0 4px 12px rgba(30,136,229,.4); }
+  .step h3 { margin-top:8px; font-size:15px; }
+  .step p { font-size:13px; color:var(--sub); margin-top:6px; }
+  .step code { background:rgba(255,255,255,.07); padding:1px 6px; border-radius:4px; font-size:12px; }
+  table.spec { width:100%; border-collapse:collapse; font-size:14px; }
+  table.spec td { padding:10px 14px; border-bottom:1px solid var(--line); }
+  table.spec td:first-child { color:var(--sub); width:180px; }
+  .shot { border:1px solid var(--line); border-radius:14px; overflow:hidden;
+    background:#0d1526; margin-bottom:16px; }
+  .shot img { width:100%; display:block; }
+  .shot .cap { padding:8px 14px; font-size:12px; color:var(--sub);
+    background:var(--card); border-top:1px solid var(--line); }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .announce { display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+    margin:26px 0 8px; padding:18px 22px; border-radius:14px;
+    background:linear-gradient(90deg,rgba(30,136,229,.18),rgba(57,73,171,.18));
+    border:1px solid rgba(66,165,245,.4); }
+  .announce-badge { background:linear-gradient(90deg,#1E88E5,#3949AB); color:#fff;
+    font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px;
+    letter-spacing:1px; flex:none; }
+  .announce-sub { display:block; font-size:13px; color:var(--sub); margin-top:2px; }
+  .rel { display:flex; gap:14px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .rel:last-child { border-bottom:none; }
+  .rel .v { font-weight:700; color:var(--acc2); white-space:nowrap; min-width:70px; }
+  .rel .d { font-size:12px; color:var(--sub); white-space:nowrap; }
+  .rel .n { font-size:13px; color:var(--txt); flex:1; }
+  details.faq { background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:0; margin-bottom:10px; overflow:hidden; }
+  details.faq summary { padding:14px 18px; font-size:14px; font-weight:600; cursor:pointer;
+    list-style:none; display:flex; justify-content:space-between; align-items:center; }
+  details.faq summary::after { content:"+"; color:var(--acc); font-size:18px; }
+  details.faq[open] summary::after { content:"−"; }
+  details.faq .a { padding:0 18px 14px; font-size:13px; color:var(--sub); }
+  details.faq .a code { background:rgba(255,255,255,.07); padding:1px 6px; border-radius:4px; font-size:12px; }
+  .uc { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .uc h3 { font-size:15px; margin-bottom:8px; }
+  .uc p { font-size:13px; color:var(--sub); }
+  .cmd { background:#060b1c; border:1px solid var(--line); border-radius:12px;
+    padding:16px 18px; font-family:Consolas,"Courier New",monospace; font-size:13px;
+    color:#9fd0ff; overflow-x:auto; position:relative; margin-top:14px; }
+  .cmd .cp { position:absolute; top:8px; right:8px; background:var(--card); border:1px solid var(--line);
+    color:var(--sub); border-radius:6px; font-size:11px; padding:3px 10px; cursor:pointer; }
+  .cmd .cp:hover { color:#fff; border-color:var(--acc); }
+  .cmd .p { color:#7ec8ff; }
+  .stats { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; margin:18px 0 4px; }
+  .stat { text-align:center; }
+  .stat .n { font-size:26px; font-weight:700; color:var(--acc2); }
+  .stat .l { font-size:11px; color:var(--sub); }
+  footer { border-top:1px solid var(--line); padding:28px 0; text-align:center;
+    color:var(--sub); font-size:13px; }
+  footer a { color:var(--acc2); text-decoration:none; }
+  footer .fgrid { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; margin-bottom:14px; }
+  footer .fgrid div { text-align:left; }
+  footer .fgrid b { display:block; color:var(--txt); font-size:12px; margin-bottom:4px; }
+  @media (max-width:640px){ .hero h1{ font-size:36px; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="logo-t"><img src="icon-192.png?v=2" alt="">SevTabOS</div>
+    <a class="nl" href="#features">Features</a>
+    <a class="nl" href="#new">What's new</a>
+    <a class="nl" href="#shots">Screenshots</a>
+    <a class="nl" href="#use">Use cases</a>
+    <a class="nl" href="#faq">FAQ</a>
+    <a class="nl" href="#releases">Releases</a>
+    <span class="sp"></span>
+    <span class="ver">v2.6.2</span>
+    <a class="btn" style="padding:7px 18px;font-size:13px" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">Download</a>
+    <a class="nl" href="index.html" style="margin-left:8px">日本語</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <img class="logo" src="icon-512.png?v=2" alt="SevTabOS">
+  <h1>SevTabOS</h1>
+  <p class="tag">Turn your tablet into a server. Into an OS.</p>
+  <p class="sub2">A full Windows-style desktop environment for a rooted Android tablet.<br>
+  Control the same screen from a PC or phone browser.</p>
+  <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">Download</a>
+  <a class="btn ghost" href="setup.html">Setup Guide</a>
+  <a class="btn ghost" href="https://github.com/tahi-mirusen/tablet-launcher">GitHub</a>
+  <div class="badges">
+    <span class="badge"><b>5</b> languages</span>
+    <span class="badge"><b>PWA</b> ready</span>
+    <span class="badge"><b>MIT</b> License</span>
+    <span class="badge"><b>Android 7.0+</b></span>
+    <span class="badge"><b>root required</b></span>
+  </div>
+</header>
+
+<div class="wrap">
+
+<div class="announce">
+  <span class="announce-badge">NEW</span>
+  <div>
+    <b>SevTabOS v2.6.2 released!</b>
+    <span class="announce-sub">Free widget counts (0–4), built-in seismometer, batch image conversion (resize/JPEG/PNG/WebP), SHA-256 checksums, notification filters, clipboard image history, scheduler upgrades (hourly/weekly + run log), and a TLS fix for update downloads on older Android.</span>
+  </div>
+  <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">Download</a>
+</div>
+
+<section id="new">
+  <h2><span class="num">NEW in v2.6</span>Latest additions</h2>
+  <p class="lead">Highlights added between v2.5 and v2.6.2.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🗑️</div><h3>Recycle Bin</h3>
+      <p>Deleted files go to trash. Restore, auto-purge by days, and batch operations.</p></div>
+    <div class="card"><div class="ic">🖌️</div><h3>Image Editor</h3>
+      <p>Pen/marker/text/rect/arrow, rotate, undo, resize-on-save. Batch convert to JPEG/PNG/WebP.</p></div>
+    <div class="card"><div class="ic">🔍</div><h3>Full-text Search</h3>
+      <p>Search inside file contents, not just names. Snippets show where matches occur.</p></div>
+    <div class="card"><div class="ic">📋</div><h3>Clipboard History</h3>
+      <p>Auto-records copied text and images. One-tap re-copy with thumbnails.</p></div>
+    <div class="card"><div class="ic">📅</div><h3>Task Scheduler</h3>
+      <p>Daily/hourly/weekly jobs: send, record, clear, empty trash — with a run log.</p></div>
+    <div class="card"><div class="ic">📡</div><h3>Multi-Device</h3>
+      <p>Register multiple SevTabOS tablets and monitor battery, temperature, and storage.</p></div>
+    <div class="card"><div class="ic">📶</div><h3>Offline Queue</h3>
+      <p>Queued sends while offline, flushed automatically when back online.</p></div>
+    <div class="card"><div class="ic">🔔</div><h3>Notification Upgrades</h3>
+      <p>Read/unread, quick replies, period reports, persistent-only filter, per-package hide.</p></div>
+    <div class="card"><div class="ic">🧩</div><h3>Widgets</h3>
+      <p>Weather/calendar/photo/memo/system info/seismometer. 0–4 instances, size &amp; opacity controls.</p></div>
+    <div class="card"><div class="ic">📈</div><h3>Seismometer</h3>
+      <p>Real-time waveform from the accelerometer with Gal conversion and shake alerts.</p></div>
+    <div class="card"><div class="ic">🔐</div><h3>Checksums</h3>
+      <p>One-click SHA-256 with copy support for file integrity checks.</p></div>
+    <div class="card"><div class="ic">🐧</div><h3>Alpine Linux</h3>
+      <p>One-click install from the Web UI. Python, X11 apps, and a console built in.</p></div>
+  </div>
+</section>
+
+<section id="features" class="alt">
+  <h2>What it does</h2>
+  <p class="lead">A complete Windows-like desktop on a rooted Android tablet.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🖥️</div><h3>Desktop OS</h3>
+      <p>Icons, windows, taskbar, start menu. Drag &amp; drop, right-click menus, long-press reorder.</p></div>
+    <div class="card"><div class="ic">👥</div><h3>Multi-User</h3>
+      <p>Multiple accounts with roles (admin/user). Guided first-run setup wizard.</p></div>
+    <div class="card"><div class="ic">📁</div><h3>File Manager</h3>
+      <p>Explorer, ZIP, batch download/move/rename, pinned folders, storage stats, image editing.</p></div>
+    <div class="card"><div class="ic">📊</div><h3>Task Manager</h3>
+      <p>Real-time CPU/memory/temperature/network graphs. Per-process CPU%, details, force-stop.</p></div>
+    <div class="card"><div class="ic">🎮</div><h3>Minecraft Manager</h3>
+      <p>Start/stop/restart servers, send console commands, view logs from the Web UI.</p></div>
+    <div class="card"><div class="ic">🌊</div><h3>Earthquake Watch</h3>
+      <p>Real-time P2P earthquake info. EEW alerts, tsunami warnings, history.</p></div>
+    <div class="card"><div class="ic">📺</div><h3>Screen Share / VNC</h3>
+      <p>WebSocket screen stream with remote control. Use the tablet from anywhere.</p></div>
+    <div class="card"><div class="ic">📱</div><h3>PWA Ready</h3>
+      <p>Works in any phone browser. Add to home screen for an app-like experience.</p></div>
+    <div class="card"><div class="ic">🌐</div><h3>5 Languages</h3>
+      <p>Japanese, English, Chinese, Korean, Russian. All timezones &amp; regions.</p></div>
+    <div class="card"><div class="ic">🔒</div><h3>Auto Lock</h3>
+      <p>Auto-locks after idle time. Tap to unlock. Password &amp; Google sign-in.</p></div>
+    <div class="card"><div class="ic">📶</div><h3>Data Collection</h3>
+      <p>Anonymous metrics, notifications &amp; app usage collection. Auto-backup with generations.</p></div>
+    <div class="card"><div class="ic">🛠️</div><h3>PC Installers</h3>
+      <p>Interactive installers for Windows/Mac/Linux. Auto adb setup &amp; APK install.</p></div>
+  </div>
+</section>
+
+<section class="alt" id="use">
+  <h2>Use cases</h2>
+  <p class="lead">Not just a launcher — turn the tablet into an always-on server.</p>
+  <div class="grid">
+    <div class="uc"><h3>🏠 Family kiosk</h3>
+      <p>Clock, weather, earthquakes, photo frame and memos on a wall-mounted dashboard.</p></div>
+    <div class="uc"><h3>🖥️ Home server</h3>
+      <p>File sharing, Minecraft server, scheduler and Alpine Linux in one device.</p></div>
+    <div class="uc"><h3>📺 Screen monitor</h3>
+      <p>Mirror your PC screen and control it remotely via VNC.</p></div>
+    <div class="uc"><h3>🛡️ Security / monitoring</h3>
+      <p>Periodic screenshots, sensor monitoring and notification aggregation.</p></div>
+    <div class="uc"><h3>👶 Kids' device</h3>
+      <p>Multi-user roles limit apps and usage — a safe environment for children.</p></div>
+    <div class="uc"><h3>🧪 Lab / learning</h3>
+      <p>Python on proot Alpine Linux. A sandbox for experimenting with root.</p></div>
+  </div>
+</section>
+
+<section id="shots">
+  <h2>Screenshots</h2>
+  <p class="lead">A Windows 11-style desktop, running as-is.</p>
+  <div class="shots">
+    <div class="shot"><img src="shots/desktop.png" alt="SevTabOS Desktop"><div class="cap">Desktop — aurora wallpaper, icons, taskbar</div></div>
+    <div class="shot"><img src="shots/files.png" alt="File Explorer"><div class="cap">File Explorer — shared folders, sorting, right-click</div></div>
+    <div class="shot"><img src="shots/task.png" alt="Task Manager"><div class="cap">Task Manager — real-time CPU/memory/temp/network graphs</div></div>
+    <div class="shot"><img src="shots/settings.png" alt="Settings"><div class="cap">Settings — Windows 11-style two-pane layout</div></div>
+    <div class="shot"><img src="shots/v26-desktop.png" alt="v2.6 home screen"><div class="cap">v2.6 home screen — widgets, icons, taskbar</div></div>
+  </div>
+</section>
+
+<section class="alt">
+  <h2>FAQ</h2>
+  <details class="faq"><summary>Is root required?</summary>
+    <div class="a">Yes, for some features (process management, su-dependent features). Basic features work without root, but the app assumes a Magisk-rooted tablet.</div></details>
+  <details class="faq"><summary>How do I install from a PC?</summary>
+    <div class="a">Use <code>tools/install.bat</code> (Windows) or <code>install.sh</code> (Mac/Linux) from the GitHub repo. They automate adb setup, APK download and install.</div></details>
+  <details class="faq"><summary>How do I find the tablet's IP?</summary>
+    <div class="a">Check the tablet's Wi-Fi settings or your router's device list. The default connection target is <code>192.168.2.100</code>.</div></details>
+  <details class="faq"><summary>Can I use it remotely?</summary>
+    <div class="a">Yes on the same network. From outside, use a VPN like Tailscale, or the built-in screen sharing feature.</div></details>
+  <details class="faq"><summary>Where is data stored?</summary>
+    <div class="a">Shared folders live under <code>/sdcard/SevTabOS/</code>. Settings and history are in app storage and can be exported as backup.</div></details>
+  <details class="faq"><summary>Which Android versions are supported?</summary>
+    <div class="a">Android 7.0 (API 24)+ on arm64. On Android 10+, you may need to grant additional file access permissions.</div></details>
+</section>
+
+<section id="releases">
+  <h2>Release history</h2>
+  <p class="lead">Fetched live from GitHub Releases. <a href="changelog.html" style="color:var(--acc2)">Full changelog →</a></p>
+  <div class="card" style="padding:8px 22px" id="relList">
+    <div class="rel"><span class="v">Loading…</span></div>
+  </div>
+</section>
+
+<section class="alt" id="setup">
+  <h2>Getting started</h2>
+  <p class="lead">Three steps to get up and running.</p>
+  <div class="steps">
+    <div class="step">
+      <h3>1. Install the APK</h3>
+      <p>Download <code>sevtabos-x.x.x.apk</code> from Releases and install on the tablet. From a PC, <code>tools/install.bat</code> / <code>install.sh</code> automates it.</p>
+    </div>
+    <div class="step">
+      <h3>2. Initial setup</h3>
+      <p>The setup wizard runs on first launch: create users, grant notification access, optionally install Alpine Linux.</p>
+    </div>
+    <div class="step">
+      <h3>3. Open in browser</h3>
+      <p>Open <code>http://&lt;tablet-ip&gt;:8080</code> on any PC/phone browser. Add to home screen as PWA.</p>
+    </div>
+  </div>
+  <div style="text-align:center;margin-top:34px">
+    <a class="btn" href="setup.html">Setup Guide (details)</a>
+    <a class="btn ghost" href="SevTabOS-Manual.pdf">Manual (PDF)</a>
+    <a class="btn ghost" href="SEVTABOS.md">Spec</a>
+  </div>
+  <h3 style="margin-top:36px;font-size:15px">Manual install (adb)</h3>
+  <div class="cmd" id="cmd1">adb connect &lt;tablet-ip&gt;:5555<span class="p">&nbsp; # pair first if using wireless debugging</span>
+adb install -r sevtabos-x.x.x.apk<button class="cp" onclick="cpCmd(this)">Copy</button></div>
+</section>
+
+<section>
+  <h2>Requirements</h2>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table class="spec">
+      <tr><td>OS</td><td>Android 7.0+ (API 24) / arm64</td></tr>
+      <tr><td>Required</td><td>root (Magisk etc.) — used by some features</td></tr>
+      <tr><td>Recommended</td><td>Wi-Fi, 5GHz band, 2GB+ RAM</td></tr>
+      <tr><td>Stack</td><td>Kotlin + HTML/JS (Web UI)</td></tr>
+      <tr><td>Server</td><td>NanoHTTPD :8080 (HTTP + WebSocket)</td></tr>
+      <tr><td>UI</td><td>PC: Windows 11 style / Phone: iOS style (auto-switch)</td></tr>
+      <tr><td>Languages</td><td>日本語 / English / 中文 / 한국어 / Russian</td></tr>
+      <tr><td>License</td><td>MIT</td></tr>
+    </table>
+  </div>
+</section>
+
+<section style="text-align:center">
+  <h2>Download</h2>
+  <p class="lead">Latest release on GitHub Releases. In-app "App Update" also works.</p>
+  <div class="stats" id="dlStats"></div>
+  <a class="btn" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">Get latest release (v2.6.2)</a>
+</section>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div><b>Project</b>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher">GitHub</a><br>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher/releases">Releases</a><br>
+        <a href="SEVTABOS.md">Spec</a></div>
+      <div><b>Docs</b>
+        <a href="SevTabOS-Manual.pdf">Manual (PDF)</a><br>
+        <a href="setup.html">Setup Guide</a><br>
+        <a href="changelog.html">Changelog</a><br>
+        <a href="terms.html">Terms</a></div>
+      <div><b>More</b>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher/blob/master/LICENSE">MIT License</a><br>
+        <a href="https://github.com/tahi-mirusen/tablet-launcher/issues">Report an issue</a></div>
+    </div>
+    SevTabOS Project — Turn your Android tablet into an OS
+  </div>
+</footer>
+
+<script>
+function cpCmd(btn){
+  var t = btn.parentElement.innerText.replace(/\n?Copy\s*$/,"").trim();
+  navigator.clipboard.writeText(t).then(function(){
+    btn.textContent="Copied"; setTimeout(function(){btn.textContent="Copy";},1200);
+  });
+}
+(function(){
+  fetch("https://api.github.com/repos/tahi-mirusen/tablet-launcher/releases?per_page=8")
+    .then(function(r){return r.json();})
+    .then(function(rs){
+      if(!Array.isArray(rs)||!rs.length){ document.getElementById("relList").innerHTML='<div class="rel"><span class="v">—</span></div>'; return; }
+      var html="", dl=0;
+      rs.forEach(function(r){
+        var assets=r.assets||[];
+        var apk=assets.find(function(a){return /\.apk$/i.test(a.name);});
+        if(apk) dl+=apk.download_count||0;
+        var body=(r.body||"").split("\n").slice(0,4).map(function(l){return l.replace(/^[-*]\s*/,"").trim();}).filter(Boolean).join(" / ");
+        html+='<div class="rel"><span class="v">'+(r.tag_name||r.name)+'</span><span class="d">'+new Date(r.published_at).toLocaleDateString("en-US")+'</span><span class="n">'+(body||"(no notes)")+'</span></div>';
+      });
+      document.getElementById("relList").innerHTML=html;
+      if(dl>0){
+        document.getElementById("dlStats").innerHTML=
+          '<div class="stat"><div class="n">'+dl.toLocaleString()+'</div><div class="l">APK downloads (total)</div></div>'+
+          '<div class="stat"><div class="n">'+rs.length+'</div><div class="l">releases</div></div>'+
+          '<div class="stat"><div class="n">MIT</div><div class="l">license</div></div>';
+      }
+    })
+    .catch(function(){ document.getElementById("relList").innerHTML='<div class="rel"><span class="v">Failed</span><span class="n">Could not reach the GitHub API</span></div>'; });
+})();
+</script>
+
+</body>
+</html>

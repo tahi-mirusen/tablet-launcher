@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SevTabOS — Changelog</title>
+<meta name="description" content="SevTabOS release notes and changelog.">
+<link rel="icon" type="image/png" href="icon-192.png?v=2">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  :root { --bg:#0a1128; --bg2:#0e1a3a; --card:#131f42; --line:#24356a;
+    --txt:#e8eefc; --sub:#9db0d8; --acc:#42A5F5; --acc2:#80D8FF; }
+  body { font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans",sans-serif;
+    background:var(--bg); color:var(--txt); line-height:1.75; }
+  .wrap { max-width:860px; margin:0 auto; padding:0 20px; }
+  nav { position:sticky; top:0; z-index:50; background:rgba(10,17,40,.85);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; align-items:center; gap:18px; height:52px; }
+  nav .logo-t { font-weight:700; font-size:15px; display:flex; align-items:center; gap:8px; }
+  nav .logo-t img { width:26px; height:26px; border-radius:7px; }
+  nav a.nl { color:var(--sub); text-decoration:none; font-size:13px; }
+  nav a.nl:hover { color:#fff; }
+  nav .sp { flex:1; }
+  header { padding:56px 20px 30px; text-align:center;
+    background:linear-gradient(180deg,#0a1f4d,#0a1128); }
+  header h1 { font-size:34px; }
+  header p { color:var(--sub); font-size:14px; margin-top:6px; }
+  .rel { background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:22px 26px; margin-bottom:18px; }
+  .rel h2 { font-size:19px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .rel h2 .tag { color:var(--acc2); font-family:Consolas,monospace; font-size:15px; }
+  .rel .date { font-size:12px; color:var(--sub); font-weight:400; }
+  .rel .latest { background:linear-gradient(90deg,#1E88E5,#3949AB); color:#fff;
+    font-size:10px; font-weight:700; padding:2px 9px; border-radius:12px; }
+  .rel .body { margin-top:12px; font-size:14px; color:var(--txt); }
+  .rel .body h1,.rel .body h2,.rel .body h3 { font-size:15px; margin:14px 0 6px; color:#fff; }
+  .rel .body ul { margin:6px 0 6px 22px; }
+  .rel .body li { margin:3px 0; }
+  .rel .body code { background:rgba(255,255,255,.08); padding:1px 6px; border-radius:4px; font-size:12px; }
+  .rel .body pre { background:#060b1c; border:1px solid var(--line); border-radius:8px;
+    padding:12px; overflow-x:auto; margin:8px 0; }
+  .rel .body pre code { background:none; padding:0; }
+  .rel .body a { color:var(--acc2); }
+  .rel .body p { margin:6px 0; }
+  .btn { display:inline-block; padding:10px 26px; border-radius:8px; font-size:14px;
+    font-weight:600; text-decoration:none; margin:6px;
+    background:linear-gradient(90deg,#1E88E5,#3949AB); color:#fff; }
+  .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--txt); }
+  .loading { text-align:center; color:var(--sub); padding:60px 0; }
+  footer { border-top:1px solid var(--line); padding:24px 0; text-align:center;
+    color:var(--sub); font-size:13px; }
+  footer a { color:var(--acc2); text-decoration:none; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="logo-t"><img src="icon-192.png?v=2" alt="">SevTabOS</div>
+    <a class="nl" href="index.html">ホーム</a>
+    <a class="nl" href="index-en.html">English</a>
+    <a class="nl" href="setup.html">セットアップ</a>
+    <span class="sp"></span>
+    <a class="btn" style="padding:7px 18px;font-size:13px" href="https://github.com/tahi-mirusen/tablet-launcher/releases/latest">DL</a>
+  </div>
+</nav>
+
+<header>
+  <h1>Changelog</h1>
+  <p>GitHub Releases から自動生成 — <a href="index-en.html" style="color:var(--acc2)">English</a></p>
+</header>
+
+<div class="wrap" id="list"><div class="loading">読み込み中…</div></div>
+
+<footer>
+  <div class="wrap">
+    SevTabOS Project — <a href="https://github.com/tahi-mirusen/tablet-launcher">GitHub</a> —
+    <a href="index.html">ホームに戻る</a>
+  </div>
+</footer>
+
+<script>
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function md(src){
+  var lines=src.split("\n"), html="", inList=false, inCode=false, buf="";
+  function inline(t){
+    t=esc(t);
+    t=t.replace(/`([^`]+)`/g,"<code>$1</code>");
+    t=t.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+    t=t.replace(/\*([^*]+)\*/g,"<i>$1</i>");
+    t=t.replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return t;
+  }
+  function closeList(){ if(inList){html+="</ul>";inList=false;} }
+  lines.forEach(function(l){
+    if(/^```/.test(l)){ if(inCode){html+="<pre><code>"+esc(buf)+"</code></pre>";buf="";inCode=false;} else {closeList();inCode=true;} return; }
+    if(inCode){ buf+=l+"\n"; return; }
+    var h=l.match(/^(#{1,4})\s+(.*)/);
+    if(h){ closeList(); html+="<h"+(h[1].length+1)+">"+inline(h[2])+"</h"+(h[1].length+1)+">"; return; }
+    if(/^\s*[-*]\s+/.test(l)){ if(!inList){html+="<ul>";inList=true;} html+="<li>"+inline(l.replace(/^\s*[-*]\s+/,""))+"</li>"; return; }
+    if(/^\s*\d+\.\s+/.test(l)){ if(!inList){html+="<ul>";inList=true;} html+="<li>"+inline(l.replace(/^\s*\d+\.\s+/,""))+"</li>"; return; }
+    if(l.trim()===""){ closeList(); return; }
+    closeList(); html+="<p>"+inline(l)+"</p>";
+  });
+  if(inCode) html+="<pre><code>"+esc(buf)+"</code></pre>";
+  closeList();
+  return html;
+}
+fetch("https://api.github.com/repos/tahi-mirusen/tablet-launcher/releases?per_page=30")
+  .then(function(r){return r.json();})
+  .then(function(rs){
+    var el=document.getElementById("list");
+    if(!Array.isArray(rs)||!rs.length){ el.innerHTML='<div class="loading">リリースがありません</div>'; return; }
+    el.innerHTML=rs.map(function(r,i){
+      var d=new Date(r.published_at);
+      var date=d.toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric"});
+      var assets=(r.assets||[]).map(function(a){
+        return '<a class="btn ghost" style="padding:7px 16px;font-size:12px" href="'+a.browser_download_url+'">⬇ '+esc(a.name)+'</a>';
+      }).join(" ");
+      return '<div class="rel"><h2><span class="tag">'+esc(r.tag_name||r.name)+'</span>'+
+        '<span class="date">'+date+'</span>'+(i===0?'<span class="latest">LATEST</span>':"")+
+        '</h2><div class="body">'+md(r.body||"(no notes)")+'</div>'+
+        (assets?'<div style="margin-top:12px">'+assets+'</div>':"")+'</div>';
+    }).join("");
+  })
+  .catch(function(){ document.getElementById("list").innerHTML='<div class="loading">GitHub APIに接続できませんでした</div>'; });
+</script>
+
+</body>
+</html>
