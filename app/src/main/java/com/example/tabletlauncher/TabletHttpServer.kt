@@ -162,6 +162,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/zipmulti" && session.method == Method.POST -> apiZipMulti(session)
             path == "api/backup" -> apiBackup(session)
             path == "api/stats" -> apiStats()
+            path == "api/sysgraph" && session.method == Method.GET -> apiSysGraph(session)
             path == "api/schedule" -> apiSchedule(session)
             path == "api/devices" -> apiDevices(session)
             path == "api/wallpaper" -> apiWallpaper(session)
@@ -203,6 +204,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/screen" && session.method == Method.GET -> apiScreen()
             path == "api/input" && session.method == Method.POST -> apiInput(session)
             path == "api/procs" && session.method == Method.GET -> apiProcs()
+            path == "api/proc" && session.method == Method.GET -> apiProcDetail(session)
             path == "api/kill" && session.method == Method.POST -> apiKill(session)
             path == "api/browser" && session.method == Method.GET -> apiBrowser(session)
             path == "api/windows" && session.method == Method.GET -> apiWindows()
@@ -343,7 +345,16 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                 .put("name", e.name).put("path", e.path).put("apath", e.apath)
                 .put("dir", e.isDir).put("size", e.size).put("mtime", e.mtime))
         }
-        return json(JSONObject().put("results", entries))
+        val content = JSONArray()
+        if (param(session, "content") == "1") {
+            FileOps.searchContent(q, Prefs.showHidden(ctx), 30).forEach { (e, snip) ->
+                content.put(JSONObject()
+                    .put("name", e.name).put("path", e.path).put("apath", e.apath)
+                    .put("dir", false).put("size", e.size).put("mtime", e.mtime)
+                    .put("snippet", snip))
+            }
+        }
+        return json(JSONObject().put("results", entries).put("content", content))
     }
 
     // ---------- shared folders ----------
@@ -903,7 +914,21 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             if (!f.exists()) return jsonError(Status.NOT_FOUND, "not found: $p")
             targets.add(f)
         }
-        val tmp = File(ctx.cacheDir, "dl_multi_${System.currentTimeMillis()}.zip")
+        // saveDir指定時は共有フォルダ内にZIPを保存してパスを返す
+        val saveDir = j.optString("saveDir")
+        val outFile = if (saveDir.isNotEmpty()) {
+            try {
+                val d = FileOps.resolve(saveDir)
+                if (!d.isDirectory) return jsonError(Status.BAD_REQUEST, "not a dir")
+                var candidate = File(d, "selected_${targets.size}.zip")
+                var n = 1
+                while (candidate.exists()) {
+                    candidate = File(d, "selected_${targets.size}_$n.zip"); n++
+                }
+                candidate
+            } catch (e: Exception) { return jsonError(Status.BAD_REQUEST, "bad dir") }
+        } else null
+        val tmp = outFile ?: File(ctx.cacheDir, "dl_multi_${System.currentTimeMillis()}.zip")
         return try {
             ZipOutputStream(FileOutputStream(tmp).buffered()).use { zos ->
                 val buf = ByteArray(64 * 1024)
@@ -941,6 +966,10 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                         zos.closeEntry()
                     }
                 }
+            }
+            if (outFile != null) {
+                return json(JSONObject().put("ok", true)
+                    .put("path", FileOps.relOf(outFile)))
             }
             val name = "selected_${targets.size}.zip"
             val r = newFixedLengthResponse(Status.OK, "application/zip",
@@ -1086,6 +1115,37 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             .put("reboot", Prefs.schedReboot(ctx))
             .put("dim", Prefs.schedDim(ctx))
             .put("jobs", Prefs.schedJobsJson(ctx)))
+    }
+
+    /** 収集メトリクスの時系列（CPU/MEM/電池）を直近N点返す */
+    private fun apiSysGraph(session: IHTTPSession): Response {
+        val n = param(session, "n").toIntOrNull()?.coerceIn(10, 500) ?: 120
+        val pts = JSONArray()
+        try {
+            val lines = mutableListOf<String>()
+            Collector.files().sortedBy { it.name }.forEach { f ->
+                try {
+                    f.bufferedReader().useLines { seq ->
+                        seq.forEach { line ->
+                            if (line.contains("\"metric\"") || line.contains("\"k\":\"metric\""))
+                                lines.add(line)
+                        }
+                    }
+                } catch (e: Exception) { }
+            }
+            val start = maxOf(0, lines.size - n)
+            for (i in start until lines.size) {
+                try {
+                    val j = JSONObject(lines[i])
+                    pts.put(JSONObject()
+                        .put("t", j.optLong("at", j.optLong("time", 0)))
+                        .put("cpu", j.optInt("cpuPct", -1))
+                        .put("mem", j.optInt("memPct", -1))
+                        .put("bat", j.optInt("bat", -1)))
+                } catch (e: Exception) { }
+            }
+        } catch (e: Exception) { }
+        return json(JSONObject().put("points", pts))
     }
 
     // ---------- multi-device ----------
@@ -1467,6 +1527,79 @@ async function send(){
 
     // ---------- task manager ----------
 
+    // プロセス毎CPU%計算用の前回値（pid -> (jiffies, 時刻ms)）
+    private val prevProcCpu = HashMap<Int, Pair<Long, Long>>()
+
+    /** /proc/pid/stat から utime+stime(jiffies) を取得 */
+    private fun procJiffies(pid: Int): Long? {
+        return try {
+            val s = File("/proc/$pid/stat").readText()
+            val rparen = s.lastIndexOf(')')
+            if (rparen < 0) return null
+            val f = s.substring(rparen + 2).split(" ")
+            // f[11]=utime(14), f[12]=stime(15)（statの3列目から数えて）
+            (f.getOrNull(11)?.toLongOrNull() ?: 0L) +
+                (f.getOrNull(12)?.toLongOrNull() ?: 0L)
+        } catch (e: Exception) { null }
+    }
+
+    /** 前回呼び出しからのCPU%（1コア=100%基準）を返す */
+    private fun procCpuPct(pid: Int): Double {
+        val j = procJiffies(pid) ?: return -1.0
+        val now = System.currentTimeMillis()
+        val prev = synchronized(prevProcCpu) { prevProcCpu[pid] }
+        synchronized(prevProcCpu) { prevProcCpu[pid] = j to now }
+        if (prev == null || now <= prev.second) return -1.0
+        val dj = j - prev.first
+        val dt = (now - prev.second) / 1000.0
+        if (dj < 0 || dt <= 0) return 0.0
+        return dj / (dt * 100.0) * 100.0  // CLK_TCK=100想定
+    }
+
+    /** プロセス詳細（stat/status/cmdline） */
+    private fun apiProcDetail(session: IHTTPSession): Response {
+        val pid = param(session, "pid").toIntOrNull()
+            ?: return jsonError(Status.BAD_REQUEST, "pid required")
+        if (pid == android.os.Process.myPid()) {
+            // 自プロセスも許可（詳細表示のみ）
+        }
+        return try {
+            val j = JSONObject().put("pid", pid)
+            try {
+                val st = File("/proc/$pid/stat").readText()
+                val rparen = st.lastIndexOf(')')
+                if (rparen >= 0) {
+                    val name = st.substring(st.indexOf('(') + 1, rparen)
+                    val f = st.substring(rparen + 2).split(" ")
+                    j.put("name", name)
+                        .put("state", f.getOrNull(0) ?: "?")
+                        .put("ppid", f.getOrNull(1)?.toIntOrNull() ?: -1)
+                        .put("threads", f.getOrNull(17)?.toIntOrNull() ?: -1)
+                        .put("cpuJiffies", procJiffies(pid) ?: -1)
+                }
+            } catch (e: Exception) { }
+            try {
+                File("/proc/$pid/status").readLines().forEach { l ->
+                    val k = l.substringBefore(':').trim()
+                    val v = l.substringAfter(':', "").trim()
+                    when (k) {
+                        "VmSize" -> j.put("vmSize", v)
+                        "VmRSS" -> j.put("vmRss", v)
+                        "State" -> if (!j.has("state")) j.put("state", v)
+                    }
+                }
+            } catch (e: Exception) { }
+            try {
+                val cmd = File("/proc/$pid/cmdline").readBytes()
+                    .toString(Charsets.UTF_8).replace("\u0000", " ").trim()
+                if (cmd.isNotEmpty()) j.put("cmdline", cmd)
+            } catch (e: Exception) { }
+            json(j)
+        } catch (e: Exception) {
+            jsonError(Status.NOT_FOUND, "process gone")
+        }
+    }
+
     private fun apiProcs(): Response {
         // suで全プロセス取得を試行（kernel threadはRSS=0で除外）
         try {
@@ -1490,7 +1623,10 @@ async function send(){
                 val sorted = (0 until arr.length()).map { arr.getJSONObject(it) }
                     .sortedByDescending { it.optLong("memKB") }
                 val res = JSONArray()
-                sorted.take(100).forEach { res.put(it) }
+                sorted.take(100).forEach {
+                    it.put("cpuPct", procCpuPct(it.optInt("pid")))
+                    res.put(it)
+                }
                 return json(JSONObject().put("procs", res).put("su", true))
             }
         } catch (e: Exception) { }
@@ -1514,7 +1650,10 @@ async function send(){
             val sorted = (0 until arr.length()).map { arr.getJSONObject(it) }
                 .sortedByDescending { it.optLong("memKB") }
             val out = JSONArray()
-            sorted.take(80).forEach { out.put(it) }
+            sorted.take(80).forEach {
+                it.put("cpuPct", procCpuPct(it.optInt("pid")))
+                out.put(it)
+            }
             json(JSONObject().put("procs", out).put("su", false))
         } catch (e: Exception) {
             jsonError(Status.INTERNAL_ERROR, e.message ?: "proc list failed")
@@ -2154,6 +2293,11 @@ async function send(){
         val idx = if (j.has("idx")) j.optInt("idx") else j.optInt("action", -2)
         if (key.isEmpty() || idx == -2) {
             return jsonError(Status.BAD_REQUEST, "key/action required")
+        }
+        if (j.has("text")) {
+            val ok = NotifStore.performText(key, idx, j.optString("text"))
+            return if (ok) json(JSONObject().put("ok", true))
+            else jsonError(Status.NOT_FOUND, "reply unavailable")
         }
         val ok = NotifStore.perform(key, idx)
         return if (ok) json(JSONObject().put("ok", true))

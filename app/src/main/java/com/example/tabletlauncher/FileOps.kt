@@ -135,6 +135,49 @@ object FileOps {
         return out
     }
 
+    private val TEXT_SEARCH_EXT = setOf(
+        "txt","md","json","xml","csv","log","html","htm","js","ts","css","kt","java",
+        "py","sh","yml","yaml","ini","cfg","toml","env","gitignore","sql","c","cpp","h")
+
+    /** テキストファイルの中身検索。マッチしたファイルとスニペットを返す */
+    fun searchContent(q: String, showHidden: Boolean, maxResults: Int = 30): List<Pair<Entry, String>> {
+        val needle = q.lowercase()
+        val out = mutableListOf<Pair<Entry, String>>()
+        var visited = 0
+        fun walk(dir: File, depth: Int) {
+            if (out.size >= maxResults || depth > 6 || visited > 20000) return
+            val files = dir.listFiles() ?: return
+            visited += files.size
+            for (f in files) {
+                if (out.size >= maxResults || visited > 20000) return
+                if (!showHidden && f.name.startsWith(".")) continue
+                if (f.isDirectory) { walk(f, depth + 1); continue }
+                val ext = f.extension.lowercase()
+                if (ext !in TEXT_SEARCH_EXT && !f.name.contains(".")) continue
+                if (f.length() < 32 || f.length() > 512 * 1024) continue
+                try {
+                    val head = f.inputStream().use { ins ->
+                        val buf = ByteArray(64 * 1024)
+                        val n = ins.read(buf)
+                        if (n <= 0) "" else String(buf, 0, n, Charsets.UTF_8)
+                    }
+                    val idx = head.lowercase().indexOf(needle)
+                    if (idx >= 0) {
+                        val snip = head.substring(maxOf(0, idx - 30),
+                            minOf(head.length, idx + needle.length + 60))
+                            .replace("\n", " ").replace("\r", " ")
+                        out.add(Entry(
+                            name = f.name, path = relOf(f), isDir = false,
+                            size = f.length(), mtime = f.lastModified(),
+                            apath = f.canonicalFile.path) to snip)
+                    }
+                } catch (e: Exception) { }
+            }
+        }
+        roots.forEach { walk(it, 0) }
+        return out
+    }
+
     fun mkdir(relDir: String, name: String): File {
         val dir = resolve(relDir)
         val f = File(dir, sanitize(name))

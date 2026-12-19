@@ -553,6 +553,13 @@
   </div>
   <div id="deskClock"><div class="dc-t" id="dcTime">--:--</div><div class="dc-d" id="dcDate"></div></div>
   <div id="deskWidgets"></div>
+  <div id="procDetail" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:300;align-items:center;justify-content:center" onclick="if(event.target===this)this.style.display='none'">
+    <div style="background:#fff;border-radius:10px;padding:16px;min-width:340px;max-width:520px;max-height:80vh;overflow:auto">
+      <div id="pdTitle" style="font-weight:600;margin-bottom:8px"></div>
+      <pre id="pdBody" style="font-size:12px;white-space:pre-wrap;font-family:monospace;margin:0 0 10px"></pre>
+      <button class="ghost" onclick="document.getElementById('procDetail').style.display='none'">閉じる</button>
+    </div>
+  </div>
 
   <!-- ファイルエクスプローラー -->
   <div class="win" id="winFiles" style="left:30px;top:30px;width:62%;height:74%">
@@ -723,7 +730,7 @@
         </div>
         <div style="flex:1;overflow:auto">
           <table style="width:100%">
-            <thead><tr><th>プロセス</th><th>PID</th><th>メモリ</th><th>重要度</th><th></th></tr></thead>
+            <thead><tr><th>プロセス</th><th>PID</th><th>CPU</th><th>メモリ</th><th>重要度</th><th></th></tr></thead>
             <tbody id="procList"></tbody>
           </table>
         </div>
@@ -1020,7 +1027,25 @@
           <textarea id="wMemoText" rows="4" placeholder="メモを入力..." style="width:100%;padding:4px;font-size:12px"
                     onchange="wSet('tbl_w_memo_text',this.value);renderWidgets()"></textarea>
         </div>
-        <div class="meta" style="margin-top:4px">このブラウザのデスクトップに表示されます</div>
+        <div class="meta" style="margin-top:8px;font-weight:600">表示設定</div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:4px;flex-wrap:wrap">
+          <label class="meta">サイズ
+            <select id="wScale" onchange="wSet('tbl_w_scale',this.value);renderWidgets()">
+              <option value="0.8">小</option><option value="1" selected>中</option>
+              <option value="1.25">大</option><option value="1.5">特大</option>
+            </select></label>
+          <label class="meta">透明度
+            <input id="wOpacity" type="range" min="40" max="100" value="82" style="width:90px"
+                   oninput="wSet('tbl_w_opacity',this.value);renderWidgets()"></label>
+        </div>
+        <div class="meta" style="margin-top:6px">2個目を追加:</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <label class="meta"><input type="checkbox" id="wWeather2Chk" onchange="wToggleX('tbl_w_weather2',this.checked)"> 天気</label>
+          <label class="meta"><input type="checkbox" id="wCal2Chk" onchange="wToggleX('tbl_w_cal2',this.checked)"> カレンダー</label>
+          <label class="meta"><input type="checkbox" id="wPhoto2Chk" onchange="wToggleX('tbl_w_photo2',this.checked)"> フォト</label>
+          <label class="meta"><input type="checkbox" id="wMemo2Chk" onchange="wToggleX('tbl_w_memo2',this.checked)"> メモ</label>
+        </div>
+        <div class="meta" style="margin-top:4px">このブラウザのデスクトップに表示されます。タイトルをドラッグで移動</div>
       </div>
       </div>
       <div class="set-page" data-page="account">
@@ -1314,7 +1339,7 @@
 </div>
 
 <div id="startMenu">
-  <div id="smSearch"><input id="smQ" type="text" placeholder="🔍 アプリや機能を検索..." oninput="smFilter()"></div>
+  <div id="smSearch"><input id="smQ" type="text" placeholder="🔍 アプリや機能を検索..." oninput="smFilter()"><label class="meta" style="display:flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="smContent"> 中身も検索</label></div>
   <div id="smRecentWrap" style="display:none">
     <div class="sm-sec">最近使った項目</div>
     <div id="smRecent"></div>
@@ -1357,6 +1382,13 @@
   </div>
   <div class="iv-body"><img id="ivImg" alt=""></div>
   <div id="ivEditBar" style="display:none;gap:6px;padding:6px;background:rgba(0,0,0,.75);align-items:center;flex-wrap:wrap">
+    <select id="ivTool" class="mini" style="padding:4px" onchange="ivTool=this.value">
+      <option value="pen">✏ ペン</option>
+      <option value="marker">🖍 マーカー</option>
+      <option value="text">T テキスト</option>
+      <option value="rect">▭ 矩形</option>
+      <option value="arrow">→ 矢印</option>
+    </select>
     <span class="meta" style="color:#ccc">色:</span>
     <button class="mini" style="background:#e53935" onclick="ivColor('#e53935')"></button>
     <button class="mini" style="background:#fff" onclick="ivColor('#ffffff')"></button>
@@ -1364,6 +1396,9 @@
     <button class="mini" style="background:#1e88e5" onclick="ivColor('#1e88e5')"></button>
     <button class="mini" onclick="ivUndo()">↩</button>
     <button class="mini" onclick="ivRotate()">⟳ 90°</button>
+    <select id="ivScale" class="mini" style="padding:4px" title="保存サイズ">
+      <option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option>
+    </select>
     <button class="mini" onclick="ivEditClear()">消去</button>
     <button class="mini" onclick="ivEditEnd(false)">キャンセル</button>
     <button class="mini" style="background:#2e7d32;color:#fff" onclick="ivEditEnd(true)">💾 保存</button>
@@ -1966,9 +2001,21 @@ function clearSel(){
 async function zipSelected(){
   const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
   if(!paths.length) return;
+  const dest = prompt(T("ZIPの保存先フォルダ（空欄=ブラウザにダウンロード）:"), "");
+  if(dest === null) return;
   const r = await api("/api/zipmulti", {method:"POST",
-    headers:{"Content-Type":"application/json"}, body:JSON.stringify({paths})});
-  if(!r.ok){ alert("ZIP作成に失敗しました"); return; }
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({paths, saveDir: dest.trim()})});
+  if(!r.ok){
+    const j = await r.json().catch(()=>({}));
+    alert(j.error || T("ZIP作成に失敗しました")); return;
+  }
+  if(dest.trim()){
+    const j = await r.json().catch(()=>({}));
+    alert(T("保存しました: ") + (j.path||""));
+    loadFiles(currentPath);
+    return;
+  }
   const blob = await r.blob();
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -2354,6 +2401,7 @@ document.addEventListener("keydown", e=>{
 /* ===== image viewer edit (rotate / annotate) ===== */
 let ivEditing = false, ivCanvas = null, ivCtx = null, ivBase = null;
 let ivColor_ = "#e53935", ivDrawing = false, ivUndoStack = [];
+let ivTool = "pen", ivStart = null;
 function ivEditStart(){
   const img = document.getElementById("ivImg");
   if(!img.complete || !img.naturalWidth){ alert(T("画像を読み込み中です")); return; }
@@ -2375,6 +2423,18 @@ function ivEditStart(){
   document.getElementById("ivEditBar").style.display = "flex";
   ivBindDraw();
 }
+function ivToolSel(v){ ivTool = v; }
+function ivStrokeStyle(){
+  ivCtx.strokeStyle = ivColor_;
+  ivCtx.lineCap = "round"; ivCtx.lineJoin = "round";
+  if(ivTool === "marker"){
+    ivCtx.globalAlpha = 0.4;
+    ivCtx.lineWidth = Math.max(10, ivCanvas.width/100);
+  }else{
+    ivCtx.globalAlpha = 1;
+    ivCtx.lineWidth = Math.max(3, ivCanvas.width/400);
+  }
+}
 function ivBindDraw(){
   const pos = e=>{
     const r = ivCanvas.getBoundingClientRect();
@@ -2385,16 +2445,54 @@ function ivBindDraw(){
   ivCanvas.onpointerdown = e=>{
     ivUndoPush();
     ivDrawing = true;
-    ivCtx.strokeStyle = ivColor_; ivCtx.lineWidth = Math.max(3, ivCanvas.width/400);
-    ivCtx.lineCap = "round"; ivCtx.lineJoin = "round";
-    const [x,y] = pos(e); ivCtx.beginPath(); ivCtx.moveTo(x,y);
+    ivStrokeStyle();
+    const [x,y] = pos(e);
+    ivStart = [x,y];
+    if(ivTool === "pen" || ivTool === "marker"){
+      ivCtx.beginPath(); ivCtx.moveTo(x,y);
+    }
     ivCanvas.setPointerCapture(e.pointerId);
   };
   ivCanvas.onpointermove = e=>{
     if(!ivDrawing) return;
-    const [x,y] = pos(e); ivCtx.lineTo(x,y); ivCtx.stroke();
+    const [x,y] = pos(e);
+    if(ivTool === "pen" || ivTool === "marker"){
+      ivCtx.lineTo(x,y); ivCtx.stroke();
+    }
   };
-  ivCanvas.onpointerup = ivCanvas.onpointercancel = ()=>{ ivDrawing = false; };
+  ivCanvas.onpointerup = e=>{
+    if(!ivDrawing) return;
+    ivDrawing = false;
+    const [x,y] = pos(e);
+    const [sx,sy] = ivStart || [x,y];
+    ivStrokeStyle();
+    if(ivTool === "text"){
+      const txt = prompt(T("テキストを入力:"));
+      if(txt){
+        ivCtx.font = `bold ${Math.max(16, ivCanvas.width/28)}px sans-serif`;
+        ivCtx.fillStyle = ivColor_;
+        ivCtx.fillText(txt, sx, sy);
+      }
+    }else if(ivTool === "rect"){
+      ivCtx.strokeRect(Math.min(sx,x), Math.min(sy,y), Math.abs(x-sx), Math.abs(y-sy));
+    }else if(ivTool === "arrow"){
+      const dx = x-sx, dy = y-sy;
+      const len = Math.hypot(dx,dy) || 1;
+      const ux = dx/len, uy = dy/len;
+      const head = Math.min(24, len*0.3);
+      ivCtx.beginPath();
+      ivCtx.moveTo(sx,sy); ivCtx.lineTo(x,y); ivCtx.stroke();
+      ivCtx.beginPath();
+      ivCtx.moveTo(x,y);
+      ivCtx.lineTo(x-ux*head-uy*head*0.5, y-uy*head+ux*head*0.5);
+      ivCtx.moveTo(x,y);
+      ivCtx.lineTo(x-ux*head+uy*head*0.5, y-uy*head-ux*head*0.5);
+      ivCtx.stroke();
+    }
+    ivCtx.globalAlpha = 1;
+    ivStart = null;
+  };
+  ivCanvas.onpointercancel = ()=>{ ivDrawing = false; ivStart = null; };
 }
 function ivUndoPush(){
   try{ ivUndoStack.push(ivCtx.getImageData(0,0,ivCanvas.width,ivCanvas.height));
@@ -2436,7 +2534,15 @@ async function ivEditEnd(save, silent){
   document.getElementById("ivEditBar").style.display = "none";
   if(save){
     try{
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+      const sc = parseFloat(document.getElementById("ivScale")?.value || "1");
+      let src = canvas;
+      if(sc < 1){
+        src = document.createElement("canvas");
+        src.width = Math.max(1, Math.round(canvas.width*sc));
+        src.height = Math.max(1, Math.round(canvas.height*sc));
+        src.getContext("2d").drawImage(canvas, 0, 0, src.width, src.height);
+      }
+      const dataUrl = src.toDataURL("image/jpeg", 0.92);
       const e = ivList[ivIdx];
       const r = await api("/api/image/edit", {method:"POST",
         headers:{"Content-Type":"application/json"},
@@ -2452,6 +2558,7 @@ async function ivEditEnd(save, silent){
   canvas.remove();
   img.style.display = "";
   ivCanvas = null; ivCtx = null; ivBase = null; ivUndoStack = [];
+  ivTool = "pen"; ivStart = null;
   if(!silent) showIv();
 }
 function closePreview(){
@@ -2691,11 +2798,30 @@ async function loadProcs(){
     tb.innerHTML = (j.procs || []).map(p=>{
       const mb = (p.memKB/1024).toFixed(0);
       const imp = p.imp >= 0 ? (IMP[p.imp] || p.imp) : "-";
-      return `<tr data-pid="${p.pid}"><td class="nm">${esc(p.name)}</td><td>${p.pid}</td><td>${mb} MB</td><td>${imp}</td>`+
-        `<td><button class="mini danger" onclick="killProc(${p.pid})">終了</button></td></tr>`;
-    }).join("") || `<tr><td colspan="5">プロセスなし</td></tr>`;
+      const cpu = p.cpuPct >= 0 ? p.cpuPct.toFixed(1)+"%" : "-";
+      return `<tr data-pid="${p.pid}"><td class="nm">${esc(p.name)}</td><td>${p.pid}</td><td>${cpu}</td><td>${mb} MB</td><td>${imp}</td>`+
+        `<td><button class="mini" onclick="procDetail(${p.pid})">詳細</button> `+
+        `<button class="mini danger" onclick="killProc(${p.pid})">終了</button></td></tr>`;
+    }).join("") || `<tr><td colspan="6">プロセスなし</td></tr>`;
   }catch(e){
-    tb.innerHTML = `<tr><td colspan="5">取得失敗: ${esc(e.message)}</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="6">取得失敗: ${esc(e.message)}</td></tr>`;
+  }
+}
+async function procDetail(pid){
+  const ov = document.getElementById("procDetail");
+  document.getElementById("pdTitle").textContent = "PID " + pid;
+  document.getElementById("pdBody").textContent = "読み込み中...";
+  ov.style.display = "flex";
+  try{
+    const j = await (await api("/api/proc?pid="+pid)).json();
+    document.getElementById("pdTitle").textContent =
+      (j.name||"?") + " (PID " + pid + ")";
+    document.getElementById("pdBody").textContent =
+      `状態: ${j.state||"-"}\nスレッド: ${j.threads??"-"}\n`+
+      `VmSize: ${j.vmSize||"-"}\nVmRSS: ${j.vmRss||"-"}\n`+
+      `PPID: ${j.ppid??"-"}\ncmdline: ${j.cmdline||"-"}`;
+  }catch(e){
+    document.getElementById("pdBody").textContent = "取得失敗: " + e.message;
   }
 }
 async function killProc(pid){
@@ -2841,7 +2967,15 @@ function wToggle(key,on){
 }
 function anyWidget(){ return widgetOn() || wGet("tbl_w_weather","0")==="1" ||
   wGet("tbl_w_cal","0")==="1" || wGet("tbl_w_photo","0")==="1" ||
-  wGet("tbl_w_memo","0")==="1"; }
+  wGet("tbl_w_memo","0")==="1" || wGet("tbl_w_weather2","0")==="1" ||
+  wGet("tbl_w_cal2","0")==="1" || wGet("tbl_w_photo2","0")==="1" ||
+  wGet("tbl_w_memo2","0")==="1"; }
+function wToggleX(key,on){ wSet(key, on?"1":"0"); renderWidgets(); }
+const W_TYPES = [
+  ["tbl_w_weather","weather","buildWeatherWidget"],
+  ["tbl_w_cal","cal","buildCalWidget"],
+  ["tbl_w_photo","photo","buildPhotoWidget"],
+  ["tbl_w_memo","memo","buildMemoWidget"]];
 let wHist = [];
 let photoIdx = 0, photoList = [], photoTimer = null;
 
@@ -2851,21 +2985,26 @@ async function renderWidgets(){
   if(!anyWidget()){ el.innerHTML=""; return; }
   el.innerHTML = "";
   if(widgetOn()) el.appendChild(await buildStatsWidget());
-  if(wGet("tbl_w_weather","0")==="1") el.appendChild(await buildWeatherWidget());
-  if(wGet("tbl_w_cal","0")==="1") el.appendChild(buildCalWidget());
-  if(wGet("tbl_w_photo","0")==="1") el.appendChild(await buildPhotoWidget());
-  if(wGet("tbl_w_memo","0")==="1") el.appendChild(buildMemoWidget());
+  for(const [flag,key,fn] of W_TYPES){
+    if(wGet(flag,"0")==="1") el.appendChild(await window[fn](key));
+    if(wGet(flag+"2","0")==="1") el.appendChild(await window[fn](key+"2"));
+  }
 }
 /* ウィジェット位置（ドラッグ移動・永続化） */
 const W_POS_KEY = "tbl_w_pos";
 function wPos(){ try{ return JSON.parse(localStorage.getItem(W_POS_KEY)||"{}"); }catch(e){ return {}; } }
 function saveWPos(k,x,y){ const p=wPos(); p[k]={x,y}; wSet(W_POS_KEY,JSON.stringify(p)); }
-const W_DEFAULT_POS = {stats:{x:14,b:12}, weather:{x:14,b:190},
-  cal:{x:230,b:12}, photo:{x:230,b:210}, memo:{x:14,b:330}};
+const W_DEFAULT_POS = {stats:{x:14,b:12}, weather:{x:14,b:190}, weather2:{x:200,b:190},
+  cal:{x:230,b:12}, cal2:{x:14,b:12}, photo:{x:230,b:210}, photo2:{x:14,b:430},
+  memo:{x:14,b:330}, memo2:{x:250,b:330}};
 function mkWidget(key,title,html){
   const w = document.createElement("div");
   w.className = "widget"; w.dataset.w = key;
   w.innerHTML = `<div class="w-title">${title}</div>` + html;
+  const scale = parseFloat(wGet("tbl_w_scale","1")) || 1;
+  const op = (parseInt(wGet("tbl_w_opacity","82")) || 82) / 100;
+  if(scale !== 1) w.style.zoom = scale;
+  if(op < 1) w.style.opacity = op;
   const saved = wPos()[key], d = W_DEFAULT_POS[key] || {x:14,b:12};
   if(saved){ w.style.left = saved.x+"px"; w.style.top = saved.y+"px"; }
   else { w.style.left = d.x+"px"; w.style.bottom = d.b+"px"; }
@@ -2937,9 +3076,9 @@ const WMO = {0:["☀️","晴れ"],1:["🌤","晴れ時々曇"],2:["⛅","曇り
   61:["🌧","小雨"],63:["🌧","雨"],65:["🌧","大雨"],71:["🌨","小雪"],73:["🌨","雪"],
   75:["❄️","大雪"],80:["🌦","にわか雨"],81:["🌧","にわか雨"],82:["⛈","豪雨"],
   95:["⛈","雷雨"],96:["⛈","雷雨"],99:["⛈","雷雨"]};
-async function buildWeatherWidget(){
+async function buildWeatherWidget(key="weather"){
   const city = wGet("tbl_w_city","Tokyo");
-  const w = mkWidget("weather","🌤 "+city, `<div class="w-big">読込中…</div>`);
+  const w = mkWidget(key,"🌤 "+city, `<div class="w-big">読込中…</div>`);
   try{
     const g = await (await fetch(
       "https://geocoding-api.open-meteo.com/v1/search?name="+
@@ -2949,6 +3088,7 @@ async function buildWeatherWidget(){
     const f = await (await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}`+
       `&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m`+
+      `&hourly=temperature_2m,weather_code`+
       `&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`)).json();
     const cur = f.current||{}, day = (f.daily&&f.daily.time&&f.daily)||{};
     const ic = (WMO[cur.weather_code]||["🌡",""])[0];
@@ -2959,11 +3099,26 @@ async function buildWeatherWidget(){
       `<span style="font-size:12px;color:#78909c">${(WMO[cur.weather_code]||["",""])[1]}</span></div>`+
       `<div class="w-row"><span>最高/最低</span><span>${tmax!=null?Math.round(tmax):"-"}° / ${tmin!=null?Math.round(tmin):"-"}°</span></div>`+
       `<div class="w-row"><span>湿度/風速</span><span>${cur.relative_humidity_2m??"-"}% / ${cur.wind_speed_10m??"-"}km/h</span></div>`;
+    // 1時間毎予報（直近6時間）
+    const ht = f.hourly?.time||[], hc = f.hourly?.temperature_2m||[], hw = f.hourly?.weather_code||[];
+    if(ht.length){
+      const nowH = new Date().getHours();
+      let start = ht.findIndex(t=>{ const d=new Date(t); return d.getHours()===nowH && d.getDate()===new Date().getDate(); });
+      if(start<0) start = 0;
+      let rows = "";
+      for(let i=start;i<Math.min(start+6,ht.length);i++){
+        const d = new Date(ht[i]);
+        const ic2 = (WMO[hw[i]]||["🌡",""])[0];
+        rows += `<div class="w-row"><span>${String(d.getHours()).padStart(2,"0")}時</span>`+
+          `<span>${ic2} ${Math.round(hc[i]??0)}°</span></div>`;
+      }
+      w.innerHTML += `<div style="margin-top:4px;border-top:1px solid #e0e0e0;padding-top:3px">${rows}</div>`;
+    }
   }catch(e){ w.querySelector(".w-big").textContent = "取得失敗"; }
   return w;
 }
 /* カレンダー */
-function buildCalWidget(){
+function buildCalWidget(key="cal"){
   const now = new Date();
   const y = now.getFullYear(), m = now.getMonth();
   const first = new Date(y,m,1).getDay();
@@ -2976,13 +3131,13 @@ function buildCalWidget(){
     cells += `<span style="font-size:10px;padding:1px 0;${d===today?
       "background:#0067C0;color:#fff;border-radius:50%;font-weight:600":""}">${d}</span>`;
   }
-  return mkWidget("cal",`📅 ${y}年${m+1}月`,
+  return mkWidget(key,`📅 ${y}年${m+1}月`,
     `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center">${cells}</div>`);
 }
 /* フォトフレーム */
-async function buildPhotoWidget(){
+async function buildPhotoWidget(key="photo"){
   const dir = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
-  const w = mkWidget("photo","🖼 フォトフレーム", `<div class="w-big" style="font-size:13px">読込中…</div>`);
+  const w = mkWidget(key,"🖼 フォトフレーム", `<div class="w-big" style="font-size:13px">読込中…</div>`);
   try{
     const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
     photoList = (j.entries||[]).filter(e=>!e.dir && isImgExt(e.name));
@@ -3006,8 +3161,8 @@ async function buildPhotoWidget(){
   return w;
 }
 /* メモウィジェット */
-function buildMemoWidget(){
-  const w = mkWidget("memo","📝 メモ",
+function buildMemoWidget(key="memo"){
+  const w = mkWidget(key,"📝 メモ",
     `<textarea class="w-memo" rows="5" placeholder="${T("メモを入力...")}" `+
     `style="width:100%;border:none;background:transparent;resize:vertical;font-size:12px;outline:none">${esc(wGet("tbl_w_memo_text",""))}</textarea>`);
   const ta = w.querySelector(".w-memo");
@@ -3442,6 +3597,12 @@ function renderTbEdit(){
   document.getElementById("wPhotoPath").value = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
   document.getElementById("wWeatherOpt").style.display = wGet("tbl_w_weather","0")==="1"?"block":"none";
   document.getElementById("wPhotoOpt").style.display = wGet("tbl_w_photo","0")==="1"?"block":"none";
+  document.getElementById("wScale").value = wGet("tbl_w_scale","1");
+  document.getElementById("wOpacity").value = wGet("tbl_w_opacity","82");
+  document.getElementById("wWeather2Chk").checked = wGet("tbl_w_weather2","0")==="1";
+  document.getElementById("wCal2Chk").checked = wGet("tbl_w_cal2","0")==="1";
+  document.getElementById("wPhoto2Chk").checked = wGet("tbl_w_photo2","0")==="1";
+  document.getElementById("wMemo2Chk").checked = wGet("tbl_w_memo2","0")==="1";
   document.getElementById("tbCustomList").innerHTML = (l.custom||[]).map((c,i)=>
     `<tr><td>${esc(c.label)}</td><td class="meta" style="font-size:11px">${esc(c.url)}</td>`+
     `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delTbCustom(${i});return false">×</a></td></tr>`
@@ -3614,16 +3775,18 @@ async function smFileSearch(q){
     sec.style.display = "none"; box.innerHTML = ""; return;
   }
   const seq = ++smSearchSeq;
+  const contentMode = document.getElementById("smContent")?.checked ? "&content=1" : "";
   try{
-    const j = await (await api("/api/search?q="+encodeURIComponent(q))).json();
+    const j = await (await api("/api/search?q="+encodeURIComponent(q)+contentMode)).json();
     if(seq !== smSearchSeq) return;
-    const list = j.results || [];
+    const contentHits = j.content || [];
+    const list = (j.results || []).concat(contentHits);
     sec.style.display = list.length ? "" : "none";
     if(list.length) document.getElementById("smEmpty").style.display = "none";
     box.innerHTML = list.map((f,i)=>
       `<div class="sm-file" data-i="${i}" style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px">`+
       `<span style="font-size:16px">${f.dir?"📁":"📄"}</span>`+
-      `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span>`+
+      `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.snippet?`<span class="meta" style="color:#888">…${esc(f.snippet)}… </span>`:""}${esc(f.name)}</span>`+
       `<span class="meta" style="font-size:10px">${esc((f.apath||f.path||"").split("/").slice(0,-1).join("/"))}</span></div>`
     ).join("");
     box.querySelectorAll(".sm-file").forEach(el=>{
@@ -3978,6 +4141,10 @@ function renderNotif(){
         ((n.actions||[]).length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">`+
           (n.actions||[]).map((a,i)=>`<button class="mini" onclick="notifAction(${JSON.stringify(n.key)},${i})">${esc(a)}</button>`).join("")+
           `<button class="mini danger" onclick="notifAction(${JSON.stringify(n.key)},-1)">✕ 消去</button></div>` : "")+
+        ((n.replyable||[]).some(Boolean) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;align-items:center">`+
+          `<span class="meta" style="font-size:10px">${T("定型返信:")}</span>`+
+          nfTemplates().map(t=>`<button class="mini" style="font-size:10px" onclick="notifReply(${JSON.stringify(n.key)},${(n.replyable||[]).indexOf(true)},${JSON.stringify(t)})">${esc(t)}</button>`).join("")+
+          `<button class="mini" style="font-size:10px" onclick="editNotifTemplates()">✎</button></div>` : "")+
         `<div class="meta" style="font-size:10px">${esc(t)}</div></div>`;
     }).join("") || `<div class="meta">通知はまだありません</div>`;
 }
@@ -4010,6 +4177,30 @@ async function clearNotif(){
 }
 async function openNotifAccess(){
   await api("/api/notif/open", {method:"POST"});
+}
+const NF_TPL_KEY = "notifTemplates";
+function nfTemplates(){
+  try{
+    const v = JSON.parse(localStorage.getItem(NF_TPL_KEY)||"null");
+    if(Array.isArray(v) && v.length) return v;
+  }catch(e){}
+  return [T("了解です"),T("ありがとうございます"),T("確認します"),T("後で返信します")];
+}
+function editNotifTemplates(){
+  const cur = nfTemplates().join("\n");
+  const v = prompt(T("定型返信（1行に1つ）:"), cur);
+  if(v === null) return;
+  const arr = v.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,20);
+  try{ localStorage.setItem(NF_TPL_KEY, JSON.stringify(arr)); }catch(e){}
+  loadNotif();
+}
+async function notifReply(key, idx, text){
+  try{
+    await api("/api/notif/action", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({key:key, idx:idx, text:text})});
+  }catch(e){}
+  setTimeout(loadNotif, 600);
 }
 async function notifAction(key, idx){
   try{

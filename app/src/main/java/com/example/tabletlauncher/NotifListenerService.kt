@@ -65,10 +65,12 @@ object NotifStore {
         // アクションボタンを記録（タイトルのみJSONへ。実行はactionMap経由）
         val acts = n.actions
         val actTitles = JSONArray()
+        val replyable = JSONArray()
         if (acts != null) {
             synchronized(actionMap) { actionMap[key] = acts }
             acts.forEach { a ->
                 actTitles.put(a?.title?.toString() ?: "")
+                replyable.put(a?.remoteInputs?.isNotEmpty() == true)
             }
         }
         val j = JSONObject()
@@ -80,6 +82,7 @@ object NotifStore {
             .put("big", big)
             .put("ongoing", (n.flags and Notification.FLAG_ONGOING_EVENT) != 0)
             .put("actions", actTitles)
+            .put("replyable", replyable)
             .put("time", sbn.postTime)
         synchronized(recent) {
             recent.put(j)
@@ -117,6 +120,21 @@ object NotifStore {
         val a = acts.getOrNull(actionIdx) ?: return false
         return try {
             a.actionIntent?.send()
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** テキスト入力付きアクション（RemoteInput）に定型文を送信 */
+    fun performText(key: String, actionIdx: Int, text: String): Boolean {
+        val acts = synchronized(actionMap) { actionMap[key] } ?: return false
+        val a = acts.getOrNull(actionIdx) ?: return false
+        val ri = a.remoteInputs?.firstOrNull() ?: return false
+        return try {
+            val results = android.os.Bundle()
+            results.putCharSequence(ri.resultKey, text)
+            val intent = android.content.Intent()
+            android.app.RemoteInput.addResultsToIntent(arrayOf(ri), intent, results)
+            a.actionIntent?.send(appCtx, 0, intent) ?: return false
             true
         } catch (e: Exception) { false }
     }
