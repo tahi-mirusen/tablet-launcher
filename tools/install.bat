@@ -13,7 +13,7 @@ set "DEF_IP=192.168.2.100"
 set "DEF_PORT=5555"
 set "WORK=%LOCALAPPDATA%\SevTabOS"
 set "PT=%WORK%\platform-tools"
-set "APK=%WORK%\sevtabos.apk"
+set "APK=%TEMP%\sevtabos.apk"
 
 echo ============================================
 echo   SevTabOS Installer
@@ -69,7 +69,6 @@ echo   Connected: %DEV%
 echo.
 
 rem ---------- 4. APK ----------
-if not exist "%WORK%" mkdir "%WORK%"
 echo [4/5] Fetching APK...
 set "APK_URL="
 for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "(Invoke-RestMethod 'https://api.github.com/repos/tahi-mirusen/tablet-launcher/releases/latest').assets | Where-Object { $_.name -like 'sevtabos-*.apk' } | Select-Object -First 1 -ExpandProperty browser_download_url"`) do set "APK_URL=%%u"

@@ -11,7 +11,7 @@ DEF_IP="192.168.2.100"
 DEF_PORT="5555"
 WORK="$HOME/.local/share/sevtabos"
 PT="$WORK/platform-tools"
-APK="$WORK/sevtabos.apk"
+APK="${TMPDIR:-/tmp}/sevtabos.apk"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 err() { printf '\033[1;31m[ERROR]\033[0m %s\n' "$*" >&2; }
@@ -73,7 +73,6 @@ say "  接続しました: $DEV"
 echo
 
 # ---------- 4. APK ----------
-mkdir -p "$WORK"
 say "[4/5] APK を取得しています..."
 APK_URL=$(curl -fsSL "https://api.github.com/repos/tahi-mirusen/tablet-launcher/releases/latest" \
   | grep -o '"browser_download_url": *"[^"]*sevtabos-[^"]*\.apk"' \
