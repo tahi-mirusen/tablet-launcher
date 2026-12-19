@@ -459,6 +459,31 @@
   body.compact #termBar { gap:6px; }
   body.compact #appList .act, body.compact button.act { padding:4px 8px; font-size:11px; }
 
+  /* ===== explorer smartphone UI ===== */
+  body.compact .fe-nav { width:100%; display:flex; flex-direction:row; overflow-x:auto;
+    border-right:none; border-bottom:1px solid #e0e0e0; padding:4px 6px; gap:2px; }
+  body.compact .fe-nav-sec { display:none; }
+  body.compact .fe-nav-item { flex:none; padding:6px 10px; border-radius:14px; font-size:12px; }
+  body.compact .fe-cmd { gap:6px; padding:8px 8px 4px; }
+  body.compact .fe-cmd button { flex:1 1 30%; justify-content:center; padding:9px 4px;
+    font-size:11px; border-radius:8px; }
+  body.compact .fe-addr { margin:2px 8px 6px; font-size:11px; }
+  body.compact #selBar { flex-wrap:wrap; margin:0 8px 6px; }
+  body.compact #fileList th:nth-child(3), body.compact #fileList td:nth-child(3),
+  body.compact #fileList th:nth-child(4), body.compact #fileList td:nth-child(4),
+  body.compact #fileList th:nth-child(5) { display:none; }
+  body.compact #fileList td, body.compact #fileList th { padding:10px 4px; font-size:13px; }
+  body.compact #fileList td.dir { font-size:14px; }
+  body.compact #fileList td a { display:inline-block; padding:6px 8px; font-size:13px;
+    border-radius:6px; }
+  body.compact #fileList td a:hover { background:#eceff1; }
+  body.compact #tileView { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)) !important; gap:10px; }
+  body.compact .tile { padding:10px 6px 8px; }
+  body.compact .tile .t-img { height:84px; }
+  body.compact .tile .t-name { font-size:12px; }
+  body.compact #feListWrap { -webkit-overflow-scrolling:touch; }
+  body.compact #winFiles .fe-status { font-size:10px; }
+
   /* ===== iOS-style smartphone UI ===== */
   body.compact {
     font-family:-apple-system,"SF Pro Text","Hiragino Sans","Noto Sans JP",sans-serif;
@@ -1883,6 +1908,7 @@ function renderTiles(){
       else previewFile(e.path, e.name);
     };
     t.oncontextmenu = ev=>{ ev.preventDefault(); fileCtx(entries[idx], ev.clientX, ev.clientY); };
+    bindLongPress(t,(x,y)=>fileCtx(entries[idx],x,y));
     box.appendChild(t);
   });
   if(!entries.length) box.innerHTML = `<div class="meta" style="padding:20px">${T("項目がありません")}</div>`;
@@ -1923,6 +1949,7 @@ function renderFileRows(){
       ev.preventDefault();
       fileCtx(entries[idx], ev.clientX, ev.clientY);
     });
+    bindLongPress(tr,(x,y)=>fileCtx(entries[idx],x,y));
     tb.appendChild(tr);
   });
 }
@@ -1950,6 +1977,28 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") hideCtx(); });
 
 function copyPath(){
   if(curDirAbs) copyText(curDirAbs);
+}
+/* 長押しでコンテキストメニュー（スマホ/タッチ対応） */
+function bindLongPress(el, fn){
+  let timer=null, sx=0, sy=0, fired=false;
+  el.addEventListener("pointerdown", e=>{
+    if(e.pointerType==="mouse" && e.button!==0) return;
+    fired=false; sx=e.clientX; sy=e.clientY;
+    timer=setTimeout(()=>{
+      fired=true;
+      // 直後のclickを1回だけ握りつぶす
+      const block=ev=>{ ev.stopPropagation(); ev.preventDefault();
+        document.removeEventListener("click",block,true); };
+      document.addEventListener("click",block,true);
+      setTimeout(()=>document.removeEventListener("click",block,true),400);
+      fn(sx,sy);
+    },550);
+  });
+  const cancel=()=>{ if(timer){clearTimeout(timer);timer=null;} };
+  el.addEventListener("pointermove",e=>{
+    if(timer && (Math.abs(e.clientX-sx)>12||Math.abs(e.clientY-sy)>12)) cancel();
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,cancel));
 }
 async function renameFile(path, oldName){
   const n = prompt("新しい名前:", oldName);
@@ -5272,8 +5321,12 @@ function applyIconPos(){
 function applyCompact(){
   const m = localStorage.getItem("uiMode") || "auto";
   const small = innerWidth < 720 || innerHeight < 500;
-  document.body.classList.toggle("compact",
-    m === "mobile" || (m === "auto" && small));
+  const c = m === "mobile" || (m === "auto" && small);
+  document.body.classList.toggle("compact", c);
+  // スマホ表示で未設定ならエクスプローラーはタイル表示を既定に
+  if(c && !localStorage.getItem(FE_VIEW_KEY) && typeof feView !== "undefined" && feView === "details"){
+    feView = "tiles"; applyFeView();
+  }
 }
 function setUiMode(v){
   localStorage.setItem("uiMode", v);
