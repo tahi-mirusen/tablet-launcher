@@ -169,6 +169,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/seismo" && session.method == Method.GET -> apiSeismo()
             path == "api/image/convert" && session.method == Method.POST -> apiImageConvert(session)
             path == "api/devices" -> apiDevices(session)
+            path == "api/todo" -> apiTodo(session)
             path == "api/wallpaper" -> apiWallpaper(session)
             path == "api/delete" && session.method == Method.POST -> apiDelete(session)
             path == "api/rename" && session.method == Method.POST -> apiRename(session)
@@ -1337,6 +1338,74 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         return json(JSONObject().put("devices", out))
     }
 
+    // ---------- todo (multi-device sync) ----------
+
+    private val todoFile get() = java.io.File(ctx.filesDir, "todo.json")
+
+    private fun todoRead(): org.json.JSONArray {
+        return try { org.json.JSONArray(todoFile.readText()) }
+        catch (e: Exception) { org.json.JSONArray() }
+    }
+
+    private fun todoWrite(a: org.json.JSONArray) {
+        try { todoFile.writeText(a.toString()) } catch (e: Exception) { }
+    }
+
+    private fun apiTodo(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            return json(JSONObject().put("todos", todoRead()))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        when (j.optString("action")) {
+            "set" -> todoWrite(j.optJSONArray("todos") ?: org.json.JSONArray())
+            "sync" -> {
+                val merged = HashMap<String, JSONObject>()
+                fun addArr(a: org.json.JSONArray) {
+                    for (i in 0 until a.length()) {
+                        val t = a.optJSONObject(i) ?: continue
+                        val id = t.optString("id")
+                        if (id.isEmpty()) continue
+                        val cur = merged[id]
+                        if (cur == null || t.optLong("updated", 0) > cur.optLong("updated", 0))
+                            merged[id] = t
+                    }
+                }
+                addArr(todoRead())
+                try {
+                    val devs = org.json.JSONArray(Prefs.devicesJson(ctx))
+                    for (i in 0 until devs.length()) {
+                        val d = devs.optJSONObject(i) ?: continue
+                        val base = d.optString("url").trimEnd('/')
+                        try {
+                            val req = okhttp3.Request.Builder().url("$base/api/todo").get()
+                            val u = d.optString("user"); val p = d.optString("pass")
+                            if (u.isNotEmpty()) req.header("Authorization", "Basic " +
+                                android.util.Base64.encodeToString("$u:$p".toByteArray(),
+                                    android.util.Base64.NO_WRAP))
+                            okhttp3.OkHttpClient().newBuilder()
+                                .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+                                .readTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+                                .build()
+                                .newCall(req.build()).execute().use { resp ->
+                                    if (resp.isSuccessful && resp.body != null) {
+                                        val rj = JSONObject(resp.body!!.string())
+                                        addArr(rj.optJSONArray("todos") ?: org.json.JSONArray())
+                                    }
+                                }
+                        } catch (e: Exception) { }
+                    }
+                } catch (e: Exception) { }
+                val out = org.json.JSONArray()
+                merged.values.sortedByDescending { it.optLong("updated", 0) }
+                    .forEach { out.put(it) }
+                todoWrite(out)
+                return json(JSONObject().put("ok", true).put("todos", out))
+            }
+        }
+        return json(JSONObject().put("ok", true).put("todos", todoRead()))
+    }
+
     // ---------- wallpaper ----------
 
     private fun apiWallpaper(session: IHTTPSession): Response {
@@ -1476,6 +1545,7 @@ async function send(){
                 "http://${localIp()}:${port}/share?t=$sendToken&k=text&text=" +
                     URLEncoder.encode(t, "UTF-8")
             }
+            what == "custom" -> param(session, "data").take(1000).ifEmpty { " " }
             else -> "http://${localIp()}:${port}/"
         }
         return try {

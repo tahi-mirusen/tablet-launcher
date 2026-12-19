@@ -249,6 +249,8 @@ class ServerService : Service() {
                     true
                 }
                 "notifClear" -> { NotifStore.clear(); true }
+                "reboot" -> { su("reboot"); true }
+                "shutdown" -> { su("svc power shutdown"); true }
                 "emptyTrash" -> {
                     FileOps.roots.forEach { r ->
                         try { FileOps.emptyTrash(java.io.File(r, ".trash").path) }

@@ -15,6 +15,7 @@
   .hidden { display:none !important; }
   html, body { margin:0; height:100%; overflow:hidden; }
   body { font-family: sans-serif; }
+  :root { --acc:var(--acc); --accSoft:var(--accSoft); --accSoft2:#e3f0fb; }
 
   /* ===== dark theme ===== */
   body.dark { filter: invert(0.88) hue-rotate(180deg); }
@@ -59,7 +60,7 @@
   .dicon img.icon { width:46px; height:46px; filter:drop-shadow(1px 1px 2px rgba(0,0,0,.35)); }
   .dicon .lbl { font-size:12px; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.65); margin-top:3px;
                 overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .dicon:active .lbl { background:#0078D7; color:#fff; }
+  .dicon:active .lbl { background:var(--acc); color:#fff; }
   .dicon { touch-action:none; }
   .dicon.drag { transform:scale(1.12); opacity:.9;
     filter:drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
@@ -77,7 +78,7 @@
              width:auto !important; height:auto !important; }
   .titlebar {
     height:32px; flex:none; display:flex; align-items:center; gap:8px;
-    background:#0078D7; color:#fff; border-radius:5px 5px 0 0;
+    background:var(--acc); color:#fff; border-radius:5px 5px 0 0;
     padding:0 6px 0 10px; cursor:move; user-select:none;
   }
   .titlebar .t { flex:1; font-weight:600; font-size:13px; overflow:hidden;
@@ -174,7 +175,7 @@
   .sm-user { display:flex; align-items:center; gap:10px; min-width:0; }
   .sm-avatar {
     width:32px; height:32px; border-radius:50%; flex:none;
-    background:#0067C0; color:#fff; font-size:14px; font-weight:600;
+    background:var(--acc); color:#fff; font-size:14px; font-weight:600;
     display:flex; align-items:center; justify-content:center;
   }
   #smUserName { font-size:13px; color:#212121; font-weight:600;
@@ -199,7 +200,7 @@
     font-family:inherit;
   }
   .set-nav-btn:hover { background:#e5e5e5; }
-  .set-nav-btn.active { background:#cde4f7; color:#0067C0; font-weight:600; }
+  .set-nav-btn.active { background:var(--accSoft); color:var(--acc); font-weight:600; }
   .set-pages { flex:1; min-width:0; overflow-y:auto; }
   .set-page { display:none; }
   .set-page.active { display:block; }
@@ -226,7 +227,7 @@
 
   /* ===== shared controls ===== */
   button.act {
-    background:#0078D7; color:#fff; border:0; border-radius:3px;
+    background:var(--acc); color:#fff; border:0; border-radius:3px;
     padding:5px 12px; cursor:pointer; font-size:12px;
   }
   button.act:hover { background:#106ebe; }
@@ -241,7 +242,7 @@
     background:#fff; color:#212121; border:1px solid #90a4ae; border-radius:3px;
     font-family:inherit; font-size:13px; padding:6px 8px;
   }
-  input[type=checkbox] { accent-color:#0078D7; }
+  input[type=checkbox] { accent-color:var(--acc); }
 
   /* files window */
   #pathBar { font-family:monospace; color:#1565C0; font-size:12px; margin-bottom:8px; word-break:break-all; }
@@ -259,7 +260,7 @@
   .fe-nav-item { display:flex; align-items:center; gap:8px; padding:6px 10px;
     border-radius:6px; cursor:pointer; color:#1b1b1b; user-select:none; }
   .fe-nav-item:hover { background:#e8e8e8; }
-  .fe-nav-item.on { background:#cde4f7; color:#0067C0; font-weight:600; }
+  .fe-nav-item.on { background:var(--accSoft); color:var(--acc); font-weight:600; }
   .fe-nav-item .fe-ico { width:18px; text-align:center; flex:none; }
   .fe-main { flex:1; display:flex; flex-direction:column; min-width:0; }
   .fe-cmd { display:flex; gap:4px; padding:8px 10px 4px; flex-wrap:wrap; }
@@ -270,7 +271,7 @@
   .fe-addr { display:flex; align-items:center; gap:2px; margin:2px 10px 6px;
     background:#fff; border:1px solid #e0e0e0; border-radius:6px; padding:4px 8px;
     font-size:12px; overflow-x:auto; white-space:nowrap; }
-  .fe-crumb { padding:3px 8px; border-radius:4px; cursor:pointer; color:#0067C0; }
+  .fe-crumb { padding:3px 8px; border-radius:4px; cursor:pointer; color:var(--acc); }
   .fe-crumb:hover { background:#e5f1fb; }
   .fe-crumb-sep { color:#9e9e9e; }
   .fe-addr-copy { margin-left:auto; border:none; background:none; cursor:pointer;
@@ -291,7 +292,7 @@
   .tile { position:relative; border-radius:8px; padding:8px 6px 6px; text-align:center;
     cursor:pointer; user-select:none; border:1px solid transparent; }
   .tile:hover { background:#f0f7fd; border-color:#d6e8f7; }
-  .tile.sel { background:#cde4f7; border-color:#90caf9; }
+  .tile.sel { background:var(--accSoft); border-color:#90caf9; }
   .tile .t-img { width:100%; height:74px; object-fit:cover; border-radius:6px;
     background:#eceff1; display:flex; align-items:center; justify-content:center;
     font-size:34px; overflow:hidden; }
@@ -368,7 +369,7 @@
 
   /* upload progress */
   #upFillWrap { position:fixed; left:0; right:0; bottom:48px; height:6px; background:#eceff1; z-index:600; }
-  #upFill { height:100%; width:0%; background:#0078D7; transition:width .15s; }
+  #upFill { height:100%; width:0%; background:var(--acc); transition:width .15s; }
   #upLabel { position:fixed; left:10px; bottom:58px; background:#263238; color:#ffd54f;
              font-size:12px; padding:4px 10px; border-radius:4px; z-index:600; display:none;
              font-family:monospace; }
@@ -902,6 +903,8 @@
               <option value="collectorSample">メトリクスを記録</option>
               <option value="notifClear">通知履歴をクリア</option>
               <option value="emptyTrash">ゴミ箱を空にする</option>
+              <option value="reboot">再起動</option>
+              <option value="shutdown">シャットダウン</option>
             </select>
             <button class="ghost" onclick="addSchedJob()">＋ 追加</button>
           </div>
@@ -1043,8 +1046,17 @@
                     onchange="wSet('tbl_w_memo_text',this.value);renderWidgets()"></textarea>
         </div>
         <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wSeismoChk" onchange="wToggle('tbl_w_seismo',this.checked)"> 地震計（加速度センサー）</label>
+        <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wTimerChk" onchange="wToggle('tbl_w_timer',this.checked)"> タイマー/ストップウォッチ/ポモドーロ <select class="wcnt" data-t="timer" onchange="wSetCnt('timer',this.value)" style="padding:1px"></select>個</label>
+        <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wBoardChk" onchange="wToggle('tbl_w_board',this.checked)"> 手書きメモ/ホワイトボード <select class="wcnt" data-t="board" onchange="wSetCnt('board',this.value)" style="padding:1px"></select>個</label>
+        <div id="wBoardOpt" style="margin:4px 0 0 22px;display:none">
+          <input id="wBoardPath" type="text" placeholder="保存先フォルダ（例: /sdcard/DCIM）" style="width:100%;padding:4px" onchange="wSet('tbl_w_board_path',this.value)">
+        </div>
+        <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wAlertChk" onchange="wSet('tbl_w_alert',this.checked?'1':'0')"> 天気アラート通知（雨・猛暑など）</label>
         <div class="meta" style="margin-top:8px;font-weight:600">表示設定</div>
         <div style="display:flex;gap:10px;align-items:center;margin-top:4px;flex-wrap:wrap">
+          <label class="meta">アクセントカラー
+            <input id="accentColor" type="color" value="#0067C0" style="width:42px;height:26px;padding:0;border:none;background:none"
+                   oninput="applyAccent(this.value)"></label>
           <label class="meta">サイズ
             <select id="wScale" onchange="wSet('tbl_w_scale',this.value);renderWidgets()">
               <option value="0.8">小</option><option value="1" selected>中</option>
@@ -1055,6 +1067,10 @@
                    oninput="wSet('tbl_w_opacity',this.value);renderWidgets()"></label>
         </div>
         <div class="meta" style="margin-top:4px">個数は各ウィジェット右のプルダウンで0〜4個まで設定できます。タイトルをドラッグで移動</div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #90a4ae">
+          <button class="ghost" onclick="toggleDashboard()">🖥 ダッシュボードモード（kiosk表示）</button>
+          <div class="meta" style="margin-top:4px">時計・天気・地震・フォト・メモを全画面表示。ESCまたはボタンで解除</div>
+        </div>
       </div>
       </div>
       <div class="set-page" data-page="account">
@@ -1318,6 +1334,88 @@
                onchange="try{localStorage.setItem('nfHidePkg',this.value)}catch(e){};renderNotif()">
       </div>
       <div id="nfList" style="flex:1;overflow-y:auto;font-size:12px"></div>
+    </div>
+  </div>
+
+  <div class="win" id="winMusic" style="left:260px;top:90px;width:480px;height:420px">
+    <div class="titlebar" style="background:#00678C;color:#fff"><span class="t"><img class="tic" src="icons/browser.svg" alt="">音楽プレイヤー</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winMusic')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winMusic')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="muDir" type="text" placeholder="音楽フォルダ（例: /sdcard/Music）" style="flex:1;padding:4px;font-size:12px">
+        <button class="ghost" onclick="muLoad()">読込</button>
+      </div>
+      <div id="muList" style="flex:1;overflow-y:auto;font-size:12px;border:1px solid #e0e0e0;border-radius:6px"></div>
+      <div style="margin-top:8px">
+        <div id="muNow" class="meta" style="margin-bottom:4px">—</div>
+        <audio id="muAudio" controls style="width:100%"></audio>
+        <div style="display:flex;gap:6px;margin-top:6px;align-items:center">
+          <button class="ghost" onclick="muPrev()">⏮</button>
+          <button class="ghost" onclick="document.getElementById('muAudio').paused?document.getElementById('muAudio').play():document.getElementById('muAudio').pause()">⏯</button>
+          <button class="ghost" onclick="muNext()">⏭</button>
+          <label class="meta"><input type="checkbox" id="muShuffle" onchange="muShuffle=this.checked"> シャッフル</label>
+          <label class="meta"><input type="checkbox" id="muLoop" checked> 連続再生</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="win" id="winQr" style="left:300px;top:110px;width:420px;height:480px">
+    <div class="titlebar" style="background:#5E35B1;color:#fff"><span class="t"><img class="tic" src="icons/qr.svg" alt="">QRコードツール</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winQr')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winQr')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px">
+      <div style="display:flex;gap:4px;margin-bottom:8px">
+        <button class="ghost qr-tab on" data-t="gen" onclick="qrTab('gen')">生成</button>
+        <button class="ghost qr-tab" data-t="scan" onclick="qrTab('scan')">読み取り</button>
+        <button class="ghost qr-tab" data-t="wifi" onclick="qrTab('wifi')">Wi-Fi</button>
+      </div>
+      <div id="qrGen">
+        <textarea id="qrText" rows="3" placeholder="QRにするテキスト/URL" style="width:100%;padding:6px;font-size:13px"></textarea>
+        <div style="text-align:center;margin:10px 0"><img id="qrImg" style="width:220px;height:220px;border:1px solid #e0e0e0;border-radius:8px" alt="QR"></div>
+        <button class="ghost" onclick="qrMake()">生成</button>
+        <button class="ghost" onclick="qrDl()">PNG保存</button>
+      </div>
+      <div id="qrScan" style="display:none">
+        <div style="text-align:center"><video id="qrVideo" playsinline style="width:100%;max-height:260px;background:#000;border-radius:8px"></video></div>
+        <div id="qrScanResult" class="meta" style="margin-top:8px;word-break:break-all"></div>
+        <button class="ghost" onclick="qrScanStop()">停止</button>
+      </div>
+      <div id="qrWifi" style="display:none">
+        <input id="wfSsid" placeholder="SSID" style="width:100%;padding:5px;margin-bottom:6px">
+        <input id="wfPass" placeholder="パスワード" type="password" style="width:100%;padding:5px;margin-bottom:6px">
+        <select id="wfEnc" style="width:100%;padding:5px;margin-bottom:8px"><option>WPA</option><option>WEP</option><option value="nopass">暗号化なし</option></select>
+        <button class="ghost" onclick="qrWifiMake()">Wi-Fi QRを生成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="win" id="winTodo" style="left:280px;top:100px;width:440px;height:460px">
+    <div class="titlebar" style="background:#2E7D32;color:#fff"><span class="t"><img class="tic" src="icons/memo.svg" alt="">ToDo（マルチデバイス同期）</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winTodo')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winTodo')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="todoIn" type="text" placeholder="やることを入力…" style="flex:1;padding:5px" onkeydown="if(event.key==='Enter')todoAdd()">
+        <button class="ghost" onclick="todoAdd()">追加</button>
+        <button class="ghost" onclick="todoSync()">⇅ 同期</button>
+      </div>
+      <div id="todoList" style="flex:1;overflow-y:auto;font-size:13px"></div>
+    </div>
+  </div>
+
+  <div class="win" id="winDl" style="left:250px;top:120px;width:520px;height:440px">
+    <div class="titlebar" style="background:#455A64;color:#fff"><span class="t"><img class="tic" src="icons/file.svg" alt="">ダウンロード/受信</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winDl')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winDl')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+        <span class="meta">フォルダ:</span>
+        <input id="dlDir" type="text" style="flex:1;padding:4px;font-size:12px">
+        <button class="ghost" onclick="dlLoad()">更新</button>
+      </div>
+      <div id="dlList" style="flex:1;overflow-y:auto;font-size:12px"></div>
     </div>
   </div>
 </div>
@@ -3034,9 +3132,9 @@ function wToggle(key,on){
   renderWidgets();
 }
 /* ウィジェット個数（0-4）。flag=tbl_w_<name>, 個数=tbl_wcnt_<name> */
-const W_NAMES = ["weather","cal","photo","memo","seismo"];
+const W_NAMES = ["weather","cal","photo","memo","seismo","timer","board"];
 const W_FLAG = {weather:"tbl_w_weather",cal:"tbl_w_cal",photo:"tbl_w_photo",
-  memo:"tbl_w_memo",seismo:"tbl_w_seismo"};
+  memo:"tbl_w_memo",seismo:"tbl_w_seismo",timer:"tbl_w_timer",board:"tbl_w_board"};
 function wCount(name){
   const c = parseInt(wGet("tbl_wcnt_"+name,"-1"));
   if(c >= 0) return Math.min(4, Math.max(0, c));
@@ -3051,6 +3149,7 @@ function wSetCnt(name, n){
   if(name==="weather") document.getElementById("wWeatherOpt").style.display = n>0?"block":"none";
   if(name==="photo") document.getElementById("wPhotoOpt").style.display = n>0?"block":"none";
   if(name==="memo") document.getElementById("wMemoOpt").style.display = n>0?"block":"none";
+  if(name==="board") document.getElementById("wBoardOpt").style.display = n>0?"block":"none";
   renderWidgets();
 }
 function wSyncCnt(name, n){
@@ -3063,7 +3162,9 @@ const W_TYPES = [
   ["cal","buildCalWidget"],
   ["photo","buildPhotoWidget"],
   ["memo","buildMemoWidget"],
-  ["seismo","buildSeismoWidget"]];
+  ["seismo","buildSeismoWidget"],
+  ["timer","buildTimerWidget"],
+  ["board","buildBoardWidget"]];
 let wHist = [];
 let photoIdx = 0, photoList = [], photoTimer = null;
 
@@ -3087,7 +3188,8 @@ function wPos(){ try{ return JSON.parse(localStorage.getItem(W_POS_KEY)||"{}"); 
 function saveWPos(k,x,y){ const p=wPos(); p[k]={x,y}; wSet(W_POS_KEY,JSON.stringify(p)); }
 const W_DEFAULT_POS = {stats:{x:14,b:12}, weather:{x:14,b:190}, weather2:{x:200,b:190},
   cal:{x:230,b:12}, cal2:{x:14,b:12}, photo:{x:230,b:210}, photo2:{x:14,b:430},
-  memo:{x:14,b:330}, memo2:{x:250,b:330}};
+  memo:{x:14,b:330}, memo2:{x:250,b:330},
+  timer:{x:14,b:520}, timer2:{x:220,b:520}, board:{x:330,b:330}, board2:{x:460,b:330}};
 function mkWidget(key,title,html){
   const w = document.createElement("div");
   w.className = "widget"; w.dataset.w = key;
@@ -3182,6 +3284,7 @@ async function buildWeatherWidget(key="weather"){
       `&hourly=temperature_2m,weather_code`+
       `&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`)).json();
     const cur = f.current||{}, day = (f.daily&&f.daily.time&&f.daily)||{};
+    try{ weatherAlertCheck(cur, loc.name||city); }catch(e){}
     const ic = (WMO[cur.weather_code]||["🌡",""])[0];
     const tmax = day.temperature_2m_max?.[0], tmin = day.temperature_2m_min?.[0];
     w.innerHTML =
@@ -3220,7 +3323,7 @@ function buildCalWidget(key="cal"){
   for(let i=0;i<first;i++) cells += "<span></span>";
   for(let d=1;d<=days;d++){
     cells += `<span style="font-size:10px;padding:1px 0;${d===today?
-      "background:#0067C0;color:#fff;border-radius:50%;font-weight:600":""}">${d}</span>`;
+      "background:var(--acc);color:#fff;border-radius:50%;font-weight:600":""}">${d}</span>`;
   }
   return mkWidget(key,`📅 ${y}年${m+1}月`,
     `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center">${cells}</div>`);
@@ -3481,7 +3584,7 @@ async function loadUsers(){
       `<td style="font-size:11px">${u.google
         ? `<span title="${esc(u.google)}">🔗 ${esc(u.google)}</span> `+
           `<a href="#" style="color:#e53935" onclick="ungoogleUser('${esc(u.name)}');return false">${T("連携解除")}</a>`
-        : (G_ENABLED ? `<a href="#" style="color:#0067C0" onclick="googleLinkUser('${esc(u.name)}');return false">${T("Google連携")}</a>` : "")}`+
+        : (G_ENABLED ? `<a href="#" style="color:var(--acc)" onclick="googleLinkUser('${esc(u.name)}');return false">${T("Google連携")}</a>` : "")}`+
       `</td>`+
       `<td style="width:30px">${u.name===ME?"":`<a href="#" style="color:#e53935" onclick="delUser('${esc(u.name)}');return false">×</a>`}</td></tr>`
     ).join("") || `<tr><td class="meta">ユーザーがいません</td></tr>`;
@@ -3726,6 +3829,13 @@ function renderTbEdit(){
   document.getElementById("wCalChk").checked = wCount("cal")>0;
   document.getElementById("wPhotoChk").checked = wCount("photo")>0;
   document.getElementById("wMemoChk").checked = wCount("memo")>0;
+  document.getElementById("wTimerChk").checked = wCount("timer")>0;
+  document.getElementById("wBoardChk").checked = wCount("board")>0;
+  document.getElementById("wBoardPath").value = wGet("tbl_w_board_path","");
+  document.getElementById("wBoardOpt").style.display = wCount("board")>0?"block":"none";
+  document.getElementById("wAlertChk").checked = wGet("tbl_w_alert","0")==="1";
+  const ac = localStorage.getItem("tbl_accent");
+  if(ac){ const ai=document.getElementById("accentColor"); if(ai) ai.value=ac; }
   document.getElementById("wMemoText").value = wGet("tbl_w_memo_text","");
   document.getElementById("wMemoOpt").style.display = wGet("tbl_w_memo","0")==="1"?"block":"none";
   document.getElementById("idleSel").value = wGet("tbl_idle_min","0");
@@ -3806,6 +3916,11 @@ const SM_ITEMS = [
   ["vnc","VNC","openVnc()"],
   ["qr","QRコード","showQr()"],
   ["qr","QR送信","showQr('send')"],
+  ["music","音楽","openWin('winMusic');muLoad()"],
+  ["qr","QRツール","openWin('winQr');qrMake()"],
+  ["memo","ToDo","openWin('winTodo');todoLoad()"],
+  ["file","ダウンロード","openWin('winDl');dlLoad()"],
+  ["settings","ダッシュボード","toggleDashboard()"],
   ["quake","地震監視","openQuake()"],
   ["about","SevTabOSについて","openAbout()"],
 ];
@@ -3971,7 +4086,8 @@ applyTheme();
 /* ===== schedule power ===== */
 let SCHED_JOBS = [];
 const JOB_NAMES = {collectorUpload:"収集データを送信", collectorSample:"メトリクスを記録",
-  notifClear:"通知履歴をクリア", emptyTrash:"ゴミ箱を空にする"};
+  notifClear:"通知履歴をクリア", emptyTrash:"ゴミ箱を空にする",
+  reboot:"再起動", shutdown:"シャットダウン"};
 const EVERY_NAMES = {day:"毎日", hour:"毎時", week:"毎週"};
 const DOW_NAMES = ["日","月","火","水","木","金","土"];
 function renderSchedJobs(){
@@ -5131,13 +5247,47 @@ if(_openParam){
 </script>
 <div id="ctxMenu"></div>
 <div id="toasts"></div>
+<!-- ダッシュボードモード（kiosk） -->
+<div id="dashboard" class="hidden" style="position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;background:linear-gradient(160deg,#0a1f4d,#0d5496);color:#fff;font-family:'Segoe UI','Yu Gothic UI',sans-serif">
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:18px 26px">
+    <div id="dbClock" style="font-size:44px;font-weight:300;letter-spacing:1px">--:--</div>
+    <div style="text-align:right">
+      <div id="dbDate" style="font-size:15px;opacity:.85"></div>
+      <div id="dbWeather" style="font-size:14px;margin-top:4px">読込中…</div>
+    </div>
+    <button class="ghost" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)" onclick="toggleDashboard()">✕ 終了</button>
+  </div>
+  <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 26px 26px;min-height:0">
+    <div style="display:flex;flex-direction:column;gap:18px;min-height:0">
+      <div style="flex:1;background:rgba(255,255,255,.10);border-radius:16px;padding:18px;display:flex;flex-direction:column;min-height:0">
+        <div style="font-size:14px;opacity:.8;margin-bottom:8px">🖼 フォトフレーム</div>
+        <img id="dbPhoto" style="flex:1;width:100%;object-fit:cover;border-radius:10px;min-height:0" alt="">
+      </div>
+      <div style="background:rgba(255,255,255,.10);border-radius:16px;padding:18px">
+        <div style="font-size:14px;opacity:.8;margin-bottom:6px">📈 地震計</div>
+        <canvas id="dbSeismo" style="width:100%;height:70px"></canvas>
+        <div id="dbGal" style="font-size:13px;margin-top:4px"></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:18px;min-height:0">
+      <div style="flex:1;background:rgba(255,255,255,.10);border-radius:16px;padding:18px;display:flex;flex-direction:column;min-height:0">
+        <div style="font-size:14px;opacity:.8;margin-bottom:8px">📝 メモ</div>
+        <textarea id="dbMemo" style="flex:1;width:100%;background:transparent;border:none;color:#fff;font-size:18px;resize:none;outline:none;font-family:inherit" placeholder="メモを入力..."></textarea>
+      </div>
+      <div style="background:rgba(255,255,255,.10);border-radius:16px;padding:18px">
+        <div style="font-size:14px;opacity:.8;margin-bottom:6px">🌊 最新の地震情報</div>
+        <div id="dbQuake" style="font-size:14px">取得中…</div>
+      </div>
+    </div>
+  </div>
+</div>
 <!-- Google連携コード入力オーバーレイ -->
 <div id="gOverlay" class="hidden" style="position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(10,17,40,.72)">
   <div style="width:100%;max-width:420px;background:#fff;border-radius:12px;padding:32px 36px;box-shadow:0 16px 48px rgba(0,0,0,.3);text-align:center">
     <div style="font-size:20px;font-weight:600;color:#1b1b1b;margin-bottom:6px" data-i18n="Googleアカウント連携">Googleアカウント連携</div>
     <div class="meta" style="margin-bottom:10px" data-i18n="別の端末で google.com/device を開き、下のコードを入力してください。">別の端末で google.com/device を開き、下のコードを入力してください。</div>
-    <div id="gCode" style="font-size:32px;font-weight:700;letter-spacing:4px;color:#0067C0;padding:12px 0;font-family:Consolas,monospace"></div>
-    <div style="margin-bottom:8px"><a id="gUrl" href="#" target="_blank" rel="noopener" style="color:#0067C0;font-size:14px">google.com/device</a></div>
+    <div id="gCode" style="font-size:32px;font-weight:700;letter-spacing:4px;color:var(--acc);padding:12px 0;font-family:Consolas,monospace"></div>
+    <div style="margin-bottom:8px"><a id="gUrl" href="#" target="_blank" rel="noopener" style="color:var(--acc);font-size:14px">google.com/device</a></div>
     <div class="meta" id="gStatus"></div>
     <button class="ghost" style="margin-top:14px" onclick="googleLinkCancel()" data-i18n="キャンセル">キャンセル</button>
   </div>
@@ -5146,6 +5296,357 @@ if(_openParam){
 // PWA Service Worker（HTTPS/localhostのみ有効。HTTPのLAN IPではブラウザが登録を拒否する）
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("/sw.js").catch(()=>{});
+}
+</script>
+<script>
+/* ===== accent color ===== */
+function applyAccent(c){
+  if(!c) return;
+  try{ localStorage.setItem("tbl_accent", c); }catch(e){}
+  document.documentElement.style.setProperty("--acc", c);
+  document.documentElement.style.setProperty("--accSoft",
+    "color-mix(in srgb,"+c+" 20%,#fff)");
+}
+(function(){
+  try{
+    const c = localStorage.getItem("tbl_accent");
+    if(c) applyAccent(c);
+    const el = document.getElementById("accentColor");
+    if(el && c) el.value = c;
+  }catch(e){}
+})();
+
+/* ===== timer / stopwatch / pomodoro widget ===== */
+function buildTimerWidget(key="timer"){
+  const w = mkWidget(key,"⏱ "+T("タイマー"),
+    `<div style="display:flex;gap:3px;margin-bottom:4px">`+
+    `<button class="ghost tm-tab" data-m="timer" style="flex:1;padding:2px;font-size:10px">タイマー</button>`+
+    `<button class="ghost tm-tab" data-m="stop" style="flex:1;padding:2px;font-size:10px">SW</button>`+
+    `<button class="ghost tm-tab" data-m="pomo" style="flex:1;padding:2px;font-size:10px">🍅</button></div>`+
+    `<div class="tm-disp" style="font-size:20px;text-align:center;font-variant-numeric:tabular-nums">00:00</div>`+
+    `<div class="tm-sub meta" style="text-align:center;font-size:10px"></div>`+
+    `<div style="display:flex;gap:4px;margin-top:4px;justify-content:center">`+
+    `<input class="tm-min" type="number" min="1" value="5" style="width:44px;padding:2px;font-size:11px">分`+
+    `<button class="ghost tm-go" style="padding:2px 10px;font-size:11px">▶</button>`+
+    `<button class="ghost tm-rst" style="padding:2px 10px;font-size:11px">↺</button></div>`);
+  let mode="timer", remain=0, elapsed=0, running=false, iv=null;
+  const disp=w.querySelector(".tm-disp"), sub=w.querySelector(".tm-sub"),
+        minIn=w.querySelector(".tm-min"), go=w.querySelector(".tm-go");
+  function fmt(s){ s=Math.max(0,Math.floor(s)); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
+  function paint(){
+    if(mode==="timer") disp.textContent=fmt(remain);
+    else if(mode==="stop") disp.textContent=fmt(elapsed);
+    else disp.textContent=fmt(remain);
+    if(mode==="pomo"){
+      const total = remain>0? (25*60 - (25*60-remain)) : 25*60;
+      const done = 25*60 - remain;
+      sub.textContent = "🍅 "+Math.floor(done/60)+":"+String(Math.floor(done%60)).padStart(2,"0")+" / 25:00";
+    } else sub.textContent = running?"実行中":"";
+    minIn.style.display = (mode==="timer"&&!running)?"":"none";
+  }
+  function tick(){
+    if(mode==="timer"||mode==="pomo"){
+      remain--;
+      if(remain<=0){ remain=0; stop(); try{toast("⏱ "+T("タイマー"),mode==="pomo"?"ポモドーロ終了！5分休憩です":"時間です!");}catch(e){} }
+    } else elapsed++;
+    paint();
+  }
+  function start(){ if(running)return; running=true; iv=setInterval(tick,1000); paint(); }
+  function stop(){ running=false; clearInterval(iv); paint(); }
+  function reset(){ stop(); remain = mode==="timer"? parseInt(minIn.value||5)*60 : (mode==="pomo"?25*60:0); elapsed=0; paint(); }
+  go.onclick=()=> running?stop():start();
+  w.querySelector(".tm-rst").onclick=reset;
+  w.querySelectorAll(".tm-tab").forEach(b=>{
+    b.onclick=()=>{
+      mode=b.dataset.m; stop();
+      remain = mode==="timer"? parseInt(minIn.value||5)*60 : (mode==="pomo"?25*60:0);
+      elapsed=0; paint();
+      w.querySelectorAll(".tm-tab").forEach(x=>x.style.fontWeight=x===b?"700":"400");
+    };
+  });
+  reset();
+  return w;
+}
+
+/* ===== whiteboard / hand-drawing widget ===== */
+function buildBoardWidget(key="board"){
+  const w = mkWidget(key,"✏ "+T("手書きメモ"),
+    `<canvas class="bd-cv" width="360" height="180" style="width:100%;height:110px;background:#fff;border-radius:6px;touch-action:none;cursor:crosshair"></canvas>`+
+    `<div style="display:flex;gap:4px;margin-top:4px;justify-content:center">`+
+    `<input class="bd-color" type="color" value="#111111" style="width:30px;height:22px;padding:0;border:none">`+
+    `<button class="ghost bd-clr" style="padding:1px 8px;font-size:10px">消去</button>`+
+    `<button class="ghost bd-save" style="padding:1px 8px;font-size:10px">💾 保存</button></div>`);
+  const cv=w.querySelector(".bd-cv"), ctx=cv.getContext("2d");
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.lineCap="round"; ctx.lineJoin="round"; ctx.lineWidth=3;
+  let drawing=false;
+  function pos(e){ const r=cv.getBoundingClientRect();
+    return [ (e.clientX-r.left)*cv.width/r.width, (e.clientY-r.top)*cv.height/r.height ]; }
+  cv.addEventListener("pointerdown",e=>{ drawing=true; const [x,y]=pos(e); ctx.beginPath(); ctx.moveTo(x,y); cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove",e=>{ if(!drawing)return; const [x,y]=pos(e);
+    ctx.strokeStyle=w.querySelector(".bd-color").value; ctx.lineTo(x,y); ctx.stroke(); });
+  ["pointerup","pointercancel"].forEach(ev=>cv.addEventListener(ev,()=>drawing=false));
+  w.querySelector(".bd-clr").onclick=()=>{ ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height); };
+  w.querySelector(".bd-save").onclick=async ()=>{
+    try{
+      const dir = wGet("tbl_w_board_path","") || (await (await api("/api/files?path=")).json()).path || "";
+      const name = "board_"+new Date().toISOString().replace(/[:.]/g,"-")+".png";
+      const blob = await new Promise(r=>cv.toBlob(r,"image/png"));
+      const fd = new FormData(); fd.append("file",blob,name);
+      const res = await api("/api/upload?path="+encodeURIComponent(dir)+"&filename="+encodeURIComponent(name),{method:"POST",body:fd});
+      const j = await res.json();
+      toast(T("保存"), j.ok? name+" → "+dir : "保存失敗");
+    }catch(e){ toast(T("エラー"), "保存できませんでした"); }
+  };
+  return w;
+}
+
+/* ===== weather alert ===== */
+const ALERT_DONE_KEY = "tbl_w_alert_done";
+function weatherAlertCheck(cur, city){
+  if(wGet("tbl_w_alert","0")!=="1") return;
+  const today = new Date().toDateString();
+  if(wGet(ALERT_DONE_KEY,"")===today) return;
+  const code = cur.weather_code||0, t = cur.temperature_2m||0;
+  let msg = "";
+  if([51,53,55,61,63,65,66,67,80,81,82,95,96,99].includes(code)) msg = "雨・雷の予報です。傘をご用意ください";
+  else if(t>=35) msg = "猛暑注意（"+Math.round(t)+"°C）";
+  else if(t<=0) msg = "氷点下の寒さ（"+Math.round(t)+"°C）";
+  if(msg){ wSet(ALERT_DONE_KEY,today); try{ toast("🌤 "+T("天気アラート"), city+": "+msg); }catch(e){} }
+}
+
+/* ===== music player ===== */
+const MU_EXTS = ["mp3","wav","ogg","m4a","flac","aac","opus","wma"];
+let muList=[], muIdx=-1;
+async function muLoad(){
+  const dir = document.getElementById("muDir").value.trim();
+  const box = document.getElementById("muList");
+  if(!dir){ box.innerHTML='<div class="meta" style="padding:10px">フォルダを指定してください</div>'; return; }
+  box.innerHTML='<div class="meta" style="padding:10px">読込中…</div>';
+  try{
+    const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
+    muList = (j.entries||[]).filter(e=>!e.dir && MU_EXTS.includes((e.name.split(".").pop()||"").toLowerCase()));
+    box.innerHTML = muList.map((e,i)=>
+      `<div class="mu-row" data-i="${i}" style="padding:5px 8px;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between">`+
+      `<span>🎵 ${esc(e.name)}</span><span class="meta">${fmtSize(e.size)}</span></div>`).join("")
+      || '<div class="meta" style="padding:10px">音楽ファイルなし</div>';
+    box.querySelectorAll(".mu-row").forEach(r=>r.onclick=()=>muPlay(+r.dataset.i));
+  }catch(e){ box.innerHTML='<div class="meta" style="padding:10px">フォルダを開けません</div>'; }
+}
+function muPlay(i){
+  if(i<0||i>=muList.length) return;
+  muIdx = i;
+  const a = document.getElementById("muAudio");
+  a.src = "/api/file?path="+encodeURIComponent(muList[i].path)+"&inline=1";
+  a.play().catch(()=>{});
+  document.getElementById("muNow").textContent = "🎵 "+muList[i].name;
+  document.querySelectorAll(".mu-row").forEach((r,j)=>r.style.background = j===i?"var(--accSoft)":"");
+}
+function muNext(){
+  if(!muList.length) return;
+  if(document.getElementById("muShuffle").checked) muPlay(Math.floor(Math.random()*muList.length));
+  else muPlay((muIdx+1)%muList.length);
+}
+function muPrev(){ if(muList.length) muPlay((muIdx-1+muList.length)%muList.length); }
+(function(){
+  const a = document.getElementById("muAudio");
+  if(a){
+    a.addEventListener("ended",()=>{
+      if(document.getElementById("muLoop").checked) muNext();
+    });
+    a.addEventListener("error",()=>{ document.getElementById("muNow").textContent="再生できません（形式非対応の可能性）"; });
+  }
+})();
+
+/* ===== QR tool ===== */
+function qrTab(t){
+  document.querySelectorAll(".qr-tab").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  document.getElementById("qrGen").style.display = t==="gen"?"":"none";
+  document.getElementById("qrScan").style.display = t==="scan"?"":"none";
+  document.getElementById("qrWifi").style.display = t==="wifi"?"":"none";
+  if(t==="scan") qrScanStart(); else qrScanStop();
+}
+function qrMake(){
+  const t = document.getElementById("qrText").value;
+  document.getElementById("qrImg").src = "/api/qrcode.png?what=custom&data="+encodeURIComponent(t||" ");
+}
+function qrDl(){
+  const a = document.createElement("a");
+  a.href = document.getElementById("qrImg").src; a.download = "qrcode.png"; a.click();
+}
+function qrWifiMake(){
+  const s=document.getElementById("wfSsid").value, p=document.getElementById("wfPass").value,
+        e=document.getElementById("wfEnc").value;
+  const t = e==="nopass" ? "WIFI:T:nopass;S:"+s+";;" : "WIFI:T:"+e+";S:"+s+";P:"+p+";;";
+  document.getElementById("qrText").value = t;
+  qrTab("gen"); qrMake();
+}
+let qrStream=null;
+async function qrScanStart(){
+  const v = document.getElementById("qrVideo"), out = document.getElementById("qrScanResult");
+  out.textContent = "カメラ起動中…";
+  try{
+    qrStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    v.srcObject = qrStream; await v.play();
+    if(!("BarcodeDetector" in window)){ out.textContent="このブラウザはQR読み取り非対応です（Chrome推奨）"; return; }
+    const det = new BarcodeDetector({formats:["qr_code"]});
+    out.textContent = "QRコードをかざしてください…";
+    const loop = async ()=>{
+      if(!qrStream) return;
+      try{
+        const codes = await det.detect(v);
+        if(codes.length){
+          const txt = codes[0].rawValue;
+          out.innerHTML = "検出: <b>"+esc(txt)+"</b> "+
+            `<button class="ghost" style="padding:1px 8px;font-size:11px" onclick="navigator.clipboard.writeText('${txt.replace(/'/g,"\\'")}')">コピー</button>`;
+          qrScanStop(); return;
+        }
+      }catch(e){}
+      setTimeout(loop, 400);
+    };
+    loop();
+  }catch(e){ out.textContent = "カメラを起動できません: "+e.message; }
+}
+function qrScanStop(){
+  if(qrStream){ qrStream.getTracks().forEach(t=>t.stop()); qrStream=null; }
+  const v = document.getElementById("qrVideo"); if(v) v.srcObject=null;
+}
+
+/* ===== todo ===== */
+let TODO = [];
+async function todoLoad(){
+  try{ const j = await (await api("/api/todo")).json(); TODO = j.todos||[]; }catch(e){ TODO=[]; }
+  todoRender();
+}
+function todoRender(){
+  const box = document.getElementById("todoList");
+  box.innerHTML = TODO.map(t=>
+    `<div style="display:flex;gap:8px;align-items:center;padding:5px 4px;border-bottom:1px solid #f0f0f0">`+
+    `<input type="checkbox" ${t.done?"checked":""} onchange="todoToggle('${t.id}',this.checked)">`+
+    `<span style="flex:1;${t.done?"text-decoration:line-through;color:#999":""}">${esc(t.text)}</span>`+
+    `<button class="mini danger" onclick="todoDel('${t.id}')">×</button></div>`).join("")
+    || '<div class="meta" style="padding:10px">タスクなし</div>';
+}
+async function todoSave(){
+  await api("/api/todo",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"set",todos:TODO})});
+}
+async function todoAdd(){
+  const inp = document.getElementById("todoIn");
+  const t = inp.value.trim(); if(!t) return;
+  TODO.unshift({id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    text:t, done:false, updated:Date.now()});
+  inp.value=""; todoRender(); todoSave();
+}
+async function todoToggle(id,done){
+  const t = TODO.find(x=>x.id===id); if(t){ t.done=done; t.updated=Date.now(); }
+  todoRender(); todoSave();
+}
+async function todoDel(id){
+  TODO = TODO.filter(x=>x.id!==id); todoRender(); todoSave();
+}
+async function todoSync(){
+  try{
+    const j = await (await api("/api/todo",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:"sync"})})).json();
+    TODO = j.todos||[]; todoRender();
+    toast(T("同期"), TODO.length+"件");
+  }catch(e){ toast(T("エラー"),"同期失敗"); }
+}
+
+/* ===== download manager ===== */
+async function dlLoad(){
+  const dir = document.getElementById("dlDir").value.trim();
+  const box = document.getElementById("dlList");
+  if(!dir){ box.innerHTML='<div class="meta" style="padding:10px">フォルダを指定してください</div>'; return; }
+  try{
+    const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
+    const files = (j.entries||[]).filter(e=>!e.dir)
+      .sort((a,b)=>(b.mtime||0)-(a.mtime||0)).slice(0,100);
+    box.innerHTML = files.map(e=>
+      `<div style="display:flex;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid #f0f0f0">`+
+      `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 ${esc(e.name)}</span>`+
+      `<span class="meta">${fmtSize(e.size)} ${fmtTime(e.mtime)}</span>`+
+      `<a class="mini" href="/api/file?path=${encodeURIComponent(e.path)}" download>DL</a>`+
+      `<button class="mini danger" onclick="dlDel('${e.path.replace(/'/g,"\\'")}')">×</button></div>`).join("")
+      || '<div class="meta" style="padding:10px">ファイルなし</div>';
+  }catch(e){ box.innerHTML='<div class="meta" style="padding:10px">フォルダを開けません</div>'; }
+}
+async function dlDel(path){
+  if(!confirm("削除しますか？")) return;
+  await api("/api/delete?path="+encodeURIComponent(path),{method:"POST"});
+  dlLoad();
+}
+
+/* ===== dashboard mode ===== */
+let dbTimer=null, dbPhotoList=[], dbPhotoIdx=0;
+function toggleDashboard(){
+  const d = document.getElementById("dashboard");
+  const on = d.classList.contains("hidden");
+  d.classList.toggle("hidden",!on);
+  if(on){ dbStart(); } else { dbStop(); }
+}
+function dbStart(){
+  dbStop();
+  const tick = ()=>{
+    const n = new Date();
+    document.getElementById("dbClock").textContent =
+      String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");
+    document.getElementById("dbDate").textContent = n.toLocaleDateString("ja-JP",
+      {year:"numeric",month:"long",day:"numeric",weekday:"long"});
+  };
+  tick(); dbTimer = setInterval(tick, 1000);
+  dbWeather(); dbPhoto(); dbQuake(); dbMemo();
+  setInterval(()=>{ if(!document.getElementById("dashboard").classList.contains("hidden")) dbPhoto(); }, 30000);
+  setInterval(()=>{ if(!document.getElementById("dashboard").classList.contains("hidden")) dbQuake(); }, 60000);
+  document.addEventListener("keydown", dbEsc);
+}
+function dbStop(){
+  clearInterval(dbTimer); dbTimer=null;
+  document.removeEventListener("keydown", dbEsc);
+}
+function dbEsc(e){ if(e.key==="Escape") toggleDashboard(); }
+async function dbWeather(){
+  try{
+    const city = wGet("tbl_w_city","Tokyo");
+    const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(city)+"&count=1&language=ja")).json();
+    const loc = g.results&&g.results[0]; if(!loc) return;
+    const f = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,weather_code&timezone=auto`)).json();
+    const c=f.current||{}; const ic=(WMO[c.weather_code]||["🌡",""])[0];
+    document.getElementById("dbWeather").textContent = ic+" "+Math.round(c.temperature_2m??0)+"°C "+(WMO[c.weather_code]||["",""])[1];
+    weatherAlertCheck(c, loc.name||city);
+  }catch(e){}
+}
+async function dbPhoto(){
+  try{
+    const dir = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
+    const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
+    const imgs = (j.entries||[]).filter(e=>!e.dir && isImgExt(e.name));
+    if(!imgs.length) return;
+    if(dbPhotoIdx>=imgs.length) dbPhotoIdx=0;
+    const el = document.getElementById("dbPhoto");
+    el.src = "/api/file?path="+encodeURIComponent(imgs[dbPhotoIdx].path)+"&inline=1";
+    dbPhotoIdx++;
+  }catch(e){}
+}
+async function dbQuake(){
+  try{
+    const j = await (await api("/api/quake")).json();
+    const el = document.getElementById("dbQuake");
+    const list = j.recent||[];
+    if(!list.length){
+      const last = j.last;
+      el.textContent = last && last.anm ? `${last.anm}（震度${last.maxi||"?"}）` : "最新情報なし";
+      return;
+    }
+    const q = list[list.length-1];
+    el.innerHTML = `${esc(q.anm||"?")}　M${esc(q.mag||"-")}　震度${esc(q.maxi||"-")}　${esc(q.at||"")}`;
+  }catch(e){ document.getElementById("dbQuake").textContent="取得失敗"; }
+}
+function dbMemo(){
+  const ta = document.getElementById("dbMemo");
+  ta.value = wGet("tbl_w_memo_text","");
+  ta.oninput = ()=>{ wSet("tbl_w_memo_text", ta.value); };
 }
 </script>
 </body>
