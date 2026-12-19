@@ -429,6 +429,29 @@ object FileOps {
         return n
     }
 
+    /** 複数ファイル/フォルダを別フォルダへコピー。同名は連番を付ける */
+    fun copy(paths: List<String>, destRel: String): Int {
+        val dest = resolve(destRel)
+        if (!dest.isDirectory) throw IllegalArgumentException("destination is not a directory")
+        var n = 0
+        for (p in paths) {
+            val f = resolve(p)
+            if (f == dest.canonicalFile) continue
+            var target = File(dest, f.name)
+            var i = 1
+            while (target.exists()) {
+                val base = f.nameWithoutExtension
+                val ext = f.extension
+                target = File(dest, if (ext.isEmpty()) "${base}_$i" else "${base}_$i.$ext")
+                i++
+            }
+            if (f.isDirectory) f.copyRecursively(target, overwrite = false)
+            else f.copyTo(target, overwrite = false)
+            n++
+        }
+        return n
+    }
+
     private fun sanitize(name: String): String {
         val n = name.trim().replace(Regex("[/\\\\]"), "_")
         if (n.isEmpty() || n == "." || n == "..") throw IllegalArgumentException("invalid name")

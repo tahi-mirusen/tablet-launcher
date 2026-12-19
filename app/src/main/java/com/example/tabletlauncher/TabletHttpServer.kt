@@ -639,7 +639,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         val paths = j.optJSONArray("paths") ?: return jsonError(Status.BAD_REQUEST, "no paths")
         val to = j.optString("to")
         val list = (0 until paths.length()).map { paths.getString(it) }
-        val n = FileOps.move(list, to)
+        val n = if (j.optBoolean("copy")) FileOps.copy(list, to)
+                else FileOps.move(list, to)
         return json(JSONObject().put("ok", true).put("moved", n))
     }
 

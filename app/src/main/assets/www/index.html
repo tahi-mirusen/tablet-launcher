@@ -582,6 +582,9 @@
           <button onclick="document.getElementById('upFile').click()"><span class="fe-ico">⬆</span>アップロード</button>
           <button onclick="loadFiles(currentPath)"><span class="fe-ico">🔄</span>更新</button>
           <button onclick="selAllToggle()"><span class="fe-ico">☑</span>すべて選択</button>
+          <button onclick="fcCopyBtn(false)"><span class="fe-ico">📄</span>コピー</button>
+          <button onclick="fcCopyBtn(true)"><span class="fe-ico">✂</span>切り取り</button>
+          <button id="fcPasteBtn" onclick="fcPaste()" disabled><span class="fe-ico">📋</span>貼り付け</button>
           <button onclick="openMyFolder()"><span class="fe-ico">👤</span>自分のフォルダー</button>
           <button id="feViewBtn" onclick="toggleFeView()"><span class="fe-ico">▦</span>タイル表示</button>
         </div>
@@ -1964,6 +1967,9 @@ function fileCtx(e, x, y){
     items.push({label:"ダウンロード", fn:()=>{ location.href="/api/file?path="+encodeURIComponent(p); }});
   }
   items.push("-",
+    {label:"コピー", fn:()=>fcCopyOne(p,false)},
+    {label:"切り取り", fn:()=>fcCopyOne(p,true)},
+    "-",
     {label:"名前の変更", fn:()=>renameFile(p,name)},
     {label:"パスをコピー", fn:()=>{ if(navigator.clipboard) navigator.clipboard.writeText(e.apath||p); }},
     "-",
@@ -2293,6 +2299,53 @@ async function emptyTrash(){
   await api("/api/trash/empty?path="+encodeURIComponent(".trash"),{method:"POST"});
   loadFiles(currentPath);
 }
+/* ===== file clipboard (copy/cut/paste) ===== */
+let fcClip = {paths:[], cut:false};
+function fcUpdBtn(){
+  const b = document.getElementById("fcPasteBtn");
+  if(b) b.disabled = !fcClip.paths.length;
+}
+function fcCopyPaths(paths, cut){
+  if(!paths || !paths.length) return;
+  fcClip = {paths: paths.slice(), cut: !!cut};
+  fcUpdBtn();
+  try{ toast(T("コピー"), (cut?T("切り取り")+": ":T("コピー")+": ")+paths.length+T("件")); }catch(e){}
+}
+function fcCopyBtn(cut){
+  const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
+  if(!paths.length){ alert(T("項目を選択してください")); return; }
+  fcCopyPaths(paths, cut);
+}
+function fcCopyOne(path, cut){ fcCopyPaths([path], cut); }
+async function fcPaste(){
+  if(!fcClip.paths.length) return;
+  const to = currentPath || "";
+  if(!to){ alert(T("移動先フォルダを開いてください")); return; }
+  // コピー元と同じフォルダへの貼り付けはスキップ警告
+  const r = await api("/api/move",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({paths:fcClip.paths, to:to, copy:!fcClip.cut})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("貼り付けに失敗しました")); return; }
+  if(fcClip.cut) fcClip = {paths:[], cut:false};
+  fcUpdBtn();
+  clearSel(); loadFiles(currentPath);
+}
+/* Ctrl+C/X/V キー操作（エクスプローラー表示中かつ入力中でない時） */
+document.addEventListener("keydown", e=>{
+  const w = document.getElementById("winFiles");
+  if(!w || !w.classList.contains("open")) return;
+  if(e.ctrlKey && !e.altKey && !e.shiftKey && ["c","x","v"].includes(e.key.toLowerCase())){
+    const tag = (document.activeElement&&document.activeElement.tagName)||"";
+    if(["INPUT","TEXTAREA","SELECT"].includes(tag)) return;
+    if(e.key.toLowerCase()==="v"){ e.preventDefault(); fcPaste(); }
+    else{
+      const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
+      if(paths.length){ e.preventDefault(); fcCopyPaths(paths, e.key.toLowerCase()==="x"); }
+    }
+  }
+});
+
 async function moveSelected(){
   const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
   if(!paths.length) return;
