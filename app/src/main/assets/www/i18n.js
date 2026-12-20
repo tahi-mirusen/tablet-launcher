@@ -1121,6 +1121,10 @@ const STR = {
 "不正な番号です":["Invalid number","编号无效","잘못된 번호입니다","Неверный номер"],
 "送信先フォルダ（例: /sdcard/DCIM）":["Destination folder (e.g. /sdcard/DCIM)","目标文件夹（例：/sdcard/DCIM）","대상 폴더(예: /sdcard/DCIM)","Целевая папка (напр. /sdcard/DCIM)"],
 "件送信":[" sent"," 已发送","개 전송됨"," отправлено"],
+"EEW音声読み上げ: 確認中...":["EEW voice: checking...","EEW语音：检查中...","EEW 음성: 확인 중...","EEW-озвучка: проверка..."],
+"EEW音声読み上げ: 無効（海外）":["EEW voice: disabled (overseas)","EEW语音：无效（海外）","EEW 음성: 비활성(해외)","EEW-озвучка: отключено (за рубежом)"],
+"EEW音声読み上げ: ON（タップでOFF）":["EEW voice: ON (tap for OFF)","EEW语音：ON（点击关闭）","EEW 음성: ON(탭하여 끄기)","EEW-озвучка: ВКЛ (нажмите для выкл.)"],
+"EEW音声読み上げ: OFF（タップでON）":["EEW voice: OFF (tap for ON)","EEW语音：OFF（点击开启）","EEW 음성: OFF(탭하여 켜기)","EEW-озвучка: ВЫКЛ (нажмите для вкл.)"],
 
 };
 

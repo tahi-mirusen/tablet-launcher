@@ -10,6 +10,7 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -102,24 +103,84 @@ object Quake {
         }
     }
 
-    /** EEW areas が設定地域に合致するか。未設定(空)なら全国対象 */
-    fun eewRegionMatch(ctx: Context, areas: JSONArray): Boolean {
+    /** EEW areas のうち設定地域に合致するエリア一覧を返す。未設定(空)なら全国対象 */
+    fun eewMatchedAreas(ctx: Context, areas: JSONArray): List<JSONObject> {
         val regs = Prefs.quakeEewRegions(ctx)
             .split(',', '、', ' ', '\n', '\t')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-        if (regs.isEmpty()) return true
+        val out = mutableListOf<JSONObject>()
+        if (regs.isEmpty()) {
+            for (i in 0 until areas.length()) {
+                areas.optJSONObject(i)?.let { out.add(it) }
+            }
+            return out
+        }
         for (i in 0 until areas.length()) {
             val a = areas.optJSONObject(i) ?: continue
             val names = listOfNotNull(
                 a.optString("pref").ifEmpty { null },
                 a.optString("name").ifEmpty { null }
             )
-            for (n in names) for (r in regs) {
-                if (n.contains(r)) return true
+            var hit = false
+            for (n in names) {
+                for (r in regs) {
+                    if (n.contains(r)) { hit = true; break }
+                }
+                if (hit) break
             }
+            if (hit) out.add(a)
         }
-        return false
+        return out
+    }
+
+    /** EEW areas が設定地域に合致するか。未設定(空)なら全国対象 */
+    fun eewRegionMatch(ctx: Context, areas: JSONArray): Boolean {
+        return eewMatchedAreas(ctx, areas).isNotEmpty()
+    }
+
+    /** 対象地域のエリア名（最大3件）とその中の最大scaleToを返す。対象なしならnull */
+    fun eewMatchInfo(ctx: Context, areas: JSONArray): Pair<String, Double>? {
+        val matched = eewMatchedAreas(ctx, areas)
+        if (matched.isEmpty()) return null
+        var maxTo = -1.0
+        val names = LinkedHashSet<String>()
+        for (a in matched) {
+            maxTo = maxOf(maxTo, a.optDouble("scaleTo", -1.0))
+            val n = a.optString("pref").ifEmpty { a.optString("name") }
+            if (n.isNotEmpty()) names.add(n)
+        }
+        val label = names.take(3).joinToString(I18n.t(ctx, "、")) +
+            if (names.size > 3) I18n.t(ctx, " ほか") else ""
+        return label to maxTo
+    }
+
+    // --- EEW 音声読み上げ (TTS) ---
+    private var tts: TextToSpeech? = null
+    private var ttsPending: String? = null
+
+    /** EEW内容を音声で読み上げる。Prefs.quakeEewVoice がOFFなら何もしない */
+    fun eewSpeak(ctx: Context, text: String) {
+        if (!Prefs.quakeEewVoice(ctx)) return
+        val app = ctx.applicationContext
+        Handler(Looper.getMainLooper()).post {
+            try {
+                if (tts == null) {
+                    ttsPending = text
+                    tts = TextToSpeech(app) { status ->
+                        if (status == TextToSpeech.SUCCESS) {
+                            tts?.setSpeechRate(1.0f)
+                            ttsPending?.let {
+                                tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "eew")
+                            }
+                            ttsPending = null
+                        }
+                    }
+                } else {
+                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "eew")
+                }
+            } catch (e: Exception) { }
+        }
     }
 
     /** EEW警報音を鳴らす（アラーム音量・約20秒ループ）。連続発表時は鳴り直し */

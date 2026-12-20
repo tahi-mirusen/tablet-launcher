@@ -160,8 +160,16 @@ object P2P {
         val eewText = "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  " +
             I18n.tf(ctx, "最大予測{0}", shindo)
         Quake.eewNotify(ctx, eewTitle, eewText)
-        if (Prefs.quakeEewSound(ctx) && Quake.eewRegionMatch(ctx, areas)) {
-            Quake.eewAlarm(ctx)
+        val match = Quake.eewMatchInfo(ctx, areas)
+        if (match != null) {
+            val (regionLabel, mMax) = match
+            if (Prefs.quakeEewSound(ctx)) Quake.eewAlarm(ctx)
+            if (Prefs.quakeEewVoice(ctx) && mMax >= 0) {
+                val sh = I18n.scaleWord(ctx, scaleText(mMax))
+                Quake.eewSpeak(ctx,
+                    I18n.tf(ctx, "緊急地震速報。{0}で最大震度{1}の強い揺れが予想されます。",
+                        regionLabel, sh))
+            }
         }
     }
 

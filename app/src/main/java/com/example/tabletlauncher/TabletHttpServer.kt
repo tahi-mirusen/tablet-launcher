@@ -2305,6 +2305,7 @@ async function send(){
             val j = JSONObject()
                 .put("enabled", Prefs.quakeEnabled(ctx))
                 .put("eewSound", Prefs.quakeEewSound(ctx))
+                .put("eewVoice", Prefs.quakeEewVoice(ctx))
                 .put("eewRegions", Prefs.quakeEewRegions(ctx))
                 .put("region", Prefs.region(ctx))
                 .put("ws", P2P.connected)
@@ -2330,6 +2331,9 @@ async function send(){
         if (j.has("eewRegions")) {
             Prefs.setQuakeEewRegions(ctx, j.optString("eewRegions"))
         }
+        if (j.has("eewVoice")) {
+            Prefs.setQuakeEewVoice(ctx, j.optBoolean("eewVoice", true))
+        }
         if (j.has("region")) {
             Prefs.setRegion(ctx, j.optString("region"))
         }
@@ -2340,13 +2344,15 @@ async function send(){
             Prefs.setQuakeAutoBackup(ctx, j.optBoolean("autoBackup", false))
         }
         // 居住地域が日本以外の場合はEEWを強制OFF
-        if (Prefs.region(ctx) != "JP" && j.optBoolean("eewSound", false)) {
-            Prefs.setQuakeEewSound(ctx, false)
+        if (Prefs.region(ctx) != "JP") {
+            if (j.optBoolean("eewSound", false)) Prefs.setQuakeEewSound(ctx, false)
+            if (j.optBoolean("eewVoice", false)) Prefs.setQuakeEewVoice(ctx, false)
         }
         return json(JSONObject()
             .put("ok", true)
             .put("enabled", Prefs.quakeEnabled(ctx))
             .put("eewSound", Prefs.quakeEewSound(ctx))
+            .put("eewVoice", Prefs.quakeEewVoice(ctx))
             .put("eewRegions", Prefs.quakeEewRegions(ctx))
             .put("region", Prefs.region(ctx)))
     }
@@ -2581,7 +2587,11 @@ async function send(){
     private fun apiQuakeEewTest(): Response {
         Quake.eewNotify(ctx, I18n.t(ctx, "緊急地震速報 — 震度7（テスト）"),
             I18n.t(ctx, "テスト：対象地域のEEW発表時はこの警報＋アラーム音が鳴ります"))
-        if (Prefs.region(ctx) == "JP") Quake.eewAlarm(ctx)
+        if (Prefs.region(ctx) == "JP") {
+            Quake.eewAlarm(ctx)
+            Quake.eewSpeak(ctx, I18n.t(ctx,
+                "緊急地震速報。全国で最大震度7の強い揺れが予想されます。（テスト）"))
+        }
         return json(JSONObject().put("ok", true))
     }
 
