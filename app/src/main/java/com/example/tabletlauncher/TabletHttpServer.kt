@@ -116,7 +116,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         val ref = session.headers["referer"] ?: ""
         val viaSite = session.parameters["via"]?.contains("site") == true
         return if (ref.contains("tahi-mirusen.github.io") || viaSite) {
-            serveStatic("login.html")
+            serveStatic("login.html", session)
         } else {
             newFixedLengthResponse(Status.OK, "text/html; charset=utf-8",
                 "<!DOCTYPE html><meta http-equiv='refresh' content='0;url=/login'>")
@@ -198,7 +198,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/events" && session.method == Method.GET -> apiEvents(session)
             path == "send" -> serveSend()
             path == "setup" -> serveSetup(session)
-            path == "login" || path == "login.html" -> serveStatic("login.html")
+            path == "login" || path == "login.html" -> serveStatic("login.html", session)
             path == "api/auth" -> apiAuth(session)
             path == "api/login" && session.method == Method.POST -> apiLogin(session)
             path == "api/setup" && session.method == Method.POST -> apiSetup(session)
@@ -259,7 +259,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/settings/import" && session.method == Method.POST -> apiSettingsImport(session)
             path == "share" -> serveShare(session)
             path.startsWith("api/") -> jsonError(Status.NOT_FOUND, "unknown api")
-            else -> serveStatic(path)
+            else -> serveStatic(path, session)
         }
     }
 
@@ -472,7 +472,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
 
     // ---------- static files (assets/www) ----------
 
-    private fun serveStatic(path: String): Response {
+    private fun serveStatic(path: String, session: IHTTPSession? = null): Response {
         // パストラバーサル防止
         val clean = path.replace("\\", "/")
         if (clean.contains("..") || clean.startsWith("/")) {
@@ -481,11 +481,27 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         return try {
             val assetPath = "www/$clean"
             ctx.assets.open(assetPath).use { input ->
-                val bytes = input.readBytes()
+                var bytes = input.readBytes()
+                val ext = clean.substringAfterLast('.', "").lowercase()
+                // テキスト系はgzip圧縮（低速回線での体感速度対策）
+                val compressible = ext in setOf("html","htm","js","mjs","css","json","webmanifest","svg","txt","xml")
+                val acceptsGzip = session?.headers?.get("accept-encoding")
+                    ?.contains("gzip", ignoreCase = true) == true
+                var gzipped = false
+                if (compressible && acceptsGzip && bytes.size > 512) {
+                    try {
+                        val bos = java.io.ByteArrayOutputStream(bytes.size / 2)
+                        java.util.zip.GZIPOutputStream(bos).use { it.write(bytes) }
+                        if (bos.size() < bytes.size) {
+                            bytes = bos.toByteArray()
+                            gzipped = true
+                        }
+                    } catch (e: Exception) { }
+                }
                 val resp = newFixedLengthResponse(Status.OK, mimeOf(clean),
                     ByteArrayInputStream(bytes), bytes.size.toLong())
+                if (gzipped) resp.addHeader("Content-Encoding", "gzip")
                 // 静的アセットのキャッシュ（毎回全再DLで体感が遅かった対策）
-                val ext = clean.substringAfterLast('.', "").lowercase()
                 when {
                     clean.endsWith("sw.js") ->
                         resp.addHeader("Cache-Control", "no-cache")
