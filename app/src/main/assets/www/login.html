@@ -727,8 +727,18 @@ async function init(){
     ssl.href = "https://tahi-mirusen.github.io/tablet-launcher/setup.html?host=" +
       encodeURIComponent(location.hostname);
   }
+  // サーバー再起動直後などに/api/authが失敗してもボタンが出ないままになるのを防ぐためリトライ
+  let j = null;
+  for(let i=0;i<6 && !j;i++){
+    try{ j = await (await fetch("/api/auth")).json(); }
+    catch(e){ await new Promise(r=>setTimeout(r,3000)); }
+  }
+  if(!j){
+    document.getElementById("device").textContent = T("サーバーに接続できません");
+    document.getElementById("wDevice").textContent = T("サーバーに接続できません");
+    return;
+  }
   try{
-    const j = await (await fetch("/api/auth")).json();
     document.getElementById("device").textContent = j.device || "";
     document.getElementById("wDevice").textContent = j.device || "";
     if(j.user){ location.href = "/"; return; }
