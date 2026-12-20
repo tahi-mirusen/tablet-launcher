@@ -7750,7 +7750,20 @@ function rssRenderFeeds(){
 async function rssFetch(url){
   const r = await fetch("/api/fetch?url="+encodeURIComponent(url));
   if(!r.ok) throw new Error("HTTP "+r.status);
-  return await r.text();
+  // charsetをContent-TypeまたはXML宣言から判定してデコード（Shift_JISフィード対応。
+  // fetch().text()は常にUTF-8扱いのためarrayBuffer+TextDecoderを使う）
+  const buf = await r.arrayBuffer();
+  const head = new TextDecoder("ascii").decode(buf.slice(0,300));
+  let cs = (r.headers.get("content-type")||"").match(/charset=([\w-]+)/i)?.[1];
+  if(!cs){
+    cs = head.match(/encoding=["']?([\w-]+)/i)?.[1];
+  }
+  cs = (cs||"utf-8").toLowerCase().replace(/^utf8$/,"utf-8").replace(/^shift_jis$/,"shift_jis").replace(/^sjis$/,"shift_jis");
+  try{
+    return new TextDecoder(cs).decode(buf);
+  }catch(e){
+    return new TextDecoder("utf-8").decode(buf);
+  }
 }
 function rssParse(xml){
   const doc = new DOMParser().parseFromString(xml, "text/xml");

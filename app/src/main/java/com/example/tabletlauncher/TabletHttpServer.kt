@@ -57,7 +57,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     }
 
     private fun unauthorized(): Response {
-        val r = newFixedLengthResponse(Status.UNAUTHORIZED, "application/json",
+        val r = newFixedLengthResponse(Status.UNAUTHORIZED, "application/json; charset=utf-8",
             JSONObject().put("error", "auth required").toString())
         r.addHeader("WWW-Authenticate", "Basic realm=\"Tablet Server\"")
         return r
@@ -288,10 +288,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     // ---------- helpers ----------
 
     private fun json(obj: Any): Response =
-        newFixedLengthResponse(Status.OK, "application/json", obj.toString())
+        newFixedLengthResponse(Status.OK, "application/json; charset=utf-8",
+            obj.toString())
 
     private fun jsonError(status: Status, msg: String): Response =
-        newFixedLengthResponse(status, "application/json",
+        newFixedLengthResponse(status, "application/json; charset=utf-8",
             JSONObject().put("error", msg).toString())
 
     private fun param(session: IHTTPSession, key: String): String =
@@ -577,7 +578,13 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             "css" -> "text/css; charset=utf-8"
             "js", "mjs" -> "application/javascript; charset=utf-8"
             "json", "webmanifest" -> "application/json; charset=utf-8"
-            "txt", "md" -> "text/plain; charset=utf-8"
+            "txt", "md", "csv", "tsv", "log", "srt", "vtt", "jsonl",
+            "ini", "conf", "cfg", "yaml", "yml", "toml", "env",
+            "py", "sh", "bash", "kt", "kts", "java", "c", "h", "cpp", "hpp",
+            "cs", "go", "rs", "rb", "php", "pl", "lua", "r", "swift",
+            "ts", "tsx", "jsx", "vue", "sql", "gradle", "pro", "mk",
+            "diff", "patch", "gitignore", "editorconfig" -> "text/plain; charset=utf-8"
+            "xml", "xhtml" -> "application/xml; charset=utf-8"
             "png" -> "image/png"
             "jpg", "jpeg" -> "image/jpeg"
             "gif" -> "image/gif"
@@ -3042,8 +3049,13 @@ async function send(){
             }
             conn.disconnect()
             val ct = conn.contentType ?: "text/plain"
-            newFixedLengthResponse(Status.OK, if (ct.startsWith("text") || ct.contains("xml") || ct.contains("json"))
-                "$ct; charset=utf-8" else ct,
+            // 上流がcharsetを明示していれば尊重（Shift_JISフィード等）。
+            // text系でcharset未指定ならUTF-8を補う
+            val isText = ct.startsWith("text") || ct.contains("xml") ||
+                ct.contains("json") || ct.contains("javascript")
+            val outCt = if (isText && !ct.contains("charset", ignoreCase = true))
+                "$ct; charset=utf-8" else ct
+            newFixedLengthResponse(Status.OK, outCt,
                 ByteArrayInputStream(bytes), bytes.size.toLong())
         } catch (e: Exception) {
             jsonError(Status.INTERNAL_ERROR, e.message ?: "fetch failed")
@@ -3443,7 +3455,7 @@ async function send(){
     private fun apiSettingsExport(session: IHTTPSession): Response {
         if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
         val bytes = Prefs.exportJson(ctx).toByteArray(utf8)
-        val r = newFixedLengthResponse(Status.OK, "application/json",
+        val r = newFixedLengthResponse(Status.OK, "application/json; charset=utf-8",
             ByteArrayInputStream(bytes), bytes.size.toLong())
         r.addHeader("Content-Disposition",
             "attachment; filename=\"sevtabos-settings.json\"")
@@ -3759,7 +3771,7 @@ a.btn{display:inline-block;background:#1E88E5;color:#fff;border-radius:8px;text-
         if (Prefs.totpEnabled(ctx)) {
             val code = j.optString("totp").filter { it.isDigit() }
             if (!Totp.verify(Prefs.totpSecret(ctx), code)) {
-                val r = newFixedLengthResponse(Status.UNAUTHORIZED, "application/json",
+                val r = newFixedLengthResponse(Status.UNAUTHORIZED, "application/json; charset=utf-8",
                     JSONObject().put("error", "totp_required").toString())
                 return r
             }
