@@ -889,6 +889,7 @@
       <div class="set-wrap">
         <div class="set-nav">
           <div class="set-nav-title">設定</div>
+          <input id="setSearch" type="text" placeholder="🔍 設定を検索" style="width:100%;padding:5px 7px;margin-bottom:6px;font-size:12px;border:1px solid #ddd;border-radius:6px" oninput="setSearchFilter(this.value)">
           <button class="set-nav-btn active" data-sp="general">🖥 一般</button>
           <button class="set-nav-btn" data-sp="system">⚡ システム</button>
           <button class="set-nav-btn" data-sp="collector">📊 データ収集</button>
@@ -1049,7 +1050,9 @@
         <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           <button class="act" onclick="saveBackup()">保存</button>
           <button class="ghost" onclick="runBackup()">今すぐ実行</button>
+          <button class="ghost" onclick="loadBackupGens()">世代一覧</button>
         </div>
+        <div id="backupGens" style="margin-top:6px;font-size:12px"></div>
         <div id="backupInfo" class="meta" style="margin-top:4px">USB: 確認中... / 最終実行: -</div>
         <div class="meta" style="margin-top:4px">USBメモリ（/storage/XXXX-XXXX）が挿さっている時だけ動作。コピーは差分（新規・更新ファイルのみ）。フォルダ構造を維持してコピーします</div>
       </div>
@@ -1066,6 +1069,20 @@
           <span class="meta">ミュートするアプリ（pkg名、カンマ区切り）</span>
           <input id="notifMuted" type="text" style="width:100%;padding:4px;margin-top:3px;font-size:12px" placeholder="com.example.app, com.other.app">
           <div class="meta" style="margin-top:2px">ミュートしたアプリの通知は履歴に残りますがトースト通知は出ません。pkg名は通知履歴ウィンドウで確認できます</div>
+        </div>
+        <div style="margin-top:8px">
+          <span class="meta">重要アプリ（静粛時間・ミュートをバイパス、カンマ区切り）</span>
+          <input id="notifCrit" type="text" style="width:100%;padding:4px;margin-top:3px;font-size:12px" placeholder="com.example.important">
+          <div class="meta" style="margin-top:2px">例: 地震速報アプリのpkg名を入れると静粛時間中でも通知が出ます</div>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="meta">静粛時間中に許可する通知の重要度</span>
+          <select id="notifBypass" style="padding:4px">
+            <option value="0">なし（全て抑制）</option>
+            <option value="1">重要度「高」のみ</option>
+            <option value="2">重要度「高」「中」も</option>
+            <option value="3">全部（静粛無効）</option>
+          </select>
         </div>
       </div>
       </div>
@@ -1326,6 +1343,15 @@
         <div style="display:flex;gap:6px">
           <input type="text" id="scTarget" placeholder="python/tk_test.py または java -jar ... &" style="flex:1">
           <button class="act" onclick="addShortcut()">追加</button>
+        </div>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">📝 音声文字起こしAPI</div>
+        <div class="meta" style="margin-bottom:6px">音声メモの文字起こしに使うOpenAI互換エンドポイント（/audio/transcriptions）。空欄=無効</div>
+        <input id="transcribeUrl" type="text" placeholder="https://api.example.com/v1/audio/transcriptions" style="width:100%;padding:4px;font-size:12px">
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <button class="act" onclick="saveTranscribe()">保存</button>
+          <span id="transcribeState" class="meta"></span>
         </div>
       </div>
       <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
@@ -1673,7 +1699,12 @@
         <button class="ghost" onclick="rssRefresh()">更新</button>
       </div>
       <div id="rssFeeds" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
-      <div id="rssList" style="flex:1;overflow-y:auto;font-size:13px"></div>
+      <div style="display:flex;gap:4px;margin-bottom:6px">
+        <button class="ghost" id="tabFeed" onclick="rssTab('feed')" style="font-size:12px">フィード</button>
+        <button class="ghost" id="tabSaved" onclick="rssTab('saved')" style="font-size:12px">📥 保存済み</button>
+      </div>
+      <div id="rssFeedsTab"><div id="rssList" style="flex:1;overflow-y:auto;font-size:13px"></div></div>
+      <div id="rssSavedTab" style="display:none;flex:1;overflow-y:auto;font-size:13px"><div id="rssSavedList"></div></div>
     </div>
   </div>
 
@@ -1691,6 +1722,7 @@
         </select>
         <input id="kbMemo" type="text" placeholder="メモ" style="flex:1;min-width:100px;padding:4px">
         <button class="act" onclick="kbAdd()">追加</button>
+        <input id="kbBudget" type="number" min="0" step="1000" placeholder="月予算" title="月予算" style="width:90px;padding:4px" onchange="kbSetBudget()">
       </div>
       <div id="kbSummary" style="margin-bottom:8px"></div>
       <canvas id="kbChart" width="520" height="140" style="width:100%;height:140px;background:#fafafa;border-radius:6px"></canvas>
@@ -1752,10 +1784,108 @@
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
         <button class="act" id="camBtn" onclick="camToggle()">▶ カメラ開始</button>
         <label class="meta"><input id="camMotion" type="checkbox" onchange="camMotionOn=this.checked"> 動体検知</label>
+        <label class="meta"><input id="camAway" type="checkbox" onchange="camAwayOn=this.checked"> 離席検知(5分無人で画面OFF)</label>
         <span id="camStatus" class="meta"></span>
       </div>
       <video id="camVideo" autoplay playsinline muted style="width:100%;background:#000;border-radius:6px"></video>
       <div class="meta">※カメラはHTTPSまたはlocalhostでのみ利用可能です（ブラウザのセキュリティ制限）</div>
+    </div>
+  </div>
+
+  <!-- 音声アシスタント -->
+  <div class="win" id="winVoice" style="left:300px;top:120px;width:460px;height:420px">
+    <div class="titlebar" style="background:#00695c;color:#fff"><span class="t"><img class="tic" src="icons/memo.svg" alt="">音声アシスタント</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winVoice')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winVoice')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+      <div class="meta">「todoに牛乳を追加」「3時に通知して」等の音声/テキストコマンドで操作します</div>
+      <div style="display:flex;gap:6px">
+        <button class="act" id="voiceMicBtn" onclick="voiceToggle()">🎤 話す</button>
+        <input id="voiceCmd" type="text" placeholder="コマンド入力" style="flex:1;padding:6px" onkeydown="if(event.key==='Enter')voiceRun()">
+        <button class="ghost" onclick="voiceRun()">実行</button>
+      </div>
+      <div id="voiceStatus" class="meta"></div>
+      <div id="voiceLog" style="flex:1;overflow-y:auto;font-size:12px;background:#fafafa;border-radius:6px;padding:8px"></div>
+    </div>
+  </div>
+
+  <!-- 音声メモ -->
+  <div class="win" id="winVoiceMemo" style="left:280px;top:100px;width:520px;height:460px">
+    <div class="titlebar" style="background:#4a148c;color:#fff"><span class="t"><img class="tic" src="icons/memo.svg" alt="">音声メモ</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winVoiceMemo')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winVoiceMemo')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="act" id="vmBtn" onclick="vmToggle()">● 録音開始</button>
+        <span id="vmStatus" class="meta"></span>
+        <button class="ghost" onclick="vmTranscribe()">📝 文字起こし</button>
+      </div>
+      <div class="meta">録音は /sdcard/VoiceMemos/ に保存。文字起こしは設定でAPI URLを指定した場合のみ動作</div>
+      <div id="vmText" class="meta" style="max-height:80px;overflow-y:auto"></div>
+      <div id="vmList" style="flex:1;overflow-y:auto;font-size:12px"></div>
+    </div>
+  </div>
+
+  <!-- デバイス間チャット -->
+  <div class="win" id="winChat" style="left:260px;top:90px;width:480px;height:500px">
+    <div class="titlebar" style="background:#0277bd;color:#fff"><span class="t"><img class="tic" src="icons/memo.svg" alt="">チャット</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winChat')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winChat')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <span class="meta">宛先:</span>
+        <input id="chatTo" type="text" placeholder="相手の名前（空欄=全員）" style="flex:1;padding:4px;font-size:12px">
+        <span class="meta">自分:</span>
+        <input id="chatMe" type="text" placeholder="名前" style="width:90px;padding:4px;font-size:12px">
+      </div>
+      <div id="chatList" style="flex:1;overflow-y:auto;font-size:13px;background:#f5f9ff;border-radius:6px;padding:8px"></div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <input id="chatText" type="text" placeholder="メッセージ" style="flex:1;padding:6px" onkeydown="if(event.key==='Enter')chatSend()">
+        <button class="act" onclick="chatSend()">送信</button>
+        <button class="ghost" onclick="chatLoad()">更新</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 間違い探しゲーム -->
+  <div class="win" id="winSpot" style="left:200px;top:80px;width:640px;height:560px">
+    <div class="titlebar" style="background:#e65100;color:#fff"><span class="t"><img class="tic" src="icons/memo.svg" alt="">間違い探し</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winSpot')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winSpot')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+      <div class="meta">2つの画像の違いをクリックで指摘。見つけた数: <b id="spotCount">0</b> / <span id="spotTotal">5</span></div>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <canvas id="spotL" width="300" height="300" style="border:2px solid #ddd;border-radius:6px;cursor:crosshair"></canvas>
+        <canvas id="spotR" width="300" height="300" style="border:2px solid #ddd;border-radius:6px;cursor:crosshair"></canvas>
+      </div>
+      <div style="display:flex;gap:6px;justify-content:center">
+        <button class="ghost" onclick="spotNew()">🔄 新しい問題</button>
+        <select id="spotDiff" style="padding:4px"><option value="3">かんたん(3箇所)</option><option value="5" selected>ふつう(5箇所)</option><option value="8">むずかしい(8箇所)</option></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 楽譜ビューア -->
+  <div class="win" id="winScore" style="left:180px;top:60px;width:70%;height:80%">
+    <div class="titlebar" style="background:#4e342e;color:#fff"><span class="t"><img class="tic" src="icons/file.svg" alt="">楽譜ビューア</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winScore')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winScore')">×</button></div>
+    </div>
+    <div class="win-body" style="display:flex;flex-direction:column;padding:8px">
+      <div style="display:flex;gap:6px;margin-bottom:6px;align-items:center">
+        <input id="scoreDir" type="text" placeholder="画像フォルダ (例: /sdcard/Music)" style="flex:1;padding:4px;font-size:12px">
+        <button class="ghost" onclick="scoreLoad()">読込</button>
+        <button class="ghost" onclick="scoreZoom(-0.2)">－</button>
+        <button class="ghost" onclick="scoreZoom(0.2)">＋</button>
+        <button class="ghost" onclick="scoreReset()">等倍</button>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#333;border-radius:6px">
+        <img id="scoreImg" style="max-width:100%;max-height:100%;object-fit:contain;transition:transform .15s" alt="">
+      </div>
+      <div style="display:flex;gap:6px;justify-content:center;margin-top:6px;align-items:center">
+        <button class="act" onclick="scoreNav(-1)">◀ 前へ</button>
+        <span id="scoreInfo" class="meta"></span>
+        <button class="act" onclick="scoreNav(1)">次へ ▶</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1777,6 +1907,10 @@
       <label><input id="cvTrim" type="checkbox"> 余白をトリミング</label>
       <label>明るさ <input id="cvBright" type="range" min="-100" max="100" value="0" style="width:110px"> <span id="cvBrightv">0</span></label>
       <label>コントラスト <input id="cvContrast" type="range" min="50" max="200" value="100" style="width:110px"> <span id="cvCv">100</span></label>
+      <label>透かし文字 <input id="cvWmText" type="text" placeholder="例: CONFIDENTIAL" style="padding:4px;flex:1;min-width:0"></label>
+      <label>位置 <select id="cvWmPos" style="padding:4px">
+        <option value="br">右下</option><option value="bl">左下</option><option value="tr">右上</option><option value="tl">左上</option><option value="c">中央</option>
+      </select></label>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="ghost" onclick="document.getElementById('convDlg').style.display='none'">キャンセル</button>
@@ -2737,7 +2871,9 @@ async function doConvert(){
     const r = await api("/api/image/convert", {method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({paths:_convPaths, format:fmt, maxSize, rotate, quality,
-        trim, bright, contrast})});
+        trim, bright, contrast,
+        wmText:document.getElementById("cvWmText")?.value||"",
+        wmPos:document.getElementById("cvWmPos")?.value||"br"})});
     const j = await r.json().catch(()=>({}));
     if(!r.ok){ alert(j.error||T("変換に失敗しました")); return; }
     alert(`${T("変換完了")}: ${j.done}${T("件")}${j.failed?`（${T("失敗")} ${j.failed}${T("件")}）`:""}`);
@@ -4088,6 +4224,7 @@ function loadSettings(){
   loadWallpaper();
   renderTbEdit();
   loadUsers();
+  loadTranscribe();
   loadLinux();
   loadDevices();
   loadTotp();
@@ -4563,6 +4700,12 @@ const SM_ITEMS = [
   ["memo","伝言板","openWin('winBbs');bbsLoad()"],
   ["screen","タイムラプス","openWin('winLapse')"],
   ["screen","監視カメラ","openWin('winCam');camStart()"],
+  ["memo","音声アシスタント","openWin('winVoice')"],
+  ["memo","音声メモ","openWin('winVoiceMemo');vmLoad()"],
+  ["memo","チャット","openWin('winChat');chatLoad()"],
+  ["memo","間違い探し","openWin('winSpot');spotNew()"],
+  ["file","楽譜ビューア","openWin('winScore')"],
+  ["moon","時計モード","startSignage()"],
   ["about","SevTabOSについて","openAbout()"],
 ];
 /* ===== recent apps ===== */
@@ -4797,7 +4940,11 @@ async function loadSchedule(){
     try{
       const mu = JSON.parse(j.notifMuted||"[]");
       document.getElementById("notifMuted").value = mu.join(", ");
+      const cp = JSON.parse(j.notifCritPkgs||"[]");
+      document.getElementById("notifCrit").value = cp.join(", ");
     }catch(e){}
+    const nb = document.getElementById("notifBypass");
+    if(nb) nb.value = String(j.notifQuietBypass||0);
     try{ SCHED_JOBS = JSON.parse(j.jobs||"[]"); }catch(e){ SCHED_JOBS = []; }
     renderSchedJobs();
     renderSchedLog(j.log);
@@ -4816,15 +4963,51 @@ async function saveSchedule(){
   const notifQuiet = (qs && qe) ? (qs + "-" + qe) : "";
   const muted = document.getElementById("notifMuted").value.split(/[,、\s]+/)
     .map(x=>x.trim()).filter(Boolean);
+  const crit = document.getElementById("notifCrit")?.value.split(/[,、\s]+/)
+    .map(x=>x.trim()).filter(Boolean) || [];
+  const bypass = parseInt(document.getElementById("notifBypass")?.value)||0;
   await api("/api/schedule", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({reboot: rb, dim: dim, screenOff: screenOff,
-      notifQuiet: notifQuiet, notifMuted: muted})});
+      notifQuiet: notifQuiet, notifMuted: muted, notifCritPkgs: crit,
+      notifQuietBypass: bypass})});
   alert(T("保存しました"));
 }
 async function clearReboot(){
   document.getElementById("schedReboot").value = "";
   await api("/api/schedule", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({reboot: ""})});
+}
+
+async function loadBackupGens(){
+  const el = document.getElementById("backupGens");
+  if(!el) return;
+  try{
+    const j = await (await api("/api/backup/gens")).json();
+    if(!j.ok){ el.innerHTML = `<span class="meta">${esc(j.error||"USBなし")}</span>`; return; }
+    const gens = j.gens||[];
+    el.innerHTML = gens.length ? gens.map(g=>{
+      const sizeMB = (g.size/1048576).toFixed(1);
+      const stamp = g.stamp==="current" ? "最新" : g.stamp;
+      return `<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px solid #eee">`+
+        `<b>${esc(g.name)}</b><span class="meta">${stamp} / ${g.files}ファイル / ${sizeMB}MB</span></div>`;
+    }).join("") : `<span class="meta">バックアップがありません</span>`;
+  }catch(e){ el.innerHTML = `<span class="meta">${e.message}</span>`; }
+}
+
+/* ===== transcribe settings ===== */
+async function loadTranscribe(){
+  try{
+    const j = await (await api("/api/transcribe/url")).json();
+    const el = document.getElementById("transcribeUrl");
+    if(el && document.activeElement!==el) el.value = j.url||"";
+  }catch(e){}
+}
+async function saveTranscribe(){
+  const url = document.getElementById("transcribeUrl").value.trim();
+  await api("/api/transcribe/url",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({url})});
+  document.getElementById("transcribeState").textContent = T("保存しました");
+  setTimeout(()=>document.getElementById("transcribeState").textContent="",3000);
 }
 
 /* ===== backup ===== */
@@ -5947,6 +6130,34 @@ function showSetPage(p){
 document.querySelectorAll("#winSettings .set-nav-btn").forEach(b=>{
   b.onclick = ()=>showSetPage(b.dataset.sp);
 });
+// 設定検索: 一致テキストを含むページへジャンプ＋ハイライト
+function setSearchFilter(q){
+  q = (q||"").trim().toLowerCase();
+  document.querySelectorAll("#winSettings mark.set-hl").forEach(m=>{
+    const p = m.parentNode; m.replaceWith(document.createTextNode(m.textContent)); p.normalize();
+  });
+  if(!q) return;
+  for(const pg of document.querySelectorAll("#winSettings .set-page")){
+    const walker = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT);
+    let node, found = false;
+    while((node = walker.nextNode())){
+      const idx = node.textContent.toLowerCase().indexOf(q);
+      if(idx < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, idx); range.setEnd(node, idx + q.length);
+      const mark = document.createElement("mark");
+      mark.className = "set-hl"; mark.style.cssText = "background:#fff59d;padding:0 1px";
+      try{ range.surroundContents(mark); }catch(e){}
+      found = true; break;
+    }
+    if(found){
+      showSetPage(pg.dataset.page);
+      const mk = pg.querySelector("mark.set-hl");
+      if(mk) mk.scrollIntoView({block:"center"});
+      return;
+    }
+  }
+}
 
 /* init: ファイルウィンドウを最初に開く */
 openWin("winFiles");
@@ -6986,6 +7197,8 @@ const WM_TYPES = {
   stock:{label:"📈 株価/為替", fields:[
     {k:"symbol",label:"シンボル (例: 7203.jp, usdjpy, btcusd)",d:"usdjpy"},
     {k:"label",label:"表示名",d:"USD/JPY"}]},
+  kakeibo:{label:"💰 家計簿", fields:[
+    {k:"label",label:"表示名",d:"今月の支出"}]},
   divider:{label:"─ 区切り線", fields:[]}
 };
 let wmParts = [], wmSel = -1, wmId = null;
@@ -7113,6 +7326,10 @@ function wmBuild(){
       case "stock":
         html+=`<div id="${id}" style="font-size:13px">📈 読込中…</div>`;
         js+=`(async function(){const el=w.querySelector("#${id}");if(!el)return;const sym=${JSON.stringify((c.symbol||"usdjpy").toLowerCase())},lb=${JSON.stringify(c.label||"相場")};const f=async()=>{try{const r=await fetch("/api/fetch?url="+encodeURIComponent("https://stooq.com/q/l/?s="+sym+"&f=sd2t2ohlcv&h&e=csv"));if(!r.ok)throw 0;const t=await r.text();const line=t.trim().split("\\n")[1];if(!line)throw 0;const p=line.split(",");const name=p[1]||sym.toUpperCase();const close=p[6]||"-",chg=p[7]||"",pct=p[8]||"";el.innerHTML='📈 '+esc(lb)+' <b>'+close+'</b> <span style="color:'+(parseFloat(chg)>=0?"#2e7d32":"#c62828")+'">'+chg+' ('+pct+')</span>';}catch(e){el.textContent="📈 取得失敗";}};f();setInterval(f,300000);})();\n`;
+        break;
+      case "kakeibo":
+        html+=`<div id="${id}" style="font-size:14px">💰 読込中…</div>`;
+        js+=`(async function(){const el=w.querySelector("#${id}");if(!el)return;const lb=${JSON.stringify(c.label||"今月の支出")};const f=async()=>{try{const j=await(await api("/api/kakeibo")).json();const items=j.items||[];const now=new Date();const ym=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");const total=items.filter(it=>{const t=new Date(it.t||0);return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")===ym;}).reduce((s,it)=>s+(it.amount||0),0);let h='💰 '+esc(lb)+' <b>¥'+total.toLocaleString()+'</b>';if(j.budget>0){const pct=Math.round(total/j.budget*100);const col=pct>=100?"#e53935":pct>=80?"#fb8c00":"#43a047";h+='<div style="height:5px;background:#eee;border-radius:3px;margin-top:3px"><div style="height:100%;width:'+Math.min(100,pct)+'%;background:'+col+';border-radius:3px"></div></div><div style="font-size:10px;color:#78909c">予算 ¥'+j.budget.toLocaleString()+' ('+pct+'%)</div>';}el.innerHTML=h;}catch(e){el.textContent="💰 取得失敗";}};f();setInterval(f,60000);})();\n`;
         break;
       case "divider":
         html+=`<hr style="border:none;border-top:1px solid #e0e0e0;margin:4px 0">`;
@@ -7573,7 +7790,8 @@ async function rssLoad(){
         const key = f.url+"|"+it.link;
         const isRead = read[key];
         html += `<div style="padding:4px 0;${isRead?"opacity:.55":""};border-bottom:1px solid #f5f5f5">`+
-          `<a href="${esc(it.link)}" target="_blank" style="color:#1565c0;text-decoration:${isRead?"line-through":"none"}">${esc(it.title)}</a>`+
+          `<a href="${esc(it.link)}" target="_blank" style="color:#1565c0;text-decoration:${isRead?"line-through":"none"};flex:1">${esc(it.title)}</a>`+
+          ` <button class="mini" onclick="rssSaveArticle('${esc(f.title||"").replace(/'/g,"\\'")}','${esc(it.link).replace(/'/g,"\\'")}','${esc((it.desc||"").replace(/'/g,"\\'").slice(0,200))}')" title="記事を保存">📥</button>`+
           `<div class="meta" style="font-size:11px">${esc((it.date||"").slice(0,25))} ${esc(it.desc)}</div></div>`;
       });
       if(!items.length) html += `<div class="meta">記事なし</div>`;
@@ -7615,27 +7833,88 @@ async function rssAdd(){
 function rssShowFeed(i){ rssLoad(); }
 async function rssRefresh(){ rssLoad(); }
 
+/* --- RSS記事保存（オフライン読書） --- */
+async function rssSaveArticle(feedTitle, link, desc){
+  await api("/api/reader",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"add",title:(feedTitle?feedTitle+": ":"")+link.split("/").pop(),link,desc})});
+  toast("📥", T("記事を保存しました"));
+}
+async function rssSavedLoad(){
+  const el = document.getElementById("rssSavedList");
+  if(!el) return;
+  try{
+    const j = await (await api("/api/reader")).json();
+    const items = j.items||[];
+    el.innerHTML = items.slice().reverse().slice(0,50).map((it,i)=>{
+      const idx = items.length-1-i;
+      const d = new Date(it.t||0);
+      return `<div style="display:flex;gap:6px;padding:3px 0;border-bottom:1px solid #f0f0f0">`+
+        `<a href="${esc(it.link)}" target="_blank" style="flex:1;color:#1565c0">${esc(it.title)}</a>`+
+        `<span class="meta">${d.toLocaleDateString()}</span>`+
+        `<button class="mini danger" onclick="rssSavedDel(${idx})">×</button></div>`;
+    }).join("") || `<div class="meta">${T("保存した記事なし")}</div>`;
+  }catch(e){}
+}
+async function rssSavedDel(i){
+  if(!confirm(T("削除しますか？"))) return;
+  await api("/api/reader",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"del",idx:i})});
+  rssSavedLoad();
+}
+// RSSウィンドウのタブ切替
+function rssTab(t){
+  document.getElementById("rssFeedsTab").style.display = t==="feed"?"block":"none";
+  document.getElementById("rssSavedTab").style.display = t==="saved"?"block":"none";
+  if(t==="saved") rssSavedLoad();
+}
+
 /* --- 家計簿 --- */
 let KB_ITEMS = [];
+let KB_BUDGET = 0;
 async function kbLoad(){
   try{
     const j = await (await api("/api/kakeibo")).json();
     KB_ITEMS = j.items||[];
+    KB_BUDGET = j.budget||0;
+    const be = document.getElementById("kbBudget");
+    if(be && document.activeElement!==be) be.value = KB_BUDGET||"";
     kbRender();
   }catch(e){}
 }
-function kbRender(){
-  // 今月分
-  const now = new Date();
-  const ym = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
-  const month = KB_ITEMS.filter(it=>{
-    const d = new Date(it.t||0);
-    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0") === ym;
+async function kbSetBudget(){
+  const v = parseInt(document.getElementById("kbBudget").value)||0;
+  await api("/api/kakeibo",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({budget:v})});
+  KB_BUDGET = v;
+  kbRender();
+}
+function monthTotal(items, offset){
+  const d = new Date(); d.setMonth(d.getMonth()+offset);
+  const ym = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+  return items.filter(it=>{
+    const t = new Date(it.t||0);
+    return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")===ym;
   });
+}
+function kbRender(){
+  const month = monthTotal(KB_ITEMS, 0);
+  const prev = monthTotal(KB_ITEMS, -1);
   const total = month.reduce((s,it)=>s+(it.amount||0),0);
+  const prevTotal = prev.reduce((s,it)=>s+(it.amount||0),0);
+  const diff = prevTotal>0 ? Math.round((total-prevTotal)/prevTotal*100) : 0;
+  const diffStr = prevTotal>0 ? `（前月比 <b style="color:${diff>0?"#e53935":"#43a047"}">${diff>0?"+":""}${diff}%</b>）` : "";
+  let budStr = "";
+  if(KB_BUDGET>0){
+    const pct = Math.round(total/KB_BUDGET*100);
+    const col = pct>=100?"#e53935":pct>=80?"#fb8c00":"#43a047";
+    budStr = `<div style="font-size:12px;margin-top:4px">予算: ¥${KB_BUDGET.toLocaleString()} `+
+      `<b style="color:${col}">${pct}%</b> `+
+      `<div style="height:6px;background:#eee;border-radius:3px;margin-top:3px">`+
+      `<div style="height:100%;width:${Math.min(100,pct)}%;background:${col};border-radius:3px"></div></div></div>`;
+  }
   document.getElementById("kbSummary").innerHTML =
-    `<b>${ym}</b> 合計: <b style="color:#e53935">¥${total.toLocaleString()}</b>（${month.length}件）`;
-  // カテゴリ別グラフ
+    `<b>${new Date().toISOString().slice(0,7)}</b> 合計: <b style="color:#e53935">¥${total.toLocaleString()}</b>（${month.length}件）${diffStr}${budStr}`;
+  // カテゴリ別グラフ（横棒＋ドーナツ）
   const cats = {};
   month.forEach(it=>{ cats[it.cat]=(cats[it.cat]||0)+(it.amount||0); });
   const cv = document.getElementById("kbChart");
@@ -7653,6 +7932,25 @@ function kbRender(){
     ctx.fillStyle = "#333";
     ctx.fillText("¥"+v.toLocaleString(), 95+Math.max(2,(v/max)*(cv.width-200)), y+10);
   });
+  // ドーナツ（右側に描画）
+  const donutX = cv.width-70, donutY = 70, donutR = 55;
+  const grand = entries.reduce((s,[,v])=>s+v,0);
+  if(grand>0){
+    let a0 = -Math.PI/2;
+    entries.forEach(([cat,v],i)=>{
+      const a1 = a0 + (v/grand)*Math.PI*2;
+      ctx.beginPath();
+      ctx.moveTo(donutX,donutY);
+      ctx.arc(donutX,donutY,donutR,a0,a1);
+      ctx.closePath();
+      ctx.fillStyle = colors[i%colors.length]; ctx.fill();
+      a0 = a1;
+    });
+    ctx.beginPath(); ctx.arc(donutX,donutY,donutR*0.55,0,7);
+    ctx.fillStyle="#fafafa"; ctx.fill();
+    ctx.fillStyle="#333"; ctx.font="bold 10px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("¥"+(grand/1000).toFixed(0)+"k", donutX, donutY+3);
+  }
   if(!entries.length){ ctx.fillStyle="#999"; ctx.fillText(T("データなし"), 20, 30); }
   // 一覧（新しい順）
   document.getElementById("kbList").innerHTML = KB_ITEMS.slice().reverse().slice(0,100).map((it,i)=>{
@@ -7801,7 +8099,10 @@ function camStop(){
 }
 function camToggle(){ camStart(); }
 async function camMotionCheck(){
-  if(!document.getElementById("camMotion")?.checked || !camStream) return;
+  const motionOn = document.getElementById("camMotion")?.checked;
+  const awayOn = document.getElementById("camAway")?.checked;
+  if((!motionOn && !awayOn) || !camStream) return;
+  if(awayOn && camLastMotion===0) camLastMotion = Date.now();
   const v = document.getElementById("camVideo");
   if(!v.videoWidth) return;
   const cv = document.createElement("canvas");
@@ -7817,14 +8118,26 @@ async function camMotionCheck(){
     }
     const ratio = diff / (64*36);
     if(ratio > 0.05){
-      // 動体検知 → トースト通知（サーバー通知APIは無いためローカル表示）
-      toast("📷 "+T("監視カメラ"), T("動体を検知しました"));
-      document.getElementById("camStatus").textContent = T("⚠ 動体検知!");
-      setTimeout(()=>{ if(camStream) document.getElementById("camStatus").textContent = T("カメラ動作中"); }, 5000);
+      camLastMotion = Date.now();
+      if(motionOn){
+        // 動体検知 → トースト通知＋スクリーンショット保存
+        toast("📷 "+T("監視カメラ"), T("動体を検知しました"));
+        camSaveSnapshot();
+        document.getElementById("camStatus").textContent = T("⚠ 動体検知!");
+        setTimeout(()=>{ if(camStream) document.getElementById("camStatus").textContent = T("カメラ動作中"); }, 5000);
+      }
     }
+  }
+  // 離席検知: 5分間動体なし → 画面OFF
+  if(document.getElementById("camAway")?.checked && camLastMotion>0
+     && Date.now()-camLastMotion > 5*60*1000){
+    camLastMotion = 0;
+    toast("📷 "+T("離席検知"), T("無人を検知したため画面をOFFにしました"));
+    api("/api/screenoff",{method:"POST"}).catch(()=>{});
   }
   camPrevData = data;
 }
+let camLastMotion = 0;
 
 /* --- デバイス間ファイル送信 --- */
 async function sendToDevice(){
@@ -7927,6 +8240,318 @@ function hlToggle(){
 }
 // 初回描画（カスタムウィジェット含む）
 try{ renderWidgets(); }catch(e){}
+
+// ===== v3.1: 音声アシスタント/音声メモ/チャット/間違い探し/楽譜/モーション記録 =====
+
+/* --- 音声アシスタント --- */
+let voiceRec = null;
+function voiceLog(msg){
+  const el = document.getElementById("voiceLog");
+  if(!el) return;
+  const d = document.createElement("div");
+  d.style.padding = "2px 0";
+  d.textContent = msg;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+async function voiceSpeak(text){
+  try{ await api("/api/speak",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})}); }catch(e){}
+}
+function voiceToggle(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = document.getElementById("voiceMicBtn");
+  const st = document.getElementById("voiceStatus");
+  if(voiceRec){ voiceRec.stop(); return; }
+  if(!SR){ st.textContent = T("このブラウザは音声認識非対応です。テキストで入力してください"); return; }
+  voiceRec = new SR();
+  voiceRec.lang = "ja-JP";
+  voiceRec.interimResults = false;
+  voiceRec.onresult = e=>{
+    const t = e.results[0][0].transcript;
+    document.getElementById("voiceCmd").value = t;
+    voiceRun();
+  };
+  voiceRec.onend = ()=>{ voiceRec=null; if(btn) btn.textContent="🎤 話す"; };
+  voiceRec.onerror = e=>{ st.textContent = "ERR: "+e.error; voiceRec=null; if(btn) btn.textContent="🎤 話す"; };
+  try{ voiceRec.start(); btn.textContent="⏹ 停止"; st.textContent=T("聞き取り中..."); }catch(e){}
+}
+async function voiceRun(){
+  const cmd = document.getElementById("voiceCmd").value.trim();
+  if(!cmd) return;
+  document.getElementById("voiceCmd").value = "";
+  voiceLog("> "+cmd);
+  const st = document.getElementById("voiceStatus");
+  st.textContent = T("処理中...");
+  try{
+    // 「todoにXを追加」「Xをtodoに」
+    let m = cmd.match(/(.+?)(を|に)?\s*(todo|ToDo|やること|リスト)(に|へ)?\s*(追加|入れて|登録)/);
+    if(m){
+      const text = m[1].replace(/^(todoに|todoへ)/,"").trim();
+      const todos = (await (await api("/api/todo")).json()).todos||[];
+      todos.push({id:Date.now().toString(36),text:text,done:false,updated:Date.now()});
+      await api("/api/todo",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"set",todos})});
+      voiceLog(T("ToDoに追加しました: ")+text);
+      voiceSpeak(text+T("をToDoに追加しました"));
+      st.textContent=""; return;
+    }
+    // 「HH時MM分に〜して」「◯時のリマインダー」
+    m = cmd.match(/(\d{1,2})\s*(時|:)(\d{1,2})?\s*(分)?/);
+    if(m && /して|通知|アラーム|リマインド|起こし/.test(cmd)){
+      const h = parseInt(m[1])%24, mi = parseInt(m[3]||"0");
+      const t = String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0");
+      const body = cmd.replace(/(\d{1,2})\s*(時|:)(\d{1,2})?\s*(分)?/g,"").replace(/(に|して|通知|アラーム|リマインド|起こし|を|の)/g," ").trim();
+      const jobs = JSON.parse((await (await api("/api/schedule")).json()).jobs||"[]");
+      jobs.push({id:Date.now().toString(36),time:t,every:"daily",dow:"",action:"collectorSample",enabled:true,note:body||cmd});
+      await api("/api/schedule",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({jobs})});
+      voiceLog(T("スケジュールに追加: ")+t+" "+body);
+      voiceSpeak(T("毎日")+t+T("に登録しました"));
+      st.textContent=""; return;
+    }
+    // 「予定は」「todoは」→ 読み上げ
+    if(/予定|todo|やること|リスト/.test(cmd) && /は|教えて|見せて|確認/.test(cmd)){
+      const todos = (await (await api("/api/todo")).json()).todos||[];
+      const undone = todos.filter(t=>!t.done).slice(0,5).map(t=>t.text).join("、");
+      const msg = undone ? T("未完了は")+undone+T("です") : T("未完了の予定はありません");
+      voiceLog(msg); voiceSpeak(msg); st.textContent=""; return;
+    }
+    voiceLog(T("コマンドを認識できませんでした: ")+cmd);
+    voiceSpeak(T("すみません、認識できませんでした"));
+  }catch(e){ voiceLog("ERR: "+e.message); }
+  st.textContent="";
+}
+
+/* --- 音声メモ --- */
+let vmRec=null, vmChunks=[], vmStream=null, vmTimer=null;
+async function vmToggle(){
+  const btn = document.getElementById("vmBtn");
+  const st = document.getElementById("vmStatus");
+  if(vmRec){ vmStop(); return; }
+  if(!navigator.mediaDevices?.getUserMedia){ st.textContent=T("マイク非対応（HTTPS必須）"); return; }
+  try{
+    vmStream = await navigator.mediaDevices.getUserMedia({audio:true});
+    vmChunks = [];
+    const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+    vmRec = new MediaRecorder(vmStream, mime?{mimeType:mime}:undefined);
+    vmRec.ondataavailable = e=>{ if(e.data.size) vmChunks.push(e.data); };
+    vmRec.start(500);
+    btn.textContent="■ 停止";
+    st.textContent=T("録音中...");
+    vmTimer = setInterval(()=>{ const el=(Date.now()-vmStart)/1000; st.textContent=T("録音中...")+" "+Math.floor(el)+"s"; },1000);
+    vmStart = Date.now();
+  }catch(e){ st.textContent=T("マイクを起動できません")+": "+e.message; }
+}
+let vmStart=0;
+async function vmStop(){
+  clearInterval(vmTimer); vmTimer=null;
+  document.getElementById("vmBtn").textContent="● 録音開始";
+  document.getElementById("vmStatus").textContent=T("保存中...");
+  const rec = vmRec; vmRec=null;
+  if(vmStream){ vmStream.getTracks().forEach(t=>t.stop()); vmStream=null; }
+  if(!rec) return;
+  rec.onstop = async ()=>{
+    const blob = new Blob(vmChunks,{type:"audio/webm"});
+    vmChunks=[];
+    const name = "memo_"+new Date().toISOString().replace(/[:.]/g,"-").slice(0,19)+".webm";
+    const fd = new FormData();
+    fd.append("file", blob, name);
+    try{
+      const r = await api("/api/upload?path="+encodeURIComponent("/sdcard/VoiceMemos"),{method:"POST",body:fd});
+      const j = await r.json();
+      document.getElementById("vmStatus").textContent = j.ok ? T("保存しました")+": "+name : T("保存失敗");
+    }catch(e){ document.getElementById("vmStatus").textContent="ERR: "+e.message; }
+    vmLoad();
+  };
+  rec.stop();
+}
+async function vmLoad(){
+  const el = document.getElementById("vmList");
+  try{
+    const j = await (await api("/api/files?path="+encodeURIComponent("/sdcard/VoiceMemos"))).json();
+    const files = (j.entries||[]).filter(e=>!e.dir && /\.(webm|ogg|mp3|m4a|wav)$/i.test(e.name)).sort((a,b)=>b.mtime-a.mtime);
+    el.innerHTML = files.map(f=>{
+      const url = "/api/file?path="+encodeURIComponent(f.path);
+      return `<div style="display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #eee">`+
+        `<audio controls preload="none" src="${url}" style="height:28px;flex:1"></audio>`+
+        `<button class="mini" onclick="vmTranscribeFile('${esc(f.path)}')">📝</button>`+
+        `<a class="mini" href="${url}" download>⬇</a></div>`;
+    }).join("") || `<div class="meta">${T("録音がありません")}</div>`;
+  }catch(e){ el.innerHTML=`<div class="meta">${T("フォルダなし")}</div>`; }
+}
+async function vmTranscribeFile(path){
+  document.getElementById("vmStatus").textContent=T("文字起こし中...");
+  try{
+    const r = await fetch("/api/file?path="+encodeURIComponent(path));
+    const blob = await r.blob();
+    const rr = await api("/api/transcribe",{method:"POST",body:blob});
+    const j = await rr.json();
+    if(j.ok){ document.getElementById("vmText").textContent = j.text; document.getElementById("vmStatus").textContent=T("完了"); }
+    else document.getElementById("vmStatus").textContent = j.error||T("失敗");
+  }catch(e){ document.getElementById("vmStatus").textContent="ERR: "+e.message; }
+}
+async function vmTranscribe(){
+  // 録音中のデータを直接文字起こし（未保存分）
+  if(vmChunks.length){
+    const blob = new Blob(vmChunks,{type:"audio/webm"});
+    document.getElementById("vmStatus").textContent=T("文字起こし中...");
+    try{
+      const rr = await api("/api/transcribe",{method:"POST",body:blob});
+      const j = await rr.json();
+      if(j.ok){ document.getElementById("vmText").textContent=j.text; document.getElementById("vmStatus").textContent=T("完了"); }
+      else document.getElementById("vmStatus").textContent=j.error||T("失敗");
+    }catch(e){ document.getElementById("vmStatus").textContent="ERR: "+e.message; }
+  }else{ vmTranscribeFile(""); }
+}
+
+/* --- デバイス間チャット --- */
+function chatMe(){
+  let m = document.getElementById("chatMe")?.value.trim();
+  if(!m){ m = localStorage.getItem("chatMe")||"me"; }
+  localStorage.setItem("chatMe", m);
+  return m;
+}
+async function chatLoad(){
+  const me = chatMe();
+  const to = document.getElementById("chatTo")?.value.trim()||"";
+  try{
+    const j = await (await api("/api/bbs")).json();
+    const items = (j.items||[]).filter(it=>{
+      const t = it.to||"";
+      // 宛先なし=ブロードキャスト、または自分宛/自分から
+      return !t || t===to || it.name===me || (to && (it.name===to || t===me));
+    }).slice(-100);
+    document.getElementById("chatList").innerHTML = items.map(it=>{
+      const mine = it.name===me;
+      const d = new Date(it.t||0);
+      return `<div style="margin:4px 0;text-align:${mine?"right":"left"}">`+
+        `<div style="display:inline-block;max-width:80%;padding:6px 10px;border-radius:10px;font-size:13px;`+
+        `background:${mine?"#bbdefb":"#fff"};border:1px solid #ddd;text-align:left">`+
+        `<b style="font-size:11px;color:${mine?"#1565c0":"#6a1b9a"}">${esc(it.name)}${it.to?" → "+esc(it.to):""}</b> `+
+        `<span class="meta" style="font-size:10px">${d.toLocaleTimeString()}</span>`+
+        `<div>${esc(it.text).replace(/\n/g,"<br>")}</div></div></div>`;
+    }).join("") || `<div class="meta">${T("メッセージなし")}</div>`;
+    const cl = document.getElementById("chatList"); cl.scrollTop = cl.scrollHeight;
+  }catch(e){}
+}
+async function chatSend(){
+  const text = document.getElementById("chatText").value.trim();
+  if(!text) return;
+  const name = chatMe();
+  const to = document.getElementById("chatTo")?.value.trim()||"";
+  document.getElementById("chatText").value = "";
+  await api("/api/bbs",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name,text,to})});
+  chatLoad();
+}
+
+/* --- 間違い探しゲーム --- */
+let spotDiffs=[];
+function spotNew(){
+  const n = parseInt(document.getElementById("spotDiff")?.value)||5;
+  document.getElementById("spotTotal").textContent = n;
+  // ランダムな図形シーンを2枚生成（右にn箇所の違い）
+  const W=300,H=300;
+  const gen = (withDiff)=>{
+    const cv = document.createElement("canvas"); cv.width=W; cv.height=H;
+    const c = cv.getContext("2d");
+    c.fillStyle="#e3f2fd"; c.fillRect(0,0,W,H);
+    const shapes=[];
+    const colors=["#e53935","#fb8c00","#43a047","#1e88e5","#8e24aa","#fdd835","#546e7a","#d81b60"];
+    for(let i=0;i<12;i++){
+      const x=Math.random()*W, y=Math.random()*H;
+      const r=15+Math.random()*30;
+      const col=colors[Math.floor(Math.random()*colors.length)];
+      const type=Math.floor(Math.random()*3);
+      shapes.push({x,y,r,col,type});
+    }
+    shapes.forEach((s,i)=>{
+      c.fillStyle=s.col; c.strokeStyle="#333"; c.lineWidth=1.5;
+      if(s.type===0){ c.beginPath(); c.arc(s.x,s.y,s.r,0,7); c.fill(); c.stroke(); }
+      else if(s.type===1){ c.fillRect(s.x-s.r,s.y-s.r,s.r*2,s.r*2); c.strokeRect(s.x-s.r,s.y-s.r,s.r*2,s.r*2); }
+      else { c.beginPath(); c.moveTo(s.x,s.y-s.r); c.lineTo(s.x+s.r,s.y+s.r); c.lineTo(s.x-s.r,s.y+s.r); c.closePath(); c.fill(); c.stroke(); }
+    });
+    // 違いを作る
+    if(withDiff){
+      spotDiffs=[];
+      const idxs=[...Array(shapes.length).keys()].sort(()=>Math.random()-0.5).slice(0,Math.min(n,shapes.length));
+      idxs.forEach(i=>{
+        const s=shapes[i];
+        const nx=Math.max(20,Math.min(W-20,s.x+(Math.random()*60-30)));
+        const ny=Math.max(20,Math.min(H-20,s.y+(Math.random()*60-30)));
+        spotDiffs.push({x:nx,y:ny,r:s.r});
+        // 元の図形を消して別の場所に描く
+        c.fillStyle="#e3f2fd"; c.fillRect(s.x-s.r-3,s.y-s.r-3,s.r*2+6,s.r*2+6);
+        c.fillStyle=s.col;
+        if(s.type===0){ c.beginPath(); c.arc(nx,ny,s.r,0,7); c.fill(); c.stroke(); }
+        else if(s.type===1){ c.fillRect(nx-s.r,ny-s.r,s.r*2,s.r*2); c.strokeRect(nx-s.r,ny-s.r,s.r*2,s.r*2); }
+        else { c.beginPath(); c.moveTo(nx,ny-s.r); c.lineTo(nx+s.r,ny+s.r); c.lineTo(nx-s.r,ny+s.r); c.closePath(); c.fill(); c.stroke(); }
+      });
+    }
+    return cv;
+  };
+  const L=document.getElementById("spotL"), R=document.getElementById("spotR");
+  L.getContext("2d").drawImage(gen(false),0,0);
+  R.getContext("2d").drawImage(gen(true),0,0);
+  document.getElementById("spotCount").textContent="0";
+  // クリック判定
+  [L,R].forEach(cv=>{
+    cv.onclick = e=>{
+      const r=cv.getBoundingClientRect();
+      const x=(e.clientX-r.left)*(W/r.width), y=(e.clientY-r.top)*(H/r.height);
+      const hit = spotDiffs.findIndex(d=>Math.hypot(d.x-x,d.y-y)<d.r+8);
+      if(hit>=0 && !spotDiffs[hit].found){
+        spotDiffs[hit].found=true;
+        const c=cv.getContext("2d");
+        c.strokeStyle="#00c853"; c.lineWidth=3;
+        c.beginPath(); c.arc(spotDiffs[hit].x,spotDiffs[hit].y,spotDiffs[hit].r+5,0,7); c.stroke();
+        const cnt = spotDiffs.filter(d=>d.found).length;
+        document.getElementById("spotCount").textContent = cnt;
+        if(cnt>=spotDiffs.length){ toast(T("クリア"), T("全て見つけました！")); voiceSpeak(T("おめでとうございます")); }
+      }
+    };
+  });
+}
+
+/* --- 楽譜ビューア --- */
+let scoreFiles=[], scoreIdx=0, scoreZoomV=1;
+async function scoreLoad(){
+  const dir = document.getElementById("scoreDir").value.trim()||".";
+  try{
+    const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
+    scoreFiles = (j.entries||[]).filter(e=>!e.dir && /\.(jpe?g|png|webp|gif)$/i.test(e.name));
+    scoreIdx = 0; scoreZoomV=1;
+    scoreShow();
+    if(!scoreFiles.length) toast(T("画像なし"), T("画像ファイルがありません"));
+  }catch(e){ toast(T("エラー"), e.message); }
+}
+function scoreShow(){
+  const img = document.getElementById("scoreImg");
+  const f = scoreFiles[scoreIdx];
+  if(!f){ img.src=""; document.getElementById("scoreInfo").textContent=T("画像なし"); return; }
+  img.src = "/api/file?path="+encodeURIComponent(f.path);
+  img.style.transform = "scale("+scoreZoomV+")";
+  document.getElementById("scoreInfo").textContent = (scoreIdx+1)+"/"+scoreFiles.length+" "+f.name;
+}
+function scoreNav(d){ scoreIdx=(scoreIdx+d+scoreFiles.length)%scoreFiles.length; scoreShow(); }
+function scoreZoom(d){ scoreZoomV=Math.max(0.3,Math.min(4,scoreZoomV+d)); scoreShow(); }
+function scoreReset(){ scoreZoomV=1; scoreShow(); }
+
+/* --- モーション検知時の自動スクリーンショット保存 --- */
+async function camSaveSnapshot(){
+  const v = document.getElementById("camVideo");
+  if(!v||!v.videoWidth) return;
+  const cv = document.createElement("canvas");
+  cv.width = v.videoWidth; cv.height = v.videoHeight;
+  cv.getContext("2d").drawImage(v,0,0);
+  cv.toBlob(async blob=>{
+    const name = "motion_"+new Date().toISOString().replace(/[:.]/g,"-").slice(0,19)+".jpg";
+    const fd = new FormData();
+    fd.append("file", blob, name);
+    try{ await api("/api/upload?path="+encodeURIComponent("/sdcard/Motion"),{method:"POST",body:fd}); }catch(e){}
+  },"image/jpeg",0.8);
+}
+
 </script>
 </body>
 </html>

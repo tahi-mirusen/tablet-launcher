@@ -73,12 +73,14 @@ object NotifStore {
                 replyable.put(a?.remoteInputs?.isNotEmpty() == true)
             }
         }
-        // 通知ルール: ミュート対象pkgは履歴には残すがトースト/SSE通知しない
+        // 通知ルール: ミュート対象pkgは履歴には残すがトースト/SSE通知しない（重要pkgは例外）
         val muted = try {
             val c = appCtx
             if (c == null) false else {
-                val arr = org.json.JSONArray(Prefs.notifMutedJson(c))
-                (0 until arr.length()).any { arr.optString(it) == sbn.packageName }
+                if (Prefs.notifIsCritPkg(c, sbn.packageName)) false else {
+                    val arr = org.json.JSONArray(Prefs.notifMutedJson(c))
+                    (0 until arr.length()).any { arr.optString(it) == sbn.packageName }
+                }
             }
         } catch (e: Exception) { false }
         val j = JSONObject()

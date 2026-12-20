@@ -114,7 +114,7 @@ object P2P {
         val title = if (type.contains("速報"))
             I18n.tf(ctx, "地震速報 — {0}", shindo)
         else I18n.tf(ctx, "地震情報 — {0}", shindo)
-        Quake.notify(ctx, title, text)
+        Quake.notify(ctx, title, text, scaleText(maxScale))
     }
 
     // 556: 緊急地震速報（警報）
@@ -165,7 +165,7 @@ object P2P {
         val eewTitle = I18n.tf(ctx, "緊急地震速報 — {0}", shindo)
         val eewText = "${if (name.isNotEmpty()) "$name  " else ""}M${if (mag >= 0) mag else "-"}  " +
             I18n.tf(ctx, "最大予測{0}", shindo)
-        Quake.eewNotify(ctx, eewTitle, eewText)
+        Quake.eewNotify(ctx, eewTitle, eewText, scaleText(maxTo))
         val match = Quake.eewMatchInfo(ctx, areas)
         if (match != null) {
             val (regionLabel, mMax) = match

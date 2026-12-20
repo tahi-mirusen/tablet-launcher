@@ -57,6 +57,10 @@ object Prefs {
     private const val KEY_BACKUP_DAILY = "backup_daily"
     private const val KEY_BACKUP_FREE_PCT = "backup_free_pct"
     private const val KEY_SCHED_SCREEN_OFF = "sched_screen_off"
+    private const val KEY_KAKEIBO_BUDGET = "kakeibo_budget"
+    private const val KEY_NOTIF_CRIT_PKGS = "notif_crit_pkgs"
+    private const val KEY_NOTIF_QUIET_BYPASS = "notif_quiet_bypass"
+    private const val KEY_TRANSCRIBE_URL = "transcribe_url"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -484,6 +488,43 @@ object Prefs {
     fun schedScreenOff(c: Context) = sp(c).getString(KEY_SCHED_SCREEN_OFF, "") ?: ""
     fun setSchedScreenOff(c: Context, v: String) {
         sp(c).edit().putString(KEY_SCHED_SCREEN_OFF, v.take(20)).apply()
+    }
+
+    // 家計簿の月予算（円。0=なし）
+    fun kakeiboBudget(c: Context) = sp(c).getInt(KEY_KAKEIBO_BUDGET, 0)
+    fun setKakeiboBudget(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_KAKEIBO_BUDGET, v.coerceIn(0, 10_000_000)).apply()
+    }
+
+    // 通知ルール拡張: 静粛時間を無視する重要pkg(JSON配列)と、静粛中でも通知する震度(0=なし)
+    fun notifCritPkgsJson(c: Context) = sp(c).getString(KEY_NOTIF_CRIT_PKGS, "[]") ?: "[]"
+    fun setNotifCritPkgsJson(c: Context, v: String) {
+        sp(c).edit().putString(KEY_NOTIF_CRIT_PKGS, v.take(8000)).apply()
+    }
+    fun notifQuietBypassLvl(c: Context) = sp(c).getInt(KEY_NOTIF_QUIET_BYPASS, 0)
+    fun setNotifQuietBypassLvl(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_NOTIF_QUIET_BYPASS, v.coerceIn(0, 7)).apply()
+    }
+    /** 静粛時間中でも通知してよいか（震度バイパス判定用） */
+    fun notifQuietBypass(c: Context, maxi: String): Boolean {
+        val lvl = notifQuietBypassLvl(c)
+        if (lvl <= 0 || !notifQuietActive(c)) return false
+        val s = maxi.trim()
+        val d = s.firstOrNull { it.isDigit() }?.digitToIntOrNull() ?: return false
+        return d >= lvl
+    }
+    /** pkgが重要通知対象か */
+    fun notifIsCritPkg(c: Context, pkg: String): Boolean {
+        return try {
+            val a = org.json.JSONArray(notifCritPkgsJson(c))
+            (0 until a.length()).any { a.optString(it) == pkg }
+        } catch (e: Exception) { false }
+    }
+
+    // 音声文字起こしAPI（OpenAI互換 /audio/transcriptions。空=無効）
+    fun transcribeUrl(c: Context) = sp(c).getString(KEY_TRANSCRIBE_URL, "") ?: ""
+    fun setTranscribeUrl(c: Context, v: String) {
+        sp(c).edit().putString(KEY_TRANSCRIBE_URL, v.take(500)).apply()
     }
 
     // 省電力モード（CPUガバナー powersave/interactive）

@@ -22,9 +22,23 @@ object Backup {
         val usb = usbRoot() ?: return "USBメモリが見つかりません"
         val sources = Prefs.backupSources(ctx)
         if (sources.isEmpty()) return "バックアップ対象フォルダが未設定です"
-        val base = File(usb, DEST_DIR).apply { mkdirs() }
-        var copied = 0; var skipped = 0; var failed = 0
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        // 世代管理: 既存のTabletBackupをタイムスタンプ付きにリネーム（最新8世代保持）
+        val base = File(usb, DEST_DIR)
+        if (base.isDirectory) {
+            try {
+                val gens = usb.listFiles { f -> f.isDirectory && f.name.startsWith(DEST_DIR + "_") }
+                    ?.sortedByDescending { it.name } ?: emptyList()
+                val rotated = File(usb, "${DEST_DIR}_$stamp")
+                if (base.renameTo(rotated)) {
+                    (gens + rotated).drop(8).forEach { g ->
+                        g.deleteRecursively()
+                    }
+                }
+            } catch (e: Exception) { }
+        }
+        base.mkdirs()
+        var copied = 0; var skipped = 0; var failed = 0
         for (srcPath in sources) {
             val src = runCatching { File(srcPath).canonicalFile }.getOrNull()
                 ?.takeIf { it.isDirectory } ?: continue

@@ -174,6 +174,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/folders" -> apiFolders(session)
             path == "api/zipmulti" && session.method == Method.POST -> apiZipMulti(session)
             path == "api/backup" -> apiBackup(session)
+            path == "api/backup/gens" -> apiBackupGens(session)
             path == "api/stats" -> apiStats()
             path == "api/sysgraph" && session.method == Method.GET -> apiSysGraph(session)
             path == "api/schedule" -> apiSchedule(session)
@@ -267,6 +268,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/fetch" && session.method == Method.GET -> apiFetch(session)
             path == "api/kakeibo" -> apiKakeibo(session)
             path == "api/bbs" -> apiBbs(session)
+            path == "api/reader" -> apiReader(session)
+            path == "api/transcribe" && session.method == Method.POST -> apiTranscribe(session)
+            path == "api/transcribe/url" -> apiTranscribeUrl(session)
+            path == "api/speak" && session.method == Method.POST -> apiSpeak(session)
+            path == "api/screenoff" && session.method == Method.POST -> apiScreenOff(session)
             path == "api/location" && session.method == Method.GET -> apiLocation(session)
             path == "api/totp" -> apiTotp(session)
             path == "api/update/check" -> apiUpdateCheck()
@@ -490,6 +496,31 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             .put("daily", Prefs.backupDaily(ctx))
             .put("freePct", Prefs.backupFreePct(ctx))
             .put("sources", sourcesJson()))
+    }
+
+    // ---------- バックアップ世代一覧 ----------
+
+    private fun apiBackupGens(session: IHTTPSession?): Response {
+        val usb = Backup.usbRoot()
+            ?: return json(JSONObject().put("ok", false).put("error", "no usb"))
+        val gens = JSONArray()
+        // 現行 + 世代ローテーション済みを全て列挙
+        val dirs = usb.listFiles { f -> f.isDirectory &&
+            (f.name == "TabletBackup" || f.name.startsWith("TabletBackup_")) }
+            ?.sortedByDescending { it.name } ?: emptyList()
+        for (d in dirs) {
+            var size = 0L; var count = 0
+            try {
+                d.walkTopDown().forEach { f -> if (f.isFile) { size += f.length(); count++ } }
+            } catch (e: Exception) { }
+            gens.put(JSONObject().put("name", d.name)
+                .put("stamp", d.name.removePrefix("TabletBackup").removePrefix("_")
+                    .ifEmpty { "current" })
+                .put("files", count)
+                .put("size", size))
+        }
+        return json(JSONObject().put("ok", true).put("usb", usb.path)
+            .put("gens", gens))
     }
 
     // ---------- static files (assets/www) ----------
@@ -810,6 +841,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         val trim = j.optBoolean("trim", false) // 端の単色余白を自動切り落とし
         val bright = j.optInt("bright", 0).coerceIn(-100, 100)
         val contrast = j.optDouble("contrast", 1.0).coerceIn(0.1, 3.0)
+        val wmText = j.optString("text", "").take(100)   // 透かし/テキスト合成
+        val wmPos = j.optString("textPos", "br")          // tl/tr/bl/br/cc
         val quality = j.optInt("quality", 90).coerceIn(10, 100)
         val results = JSONArray()
         var done = 0; var failed = 0
@@ -865,6 +898,32 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                         bmp.config ?: Bitmap.Config.ARGB_8888)
                     android.graphics.Canvas(out).drawBitmap(bmp, 0f, 0f,
                         android.graphics.Paint().apply { colorFilter = f })
+                    bmp.recycle(); bmp = out
+                }
+                // テキスト合成（透かし）
+                if (wmText.isNotBlank()) {
+                    val out = Bitmap.createBitmap(bmp.width, bmp.height,
+                        bmp.config ?: Bitmap.Config.ARGB_8888)
+                    val cv = android.graphics.Canvas(out)
+                    cv.drawBitmap(bmp, 0f, 0f, null)
+                    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = (bmp.height * 0.045f).coerceIn(14f, 64f)
+                        setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
+                    }
+                    val tw = p.measureText(wmText)
+                    val pad = bmp.height * 0.03f
+                    val x = when (wmPos) {
+                        "tl" -> pad; "tr" -> bmp.width - tw - pad
+                        "cc" -> (bmp.width - tw) / 2f
+                        else -> bmp.width - tw - pad   // br/bl
+                    }
+                    val y = when (wmPos) {
+                        "tl", "tr" -> p.textSize + pad
+                        "cc" -> bmp.height / 2f + p.textSize / 3f
+                        else -> bmp.height - pad
+                    }
+                    cv.drawText(wmText, x, y, p)
                     bmp.recycle(); bmp = out
                 }
                 val dir = src.parentFile
@@ -1338,6 +1397,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                 .put("screenOff", Prefs.schedScreenOff(ctx))
                 .put("notifMuted", Prefs.notifMutedJson(ctx))
                 .put("notifQuiet", Prefs.notifQuiet(ctx))
+                .put("notifCritPkgs", Prefs.notifCritPkgsJson(ctx))
+                .put("notifQuietBypass", Prefs.notifQuietBypassLvl(ctx))
                 .put("jobs", Prefs.schedJobsJson(ctx))
                 .put("log", ServerService.instance?.schedLogList(30)
                     ?: JSONArray()))
@@ -1350,6 +1411,10 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         if (j.has("notifMuted")) Prefs.setNotifMutedJson(ctx,
             j.optJSONArray("notifMuted")?.toString() ?: "[]")
         if (j.has("notifQuiet")) Prefs.setNotifQuiet(ctx, j.optString("notifQuiet"))
+        if (j.has("notifCritPkgs")) Prefs.setNotifCritPkgsJson(ctx,
+            j.optJSONArray("notifCritPkgs")?.toString() ?: "[]")
+        if (j.has("notifQuietBypass")) Prefs.setNotifQuietBypassLvl(ctx,
+            j.optInt("notifQuietBypass", 0))
         if (j.has("jobs")) Prefs.setSchedJobsJson(ctx,
             j.optJSONArray("jobs")?.toString() ?: "[]")
         return json(JSONObject().put("ok", true)
@@ -2999,10 +3064,16 @@ async function send(){
                     for (i in 0 until arr.length()) items.put(arr.get(i))
                 }
             } catch (e: Exception) { }
-            return json(JSONObject().put("ok", true).put("items", items))
+            return json(JSONObject().put("ok", true).put("items", items)
+                .put("budget", Prefs.kakeiboBudget(ctx)))
         }
         val body = String(readBody(session), utf8)
         val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        if (j.has("budget")) {
+            Prefs.setKakeiboBudget(ctx, j.optInt("budget", 0))
+            return json(JSONObject().put("ok", true)
+                .put("budget", Prefs.kakeiboBudget(ctx)))
+        }
         val items = JSONArray()
         try {
             if (kakeiboFile().exists()) {
@@ -3011,12 +3082,16 @@ async function send(){
                 if (arr != null) for (i in 0 until arr.length()) items.put(arr.get(i))
             }
         } catch (e: Exception) { }
+        var added = false
         when (j.optString("action")) {
-            "add" -> items.put(JSONObject()
-                .put("t", System.currentTimeMillis())
-                .put("amount", j.optDouble("amount", 0.0))
-                .put("cat", j.optString("cat", "その他"))
-                .put("memo", j.optString("memo", "")))
+            "add" -> {
+                items.put(JSONObject()
+                    .put("t", System.currentTimeMillis())
+                    .put("amount", j.optDouble("amount", 0.0))
+                    .put("cat", j.optString("cat", "その他"))
+                    .put("memo", j.optString("memo", "")))
+                added = true
+            }
             "del" -> {
                 val idx = j.optInt("idx", -1)
                 if (idx in 0 until items.length()) items.remove(idx)
@@ -3026,7 +3101,148 @@ async function send(){
         try {
             kakeiboFile().writeText(JSONObject().put("items", items).toString())
         } catch (e: Exception) { }
+        // 月予算超過チェック
+        if (added) {
+            val budget = Prefs.kakeiboBudget(ctx)
+            if (budget > 0) {
+                val cal = java.util.Calendar.getInstance()
+                var total = 0.0
+                for (i in 0 until items.length()) {
+                    val it = items.optJSONObject(i) ?: continue
+                    val d = java.util.Date(it.optLong("t", 0))
+                    cal.time = d
+                    if (cal.get(java.util.Calendar.MONTH) ==
+                        java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) &&
+                        cal.get(java.util.Calendar.YEAR) ==
+                        java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)) {
+                        total += it.optDouble("amount", 0.0)
+                    }
+                }
+                if (total > budget) {
+                    Quake.notify(ctx, I18n.t(ctx, "家計簿"),
+                        I18n.tf(ctx, "今月の支出が予算を超えました（¥{0} / 予算¥{1}）",
+                            "%,.0f".format(total), "%,.0f".format(budget.toDouble())))
+                }
+            }
+        }
+        return json(JSONObject().put("ok", true).put("items", items)
+            .put("budget", Prefs.kakeiboBudget(ctx)))
+    }
+
+    // ---------- RSS記事保存 ----------
+
+    private fun readerFile() = java.io.File(ctx.filesDir, "reader.json")
+
+    private fun apiReader(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            val items = JSONArray()
+            try {
+                if (readerFile().exists()) {
+                    val j = JSONObject(readerFile().readText())
+                    val arr = j.optJSONArray("items") ?: JSONArray()
+                    for (i in 0 until arr.length()) items.put(arr.get(i))
+                }
+            } catch (e: Exception) { }
+            return json(JSONObject().put("ok", true).put("items", items))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val items = JSONArray()
+        try {
+            if (readerFile().exists()) {
+                val old = JSONObject(readerFile().readText())
+                val arr = old.optJSONArray("items")
+                if (arr != null) for (i in 0 until arr.length()) items.put(arr.get(i))
+            }
+        } catch (e: Exception) { }
+        when (j.optString("action")) {
+            "add" -> items.put(JSONObject()
+                .put("t", System.currentTimeMillis())
+                .put("title", j.optString("title").take(300))
+                .put("link", j.optString("link").take(1000))
+                .put("desc", j.optString("desc").take(1000)))
+            "del" -> {
+                val idx = j.optInt("idx", -1)
+                if (idx in 0 until items.length()) items.remove(idx)
+            }
+        }
+        try {
+            readerFile().writeText(JSONObject().put("items", items).toString())
+        } catch (e: Exception) { }
         return json(JSONObject().put("ok", true).put("items", items))
+    }
+
+    // ---------- 音声文字起こし（OpenAI互換 /audio/transcriptions へ転送） ----------
+
+    private fun apiTranscribe(session: IHTTPSession): Response {
+        val url = Prefs.transcribeUrl(ctx).trim()
+        if (url.isEmpty()) return jsonError(Status.BAD_REQUEST, "transcribe url not set")
+        if (!url.startsWith("http://") && !url.startsWith("https://"))
+            return jsonError(Status.BAD_REQUEST, "bad url")
+        val audio = readBody(session)
+        if (audio.isEmpty()) return jsonError(Status.BAD_REQUEST, "empty audio")
+        return try {
+            val boundary = "----SevTabOS" + System.currentTimeMillis()
+            val out = java.io.ByteArrayOutputStream()
+            fun part(name: String, value: String) {
+                out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
+            }
+            part("model", "whisper-1")
+            part("language", "ja")
+            part("response_format", "json")
+            out.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"memo.webm\"\r\nContent-Type: audio/webm\r\n\r\n".toByteArray())
+            out.write(audio)
+            out.write("\r\n--$boundary--\r\n".toByteArray())
+            val bodyBytes = out.toByteArray()
+            val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 60000
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            conn.outputStream.use { it.write(bodyBytes) }
+            val code = conn.responseCode
+            val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.readText() ?: ""
+            conn.disconnect()
+            if (code !in 200..299) return jsonError(Status.INTERNAL_ERROR, "http $code: ${resp.take(200)}")
+            val rj = try { JSONObject(resp) } catch (e: Exception) { JSONObject() }
+            json(JSONObject().put("ok", true).put("text", rj.optString("text", "")))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "transcribe failed")
+        }
+    }
+
+    // ---------- 文字起こしAPI設定 ----------
+
+    private fun apiTranscribeUrl(session: IHTTPSession): Response {
+        if (session.method == Method.POST) {
+            val body = String(readBody(session), utf8)
+            val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+            if (j.has("url")) Prefs.setTranscribeUrl(ctx, j.optString("url"))
+        }
+        return json(JSONObject().put("ok", true)
+            .put("url", Prefs.transcribeUrl(ctx)))
+    }
+
+    // ---------- TTS読み上げ ----------
+
+    private fun apiSpeak(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val text = j.optString("text").trim().take(500)
+        if (text.isEmpty()) return jsonError(Status.BAD_REQUEST, "empty")
+        Quake.speakTts(ctx, text)
+        return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- 画面OFF（離席検知用） ----------
+
+    private fun apiScreenOff(session: IHTTPSession): Response {
+        try {
+            Runtime.getRuntime().exec(arrayOf("su","-c","input keyevent 223"))
+        } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true))
     }
 
     // ---------- BBS / 伝言板 ----------
@@ -3053,7 +3269,9 @@ async function send(){
         try {
             bbsFile().appendText(JSONObject()
                 .put("t", System.currentTimeMillis())
-                .put("name", name).put("text", text).toString() + "\n")
+                .put("name", name)
+                .put("to", j.optString("to").trim().take(40))
+                .put("text", text).toString() + "\n")
             // 500行制限
             val lines = bbsFile().readLines()
             if (lines.size > 500) bbsFile().writeText(lines.takeLast(500).joinToString("\n") + "\n")
