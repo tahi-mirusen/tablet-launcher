@@ -80,6 +80,7 @@ object Quake {
         lastReport = j
         try { SseHub.broadcast("quake", j.toString()) } catch (e: Exception) { }
         try { Collector.event("quake", JSONObject(j.toString())) } catch (e: Exception) { }
+        try { quakeAutoAction(j) } catch (e: Exception) { }
         try {
             val s = JSONObject(j.toString()).toString()
             recentReports.put(JSONObject(s))
@@ -224,6 +225,27 @@ object Quake {
             if (rat == atKey && r.optString("maxi") == maxi) return r
         }
         return null
+    }
+
+    /** 震度テキスト→数値（"5弱"/"5強"→5, "6弱"→6 等） */
+    fun intensityNum(maxi: String): Int {
+        val s = maxi.trim()
+        val d = s.firstOrNull { it.isDigit() }?.digitToIntOrNull() ?: return 0
+        return d.coerceIn(0, 7)
+    }
+
+    /** 新規検知時の自動アクション（閾値以上でバックアップ。backfill/catchupは除外） */
+    private fun quakeAutoAction(j: JSONObject) {
+        val ctx = appCtx ?: return
+        val src = j.optString("src")
+        if (src == "backfill" || src == "catchup") return
+        val lvl = Prefs.quakeAlertLvl(ctx)
+        if (lvl <= 0) return
+        if (intensityNum(j.optString("maxi")) < lvl) return
+        if (!Prefs.quakeAutoBackup(ctx)) return
+        Thread {
+            try { Backup.run(ctx) } catch (e: Exception) { }
+        }.apply { isDaemon = true; name = "quake-backup"; start() }
     }
 
     /** "5-"→"5弱" 等に整形 */

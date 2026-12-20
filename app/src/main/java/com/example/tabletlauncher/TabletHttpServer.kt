@@ -250,6 +250,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/notif/clear" && session.method == Method.POST -> apiNotifClear()
             path == "api/notif/open" && session.method == Method.POST -> apiNotifOpen()
             path == "api/notif/action" && session.method == Method.POST -> apiNotifAction(session)
+            path == "api/dupes" && session.method == Method.POST -> apiDupes(session)
+            path == "api/location" && session.method == Method.GET -> apiLocation(session)
+            path == "api/totp" -> apiTotp(session)
             path == "api/update/check" -> apiUpdateCheck()
             path == "api/update" && session.method == Method.POST -> apiUpdate(session)
             path == "api/settings/export" && session.method == Method.GET -> apiSettingsExport(session)
@@ -375,11 +378,19 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             FileOps.roots.forEach { r ->
                 val usb = FileOps.isUsbVolume(r)
                 val size = try { FileOps.dirSize(r) } catch (e: Exception) { 0L }
+                var files = 0
+                try {
+                    r.walkTopDown().forEach { f -> if (f.isFile) files++ }
+                } catch (e: Exception) { }
+                val stat = android.os.StatFs(r.path)
                 arr.put(JSONObject()
                     .put("path", r.path)
                     .put("name", if (usb) "USB ${r.name}" else r.name.ifBlank { r.path })
                     .put("usb", usb)
                     .put("size", size)
+                    .put("files", files)
+                    .put("free", stat.availableBytes)
+                    .put("total", stat.totalBytes)
                     .put("primary", r.path == FileOps.root.path))
             }
             return json(JSONObject().put("folders", arr))
@@ -745,6 +756,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         }
         val ext = when (format) { "png" -> "png"; "webp" -> "webp"; else -> "jpg" }
         val maxW = j.optInt("maxW", 0)
+        val rotate = j.optInt("rotate", 0)
         val quality = j.optInt("quality", 90).coerceIn(10, 100)
         val results = JSONArray()
         var done = 0; var failed = 0
@@ -766,6 +778,12 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                 val dopts = BitmapFactory.Options().apply { inSampleSize = sample }
                 var bmp = BitmapFactory.decodeFile(src.path, dopts)
                 if (bmp == null) { failed++; continue }
+                if (rotate != 0) {
+                    val m = android.graphics.Matrix()
+                    m.postRotate(rotate.toFloat())
+                    val rb = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                    if (rb != bmp) { bmp.recycle(); bmp = rb }
+                }
                 if (maxW > 0 && bmp.width > maxW) {
                     val sc = maxW.toFloat() / bmp.width
                     val nb = Bitmap.createScaledBitmap(bmp,
@@ -2188,6 +2206,8 @@ async function send(){
                 .put("pollAt", Quake.lastFetchAt)
                 .put("pollErr", Quake.lastFetchErr ?: JSONObject.NULL)
                 .put("pollCount", Quake.lastFetchCount)
+                .put("alertLvl", Prefs.quakeAlertLvl(ctx))
+                .put("autoBackup", Prefs.quakeAutoBackup(ctx))
             return json(j)
         }
         val body = String(readBody(session), utf8)
@@ -2204,6 +2224,12 @@ async function send(){
         }
         if (j.has("region")) {
             Prefs.setRegion(ctx, j.optString("region"))
+        }
+        if (j.has("alertLvl")) {
+            Prefs.setQuakeAlertLvl(ctx, j.optInt("alertLvl", 0))
+        }
+        if (j.has("autoBackup")) {
+            Prefs.setQuakeAutoBackup(ctx, j.optBoolean("autoBackup", false))
         }
         // 居住地域が日本以外の場合はEEWを強制OFF
         if (Prefs.region(ctx) != "JP" && j.optBoolean("eewSound", false)) {
@@ -2592,6 +2618,169 @@ async function send(){
         }
     }
 
+    // ---------- duplicate file detection ----------
+
+    /** 指定フォルダ配下を再帰スキャンし、SHA-256が一致する重複グループを返す */
+    private fun apiDupes(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val p = j.optString("path").trim()
+        val base = try {
+            FileOps.resolve(if (p.isEmpty()) "." else p)
+        } catch (e: Exception) {
+            return jsonError(Status.BAD_REQUEST, "bad path")
+        }
+        if (!base.isDirectory) return jsonError(Status.BAD_REQUEST, "not a directory")
+        val minSize = j.optLong("minSize", 0).coerceAtLeast(0)
+        // サイズでグループ化（0バイトとminSize未満は除外）
+        val bySize = HashMap<Long, MutableList<File>>()
+        var scanned = 0
+        try {
+            base.walkTopDown().forEach { f ->
+                if (!f.isFile || f.length() <= 0 || f.length() < minSize) return@forEach
+                if (scanned > 30000) return@forEach
+                scanned++
+                bySize.getOrPut(f.length()) { mutableListOf() }.add(f)
+            }
+        } catch (e: Exception) { }
+        val groups = JSONArray()
+        var dupFiles = 0
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        for ((size, files) in bySize) {
+            if (files.size < 2 || groups.length() >= 200) continue
+            // ハッシュは512MBまで
+            if (size > 512L * 1024 * 1024) continue
+            val byHash = HashMap<String, MutableList<File>>()
+            for (f in files) {
+                try {
+                    md.reset()
+                    f.inputStream().use { ins ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = ins.read(buf)
+                            if (n < 0) break
+                            md.update(buf, 0, n)
+                        }
+                    }
+                    val hex = md.digest().joinToString("") { "%02x".format(it) }
+                    byHash.getOrPut(hex) { mutableListOf() }.add(f)
+                } catch (e: Exception) { }
+            }
+            for ((hash, dups) in byHash) {
+                if (dups.size < 2) continue
+                val arr = JSONArray()
+                dups.sortedByDescending { it.lastModified() }.forEach { f ->
+                    arr.put(JSONObject()
+                        .put("path", FileOps.relOf(f))
+                        .put("name", f.name)
+                        .put("size", f.length())
+                        .put("mtime", f.lastModified()))
+                }
+                dupFiles += dups.size
+                groups.put(JSONObject()
+                    .put("hash", hash.take(12))
+                    .put("size", size)
+                    .put("wasted", size * (dups.size - 1))
+                    .put("files", arr))
+                if (groups.length() >= 200) break
+            }
+        }
+        return json(JSONObject()
+            .put("ok", true)
+            .put("scanned", scanned)
+            .put("groups", groups.length())
+            .put("dupFiles", dupFiles)
+            .put("items", groups))
+    }
+
+    // ---------- GPS current location ----------
+
+    private fun apiLocation(session: IHTTPSession): Response {
+        val fine = androidx.core.content.ContextCompat.checkSelfPermission(ctx,
+            android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(ctx,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            return json(JSONObject().put("ok", false)
+                .put("error", "location permission denied"))
+        }
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE)
+            as? android.location.LocationManager ?: return jsonError(Status.INTERNAL_ERROR, "no lm")
+        var best: android.location.Location? = null
+        for (p in listOf(android.location.LocationManager.GPS_PROVIDER,
+            android.location.LocationManager.NETWORK_PROVIDER,
+            android.location.LocationManager.PASSIVE_PROVIDER)) {
+            try {
+                @Suppress("MissingPermission")
+                val l = lm.getLastKnownLocation(p) ?: continue
+                if (best == null || l.time > best!!.time ||
+                    (l.time == best!!.time && l.accuracy < best!!.accuracy)) best = l
+            } catch (e: Exception) { }
+        }
+        val l = best ?: return json(JSONObject().put("ok", false).put("error", "no fix"))
+        return json(JSONObject().put("ok", true)
+            .put("lat", l.latitude).put("lon", l.longitude)
+            .put("acc", if (l.hasAccuracy()) l.accuracy.toDouble() else JSONObject.NULL)
+            .put("alt", if (l.hasAltitude()) l.altitude else JSONObject.NULL)
+            .put("provider", l.provider ?: "")
+            .put("at", l.time)
+            .put("ageSec", ((System.currentTimeMillis() - l.time) / 1000).toInt()))
+    }
+
+    // ---------- TOTP 2FA ----------
+
+    @Volatile private var totpPendingSecret = ""
+
+    private fun apiTotp(session: IHTTPSession): Response {
+        if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
+        if (session.method == Method.GET) {
+            return json(JSONObject()
+                .put("enabled", Prefs.totpEnabled(ctx))
+                .put("pending", totpPendingSecret.isNotEmpty())
+                .put("secret", if (totpPendingSecret.isNotEmpty()) totpPendingSecret
+                    else Prefs.totpSecret(ctx).ifEmpty { JSONObject.NULL })
+                .put("uri", if (totpPendingSecret.isNotEmpty())
+                    Totp.provisioningUri(totpPendingSecret, Prefs.authUser(ctx))
+                    else JSONObject.NULL))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        when (j.optString("action")) {
+            "setup" -> {
+                if (Prefs.totpEnabled(ctx)) {
+                    return jsonError(Status.CONFLICT, "already enabled")
+                }
+                totpPendingSecret = Totp.newSecret()
+                return json(JSONObject().put("ok", true)
+                    .put("secret", totpPendingSecret)
+                    .put("uri", Totp.provisioningUri(totpPendingSecret, Prefs.authUser(ctx))))
+            }
+            "enable" -> {
+                val sec = totpPendingSecret.ifEmpty { Prefs.totpSecret(ctx) }
+                if (sec.isEmpty()) return jsonError(Status.BAD_REQUEST, "run setup first")
+                if (!Totp.verify(sec, j.optString("code"))) {
+                    return jsonError(Status.BAD_REQUEST, "invalid code")
+                }
+                Prefs.setTotpSecret(ctx, sec)
+                Prefs.setTotpEnabled(ctx, true)
+                totpPendingSecret = ""
+                return json(JSONObject().put("ok", true).put("enabled", true))
+            }
+            "disable" -> {
+                if (!Totp.verify(Prefs.totpSecret(ctx), j.optString("code"))) {
+                    return jsonError(Status.BAD_REQUEST, "invalid code")
+                }
+                Prefs.setTotpEnabled(ctx, false)
+                Prefs.setTotpSecret(ctx, "")
+                totpPendingSecret = ""
+                return json(JSONObject().put("ok", true).put("enabled", false))
+            }
+        }
+        return jsonError(Status.BAD_REQUEST, "action required")
+    }
+
     // ---------- SSE push events ----------
 
     private fun apiEvents(session: IHTTPSession): Response {
@@ -2967,7 +3156,8 @@ a.btn{display:inline-block;background:#1E88E5;color:#fff;border-radius:8px;text-
             .put("user", u?.name ?: JSONObject.NULL)
             .put("role", u?.role ?: JSONObject.NULL)
             .put("google", GoogleAuth.enabled())
-            .put("googleWeb", GoogleAuth.webEnabled()))
+            .put("googleWeb", GoogleAuth.webEnabled())
+            .put("totpRequired", Prefs.totpEnabled(ctx)))
     }
 
     private fun apiLogin(session: IHTTPSession): Response {
@@ -2978,6 +3168,14 @@ a.btn{display:inline-block;background:#1E88E5;color:#fff;border-radius:8px;text-
         val u = if (name.isEmpty() || pass.isEmpty()) null
             else Prefs.verifyUser(ctx, name, pass)
         if (u == null) return jsonError(Status.UNAUTHORIZED, "invalid user or password")
+        if (Prefs.totpEnabled(ctx)) {
+            val code = j.optString("totp").filter { it.isDigit() }
+            if (!Totp.verify(Prefs.totpSecret(ctx), code)) {
+                val r = newFixedLengthResponse(Status.UNAUTHORIZED, "application/json",
+                    JSONObject().put("error", "totp_required").toString())
+                return r
+            }
+        }
         val r = json(JSONObject().put("ok", true)
             .put("user", u.optString("name"))
             .put("role", u.optString("role")))

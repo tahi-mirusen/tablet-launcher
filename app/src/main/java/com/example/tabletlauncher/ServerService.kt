@@ -204,22 +204,61 @@ class ServerService : Service() {
                 }
                 if (key.isEmpty() || schedDone.contains(key)) continue
                 schedDone.add(key)
+                val cond = j.optJSONObject("cond")
+                if (cond != null && !jobCondOk(cond)) {
+                    schedLog(j, false, "cond")
+                    continue
+                }
                 val ok = runJob(j.optString("action"))
                 schedLog(j, ok)
             }
         } catch (e: Exception) { }
     }
 
+    /** ジョブ条件（batBelow=バッテリー残量%以下, cpuAbove=CPU使用率%超） */
+    private fun jobCondOk(cond: org.json.JSONObject): Boolean {
+        val batBelow = cond.optInt("batBelow", -1)
+        if (batBelow > 0) {
+            val lvl = Battery.read().optInt("level", -1)
+            if (lvl < 0 || lvl > batBelow) return false
+        }
+        val cpuAbove = cond.optInt("cpuAbove", -1)
+        if (cpuAbove > 0 && cpuPctNow() < cpuAbove) return false
+        return true
+    }
+
+    /** /proc/stat 2点測定でCPU使用率(%)を返す */
+    private fun cpuPctNow(): Int {
+        fun snap(): Pair<Long, Long>? {
+            return try {
+                val line = java.io.File("/proc/stat").readLines()
+                    .firstOrNull { it.startsWith("cpu ") } ?: return null
+                val v = line.trim().split(Regex("\\s+")).drop(1)
+                    .mapNotNull { it.toLongOrNull() }
+                if (v.size < 8) return null
+                val idle = v[3] + v[4]
+                val busy = v[0] + v[1] + v[2] + v[5] + v[6] + v[7]
+                busy to (busy + idle)
+            } catch (e: Exception) { null }
+        }
+        val a = snap() ?: return -1
+        try { Thread.sleep(300) } catch (e: InterruptedException) { return -1 }
+        val b = snap() ?: return -1
+        val db = b.first - a.first; val dt = b.second - a.second
+        return if (dt > 0) (db * 100 / dt).toInt() else -1
+    }
+
     private val schedLogFile get() = java.io.File(filesDir, "sched_log.jsonl")
 
-    private fun schedLog(j: org.json.JSONObject, ok: Boolean) {
+    private fun schedLog(j: org.json.JSONObject, ok: Boolean, note: String = "") {
         try {
-            schedLogFile.appendText(JSONObject()
+            val e = JSONObject()
                 .put("at", System.currentTimeMillis())
                 .put("id", j.optString("id"))
                 .put("action", j.optString("action"))
                 .put("ok", ok)
-                .toString() + "\n")
+            if (note.isNotEmpty()) e.put("note", note)
+            schedLogFile.appendText(e.toString() + "\n")
             val lines = schedLogFile.readLines()
             if (lines.size > 200)
                 schedLogFile.writeText(lines.takeLast(200).joinToString("\n") + "\n")

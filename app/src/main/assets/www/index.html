@@ -664,6 +664,8 @@
           <button id="fcPasteBtn" onclick="fcPaste()" disabled><span class="fe-ico">📋</span>貼り付け</button>
           <button onclick="openMyFolder()"><span class="fe-ico">👤</span>自分のフォルダー</button>
           <button id="feViewBtn" onclick="toggleFeView()"><span class="fe-ico">▦</span>タイル表示</button>
+          <button onclick="openDupes()"><span class="fe-ico">🔍</span>重複検出</button>
+          <button onclick="showCapacity()"><span class="fe-ico">📊</span>容量</button>
         </div>
         <div class="fe-addr" id="addrBar" title="クリックでパスをコピー"></div>
         <div id="shareBar" style="display:none"></div>
@@ -997,6 +999,12 @@
             </select>
             <button class="ghost" onclick="addSchedJob()">＋ 追加</button>
           </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+            <span class="meta">条件:</span>
+            <label class="meta">電池<input id="jobBatBelow" type="number" min="0" max="100" placeholder="%" style="width:56px;padding:3px">%以下</label>
+            <label class="meta">CPU<input id="jobCpuAbove" type="number" min="0" max="100" placeholder="%" style="width:56px;padding:3px">%超</label>
+            <span class="meta">（空欄=条件なし。時刻に条件を満たさない場合はその回をスキップ）</span>
+          </div>
           <div class="meta" style="margin-top:4px">毎日/毎時/毎週のいずれかで実行。実行結果は下のログに記録されます</div>
           <div id="schedLog" style="margin-top:8px;font-size:11px;max-height:120px;overflow:auto"></div>
         </div>
@@ -1091,6 +1099,24 @@
           <div class="meta" style="margin-top:4px">発表時にアラーム音量で約20秒鳴動。地域は地震予報区名の一部で指定（「千葉」なら千葉県全域が対象）。空欄なら全国のEEWで鳴る</div>
         </div>
         <div class="meta" style="margin-top:4px">P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知</div>
+        <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #90a4ae">
+          <div style="font-weight:600;margin-bottom:4px">地震後の自動アクション</div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <span class="meta">震度</span>
+            <select id="quakeAlertLvl" style="padding:4px">
+              <option value="0">アラートなし</option>
+              <option value="3">3以上</option><option value="4">4以上</option>
+              <option value="5">5以上</option><option value="6">6以上</option>
+              <option value="7">7のみ</option>
+            </select>
+            <span class="meta">で全画面警告</span>
+          </div>
+          <label class="meta" style="display:block;margin-top:6px">
+            <input type="checkbox" id="quakeAutoBackup"> 閾値以上の検知時にUSBへ自動バックアップ
+          </label>
+          <div style="margin-top:4px"><button class="ghost" onclick="saveQuakeAuto()">保存</button></div>
+          <div class="meta" style="margin-top:4px">全画面警告はWeb UIを開いている端末に表示されます（バックフィル/補完分は対象外）</div>
+        </div>
       </div>
       </div>
       <div class="set-page" data-page="personal">
@@ -1167,6 +1193,18 @@
           <button class="ghost" onclick="toggleDashboard()">🖥 ダッシュボードモード（kiosk表示）</button>
           <div class="meta" style="margin-top:4px">時計・天気・地震・フォト・メモを全画面表示。ESCまたはボタンで解除</div>
         </div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #90a4ae">
+          <button class="ghost" onclick="toggleSignage()">🖥🖥 デジタルサイネージ</button>
+          <div class="meta" style="margin-top:4px">画像・テキスト・時計・天気を自動ローテーション表示（店舗・待合室向け）</div>
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
+            <input id="sgPath" type="text" placeholder="画像フォルダ（空=全共有）" style="flex:1;min-width:140px;padding:4px;font-size:12px">
+            <input id="sgCity" type="text" placeholder="天気都市（空=なし）" style="width:120px;padding:4px;font-size:12px">
+            <input id="sgInterval" type="number" min="5" max="600" value="15" style="width:64px;padding:4px" title="秒">
+            <span class="meta">秒</span>
+            <button class="ghost" onclick="sgSave()">保存</button>
+          </div>
+          <textarea id="sgTexts" rows="3" placeholder="テキストスライド（1行=1枚。例: 本日も営業中）" style="width:100%;margin-top:6px;padding:4px;font-size:12px"></textarea>
+        </div>
       </div>
       </div>
       <div class="set-page" data-page="account">
@@ -1194,6 +1232,25 @@
           </div>
         </div>
         <div class="meta" style="margin-top:4px">管理者はユーザーの追加・削除・パスワード変更ができます。初回セットアップは公式サイトのセットアップページから行います</div>
+      </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">🔐 2段階認証（TOTP）</div>
+        <div class="meta" id="totpState" style="margin-bottom:6px">確認中...</div>
+        <div id="totpSetup" style="display:none">
+          <div class="meta" style="margin-bottom:4px">認証アプリ（Google Authenticator等）でQRコードを読み取るか、シークレットを手入力してください</div>
+          <img id="totpQr" style="width:180px;height:180px;border:1px solid #ccc;border-radius:6px;display:block;margin-bottom:6px" alt="">
+          <div class="meta" style="word-break:break-all;font-family:monospace" id="totpSecret"></div>
+          <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
+            <input id="totpCode" type="text" inputmode="numeric" maxlength="6" placeholder="6桁コード" style="width:110px;padding:4px;letter-spacing:4px">
+            <button class="act" onclick="totpEnable()">有効化</button>
+          </div>
+        </div>
+        <div id="totpOff" style="display:none">
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="totpOffCode" type="text" inputmode="numeric" maxlength="6" placeholder="6桁コード" style="width:110px;padding:4px;letter-spacing:4px">
+            <button class="ghost" onclick="totpDisable()">無効化</button>
+          </div>
+        </div>
       </div>
       </div>
       <div class="set-page" data-page="other">
@@ -1379,6 +1436,7 @@
       <div id="qkLast" class="meta" style="margin-bottom:8px">最終検知: -</div>
       <div style="display:flex;gap:6px;margin-bottom:6px">
         <button class="ghost" id="qkMapBtn" onclick="toggleQuakeMap()" style="font-size:11px">🗺 震央マップ</button>
+        <button class="ghost" onclick="locateMe()" style="font-size:11px">📍 現在地</button>
       </div>
       <div id="qkMap" style="display:none;height:220px;border:1px solid #90a4ae;border-radius:6px;margin-bottom:8px"></div>
       <div style="font-weight:600;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center">
@@ -1524,6 +1582,71 @@
       <div id="dlList" style="flex:1;overflow-y:auto;font-size:12px"></div>
     </div>
   </div>
+
+  <!-- 重複ファイル検出 -->
+  <div class="win" id="winDupes" style="left:260px;top:90px;width:620px;height:540px">
+    <div class="titlebar" style="background:#00695c;color:#fff"><span class="t"><img class="tic" src="icons/file.svg" alt="">重複ファイル検出</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winDupes')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winDupes')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap">
+        <span class="meta">フォルダ:</span>
+        <input id="dupeDir" type="text" style="flex:1;min-width:160px;padding:4px;font-size:12px" placeholder="/ で全共有フォルダ">
+        <label class="meta">1KB未満を除外 <input id="dupeMin" type="checkbox" checked></label>
+        <button class="act" id="dupeScanBtn" onclick="scanDupes()">スキャン</button>
+      </div>
+      <div id="dupeSummary" class="meta" style="margin-bottom:6px"></div>
+      <div id="dupeList" style="flex:1;overflow-y:auto;font-size:12px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 画像変換ダイアログ -->
+<div id="convDlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:400;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;padding:18px;min-width:320px;max-width:420px">
+    <div style="font-weight:600;margin-bottom:10px">🔄 画像の一括変換</div>
+    <div style="font-size:12px;margin-bottom:8px" id="convCount"></div>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+      <label>形式 <select id="cvFmt" style="padding:4px">
+        <option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option>
+      </select></label>
+      <label>最大幅(px) <input id="cvMaxW" type="number" min="0" placeholder="0=原寸" style="width:90px;padding:4px"></label>
+      <label>回転 <select id="cvRot" style="padding:4px">
+        <option value="0">なし</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+      </select></label>
+      <label>品質 <input id="cvQ" type="range" min="10" max="100" value="90" style="width:110px"> <span id="cvQv">90</span></label>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="ghost" onclick="document.getElementById('convDlg').style.display='none'">キャンセル</button>
+      <button class="act" onclick="doConvert()">変換実行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 容量グラフダイアログ -->
+<div id="capDlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:400;align-items:center;justify-content:center" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff;border-radius:10px;padding:16px;width:400px;max-width:92vw;max-height:86vh;overflow:auto">
+    <div style="font-weight:600;margin-bottom:8px">📊 共有フォルダ容量</div>
+    <canvas id="capCanvas" width="360" height="360" style="display:block;margin:0 auto"></canvas>
+    <div id="capList" style="font-size:12px;margin-top:8px"></div>
+    <div style="text-align:right;margin-top:8px"><button class="ghost" onclick="document.getElementById('capDlg').style.display='none'">閉じる</button></div>
+  </div>
+</div>
+
+<!-- 地震アラート全画面警告 -->
+<div id="quakeAlert" style="display:none;position:fixed;inset:0;background:rgba(183,28,28,.94);z-index:900;color:#fff;text-align:center;padding:8vh 20px">
+  <div style="font-size:clamp(40px,9vw,110px);font-weight:800;letter-spacing:.1em">⚠️ 地震速報</div>
+  <div id="qaBody" style="font-size:clamp(20px,4vw,42px);margin-top:18px;font-weight:600"></div>
+  <div class="meta" style="color:#ffcccc;margin-top:24px">安全な場所へ移動してください</div>
+  <button class="act" style="margin-top:36px;font-size:20px;padding:12px 40px" onclick="document.getElementById('quakeAlert').style.display='none'">確認</button>
+</div>
+
+<!-- デジタルサイネージ -->
+<div id="signage" style="display:none;position:fixed;inset:0;background:#000;z-index:950;color:#fff;overflow:hidden">
+  <div id="sgSlide" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4vh 6vw"></div>
+  <div id="sgClock" style="position:absolute;top:24px;right:32px;font-size:clamp(28px,5vw,64px);font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 2px 8px rgba(0,0,0,.6)"></div>
+  <div id="sgWeather" style="position:absolute;top:24px;left:32px;font-size:clamp(16px,2.4vw,30px);font-weight:600;text-shadow:0 2px 8px rgba(0,0,0,.6)"></div>
+  <button class="ghost" onclick="stopSignage()" style="position:absolute;bottom:16px;right:20px;opacity:.5;font-size:13px">✕ 終了 (ESC)</button>
 </div>
 
 <div id="taskbar">
@@ -2420,20 +2543,29 @@ async function zipSelected(){
   URL.revokeObjectURL(a.href);
 }
 
-async function convertSelected(){
-  const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
-  if(!paths.length) return;
-  const fmt = prompt(T("変換形式 (jpeg/png/webp):"), "jpeg");
-  if(fmt === null) return;
-  const f = fmt.trim().toLowerCase();
-  if(!["jpeg","jpg","png","webp"].includes(f)){ alert(T("jpeg / png / webp のいずれかを入力してください")); return; }
-  const maxW = prompt(T("最大幅(px) 空欄=原寸:"), "");
-  if(maxW === null) return;
-  const body = {paths, format: f==="jpg"?"jpeg":f,
-    maxW: parseInt(maxW)||0, quality: 90};
+let _convPaths = [];
+function convertSelected(){
+  _convPaths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
+  if(!_convPaths.length) return;
+  const onlyImg = _convPaths.every(p=>/\.(jpe?g|png|webp|bmp|gif)$/i.test(p));
+  if(!onlyImg && !confirm(T("画像以外も含まれています。変換を続けますか？（失敗したものはスキップ）"))) return;
+  document.getElementById("convCount").textContent =
+    `${_convPaths.length}${T("件選択中")}`;
+  document.getElementById("cvQ").value = 90;
+  document.getElementById("cvQv").textContent = "90";
+  document.getElementById("cvQ").oninput = e=>document.getElementById("cvQv").textContent = e.target.value;
+  document.getElementById("convDlg").style.display = "flex";
+}
+async function doConvert(){
+  const fmt = document.getElementById("cvFmt").value;
+  const maxW = parseInt(document.getElementById("cvMaxW").value)||0;
+  const rotate = parseInt(document.getElementById("cvRot").value)||0;
+  const quality = parseInt(document.getElementById("cvQ").value)||90;
+  document.getElementById("convDlg").style.display = "none";
   try{
     const r = await api("/api/image/convert", {method:"POST",
-      headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({paths:_convPaths, format:fmt, maxW, rotate, quality})});
     const j = await r.json().catch(()=>({}));
     if(!r.ok){ alert(j.error||T("変換に失敗しました")); return; }
     alert(`${T("変換完了")}: ${j.done}${T("件")}${j.failed?`（${T("失敗")} ${j.failed}${T("件")}）`:""}`);
@@ -3786,6 +3918,8 @@ function loadSettings(){
   loadUsers();
   loadLinux();
   loadDevices();
+  loadTotp();
+  sgLoadForm();
 }
 
 /* ===== multi-device ===== */
@@ -4428,9 +4562,11 @@ function renderSchedJobs(){
     const label = ev==="hour" ? `${T("毎時")} ${(j.time||"").split(":")[1]||"00"}${T("分")}`
       : ev==="week" ? `${T("毎週")}${DOW_NAMES[j.dow??0]||""}${T("曜")} ${j.time||""}`
       : `${j.time||""}`;
+    const cond = j.cond||{};
+    const condTxt = [cond.batBelow?`⚡${cond.batBelow}%↓`:"", cond.cpuAbove?`🖥${cond.cpuAbove}%↑`:""].filter(Boolean).join(" ");
     return `<div style="display:flex;gap:6px;align-items:center;padding:3px 0">`+
     `<b style="width:110px">${esc(label)}</b>`+
-    `<span style="flex:1">${esc(JOB_NAMES[j.action]||j.action)}</span>`+
+    `<span style="flex:1">${esc(JOB_NAMES[j.action]||j.action)}${condTxt?` <span class="meta">[${condTxt}]</span>`:""}</span>`+
     `<label class="meta"><input type="checkbox" ${j.enabled!==false?"checked":""} onchange="SCHED_JOBS[${i}].enabled=this.checked;saveSchedJobs()"> ${T("有効")}</label>`+
     `<button class="mini danger" onclick="SCHED_JOBS.splice(${i},1);renderSchedJobs();saveSchedJobs()">×</button></div>`;
   }).join("") || `<div class="meta">定期タスクはありません</div>`;
@@ -4455,8 +4591,17 @@ function addSchedJob(){
   const every = document.getElementById("jobEvery").value;
   const dow = parseInt(document.getElementById("jobDow").value);
   if(!t && every!=="hour") return;
-  SCHED_JOBS.push({id: Date.now().toString(36), time:t||"00:00",
-    every:every, dow:dow, action:a, enabled:true});
+  const cond = {};
+  const bat = parseInt(document.getElementById("jobBatBelow").value);
+  const cpu = parseInt(document.getElementById("jobCpuAbove").value);
+  if(!isNaN(bat) && bat>0) cond.batBelow = bat;
+  if(!isNaN(cpu) && cpu>0) cond.cpuAbove = cpu;
+  const job = {id: Date.now().toString(36), time:t||"00:00",
+    every:every, dow:dow, action:a, enabled:true};
+  if(Object.keys(cond).length) job.cond = cond;
+  SCHED_JOBS.push(job);
+  document.getElementById("jobBatBelow").value = "";
+  document.getElementById("jobCpuAbove").value = "";
   renderSchedJobs(); saveSchedJobs();
 }
 async function loadSchedule(){
@@ -4655,6 +4800,11 @@ async function refreshQuake(){
     if (j.pollAt) ws += " / " + T("気象庁") + " " + new Date(j.pollAt).toLocaleTimeString();
     else if (j.pollErr) ws += " / " + T("気象庁") + " ERR: " + j.pollErr;
     document.getElementById("quakeWs").textContent = ws;
+    window.__quakeAlertLvl = j.alertLvl||0;
+    const al = document.getElementById("quakeAlertLvl");
+    if (al && document.activeElement !== al) al.value = String(j.alertLvl||0);
+    const ab = document.getElementById("quakeAutoBackup");
+    if (ab) ab.checked = !!j.autoBackup;
     if (l && l.anm !== undefined) {
       const maxi = l.maxi ? (T("震度") + l.maxi) : "";
       document.getElementById("quakeLast").textContent =
@@ -6269,6 +6419,7 @@ async function smFileSearch(q){
         toast("🌊 "+(q.ttl||T("地震情報")), `${q.anm||""} ${sh} ${q.mag?("M"+q.mag):""}`.trim());
         if(document.getElementById("winQuake")?.classList.contains("open")) loadQuake();
         if(typeof dbQuake==="function" && !document.getElementById("dashboard")?.classList.contains("hidden")) dbQuake();
+        quakeAlertCheck(q);
       }catch(e){}
     });
     es.onerror = ()=>{};
@@ -6742,6 +6893,342 @@ editCustomWidget = function(id){
   const c = customWidgets().find(x=>x.id===id);
   if(c && c.maker) openWidgetMaker(id); else openCwEditor(id);
 };
+
+// ===== v2.9: 画像一括加工 / 重複検出 / 容量 / TOTP / サイネージ / 地震アクション / GPS =====
+
+/* --- 画像一括変換ダイアログは convertSelected/doConvert を参照 --- */
+
+/* --- 重複ファイル検出 --- */
+let DUPE_ITEMS = [];
+function openDupes(){
+  openWin("winDupes");
+  const inp = document.getElementById("dupeDir");
+  if(inp && !inp.value) inp.value = currentPath || ".";
+  document.getElementById("dupeList").innerHTML = "";
+  document.getElementById("dupeSummary").textContent = "";
+}
+async function scanDupes(){
+  const dir = document.getElementById("dupeDir").value.trim() || ".";
+  const btn = document.getElementById("dupeScanBtn");
+  btn.disabled = true; btn.textContent = T("スキャン中...");
+  document.getElementById("dupeSummary").textContent = T("スキャン中...（大きいフォルダは時間がかかります）");
+  document.getElementById("dupeList").innerHTML = "";
+  try{
+    const r = await api("/api/dupes",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({path:dir, minSize: document.getElementById("dupeMin").checked ? 1024 : 0})});
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok){ document.getElementById("dupeSummary").textContent = j.error||T("失敗しました"); return; }
+    DUPE_ITEMS = j.items||[];
+    const wasted = DUPE_ITEMS.reduce((s,g)=>s+(g.wasted||0),0);
+    document.getElementById("dupeSummary").textContent =
+      `${T("スキャン")}: ${j.scanned}${T("件")} / ${T("重複グループ")}: ${j.groups}${T("件")} / `+
+      `${T("重複ファイル")}: ${j.dupFiles}${T("件")} / ${T("削減可能")}: ${fmtSize(wasted)}`;
+    document.getElementById("dupeList").innerHTML = DUPE_ITEMS.map((g,gi)=>{
+      const files = (g.files||[]).map((f,fi)=>{
+        const newest = fi===0;
+        return `<div style="display:flex;gap:6px;align-items:center;padding:2px 0;${newest?"":"opacity:.75"}">`+
+          `<span class="meta" style="width:110px">${fmtSize(f.size)}</span>`+
+          `<span style="flex:1;word-break:break-all">${newest?"🕒 ":""}${esc(f.path||f.name)}</span>`+
+          `<span class="meta">${esc(fmtTime(f.mtime))}</span></div>`;
+      }).join("");
+      return `<div style="border:1px solid #e0e0e0;border-radius:6px;padding:6px 8px;margin-bottom:8px">`+
+        `<div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">`+
+        `<b>${T("サイズ")} ${fmtSize(g.size)} × ${(g.files||[]).length}${T("個")}</b>`+
+        `<span class="meta">${T("削減可能")}: ${fmtSize(g.wasted)}</span>`+
+        `<button class="mini danger" style="margin-left:auto" onclick="delDupGroup(${gi})">${T("重複を削除（最新を残す）")}</button></div>`+
+        files+`</div>`;
+    }).join("") || `<div class="meta">${T("重複ファイルはありません")}</div>`;
+  }catch(e){
+    document.getElementById("dupeSummary").textContent = T("失敗")+": "+e.message;
+  }finally{
+    btn.disabled = false; btn.textContent = T("スキャン");
+  }
+}
+async function delDupGroup(gi){
+  const g = DUPE_ITEMS[gi];
+  if(!g) return;
+  const dups = (g.files||[]).slice(1); // 先頭=最新を残す
+  if(!dups.length) return;
+  if(!confirm(`${T("重複を削除しますか？")}\n${dups.length}${T("件をゴミ箱へ移動")}`)) return;
+  let ok=0, ng=0;
+  for(const f of dups){
+    try{
+      const r = await api("/api/delete?path="+encodeURIComponent(f.path||f.name),{method:"POST"});
+      if(r.ok) ok++; else ng++;
+    }catch(e){ ng++; }
+  }
+  toast(T("重複削除"), `${ok}${T("件削除")}${ng?`（${T("失敗")} ${ng}）`:""}`);
+  scanDupes();
+}
+
+/* --- 共有フォルダ容量グラフ --- */
+async function showCapacity(){
+  document.getElementById("capDlg").style.display = "flex";
+  document.getElementById("capList").innerHTML = `<div class="meta">${T("読込中...")}</div>`;
+  try{
+    const j = await (await api("/api/folders")).json();
+    const folders = (j.folders||[]).filter(f=>f.size>0 || f.total>0);
+    const totalUsed = folders.reduce((s,f)=>s+Math.max(0,f.total-f.free),0);
+    const totalFree = folders.reduce((s,f)=>s+f.free,0);
+    // 円グラフ: 使用/空き + 各フォルダ使用量を積み上げ
+    const cv = document.getElementById("capCanvas");
+    const ctx2 = cv.getContext("2d");
+    const cx=180, cy=180, R=150;
+    ctx2.clearRect(0,0,360,360);
+    if(!folders.length){ ctx2.fillStyle="#999"; ctx2.font="14px sans-serif"; ctx2.textAlign="center"; ctx2.fillText(T("データなし"),180,185); }
+    const colors = ["#42a5f5","#66bb6a","#ffa726","#ab47bc","#ef5350","#26c6da","#8d6e63","#78909c"];
+    let ang = -Math.PI/2;
+    const items = folders.map((f,i)=>{
+      const used = Math.max(0,(f.total||0)-(f.free||0));
+      return {f, used, color: colors[i%colors.length]};
+    }).filter(x=>x.used>0 || x.f.size>0);
+    const sum = items.reduce((s,x)=>s+x.used,0);
+    items.forEach((x,i)=>{
+      const frac = sum>0 ? x.used/sum : 0;
+      const a2 = ang + frac*Math.PI*2;
+      ctx2.beginPath(); ctx2.moveTo(cx,cy);
+      ctx2.arc(cx,cy,R,ang,a2); ctx2.closePath();
+      ctx2.fillStyle = x.color; ctx2.fill();
+      ctx2.strokeStyle="#fff"; ctx2.stroke();
+      // ラベル
+      if(frac>0.06){
+        const mid=(ang+a2)/2;
+        ctx2.fillStyle="#fff"; ctx2.font="bold 11px sans-serif"; ctx2.textAlign="center";
+        ctx2.fillText(Math.round(frac*100)+"%", cx+Math.cos(mid)*R*0.62, cy+Math.sin(mid)*R*0.62+4);
+      }
+      ang=a2;
+    });
+    ctx2.beginPath(); ctx2.arc(cx,cy,R*0.55,0,Math.PI*2); ctx2.fillStyle="#fff"; ctx2.fill();
+    ctx2.fillStyle="#37474f"; ctx2.font="bold 13px sans-serif"; ctx2.textAlign="center";
+    ctx2.fillText(T("使用容量"), cx, cy-8);
+    ctx2.font="bold 15px sans-serif";
+    ctx2.fillText(fmtSize(sum), cx, cy+14);
+    document.getElementById("capList").innerHTML = items.map(x=>{
+      const f=x.f;
+      return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0">`+
+        `<span style="width:12px;height:12px;border-radius:3px;background:${x.color};display:inline-block"></span>`+
+        `<b style="flex:1;word-break:break-all">${esc(f.name||f.path)}</b>`+
+        `<span class="meta">${fmtSize(x.used)} / ${fmtSize(f.total||0)}</span>`+
+        `<span class="meta">${fmtSize(f.free||0)}${T("空き")}</span></div>`;
+    }).join("") +
+    `<div class="meta" style="margin-top:6px;border-top:1px solid #eee;padding-top:4px">`+
+    `${T("合計")}: ${fmtSize(totalUsed)}${T("使用")} / ${fmtSize(totalFree)}${T("空き")}</div>`;
+  }catch(e){
+    document.getElementById("capList").innerHTML = `<div class="meta">${T("失敗")}: ${e.message}</div>`;
+  }
+}
+
+/* --- TOTP 2FA --- */
+async function loadTotp(){
+  try{
+    const j = await (await api("/api/totp")).json();
+    document.getElementById("totpState").textContent = j.enabled
+      ? T("状態: 有効（ログイン時に6桁コードが必要）")
+      : T("状態: 無効");
+    document.getElementById("totpSetup").style.display = j.enabled ? "none" : "block";
+    document.getElementById("totpOff").style.display = j.enabled ? "block" : "none";
+    if(!j.enabled && j.secret){
+      document.getElementById("totpSecret").textContent = j.secret;
+      document.getElementById("totpQr").src = "/api/qrcode.png?what=custom&data="+encodeURIComponent(j.uri||"");
+    }
+  }catch(e){ document.getElementById("totpState").textContent = T("取得失敗"); }
+}
+async function totpSetup(){
+  const r = await api("/api/totp",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"action":"setup"}'});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("失敗しました")); return; }
+  document.getElementById("totpSecret").textContent = j.secret;
+  document.getElementById("totpQr").src = "/api/qrcode.png?what=custom&data="+encodeURIComponent(j.uri||"");
+}
+async function totpEnable(){
+  const code = document.getElementById("totpCode").value.trim();
+  if(!/^\d{6}$/.test(code)){ alert(T("6桁のコードを入力してください")); return; }
+  const r = await api("/api/totp",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"enable",code:code})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("失敗しました")); return; }
+  toast(T("2段階認証"), T("有効化しました"));
+  loadTotp();
+}
+async function totpDisable(){
+  const code = document.getElementById("totpOffCode").value.trim();
+  if(!/^\d{6}$/.test(code)){ alert(T("6桁のコードを入力してください")); return; }
+  const r = await api("/api/totp",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"disable",code:code})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("失敗しました")); return; }
+  toast(T("2段階認証"), T("無効化しました"));
+  loadTotp();
+}
+
+/* --- 地震アラート / 自動アクション設定 --- */
+async function saveQuakeAuto(){
+  const lvl = parseInt(document.getElementById("quakeAlertLvl").value)||0;
+  const backup = document.getElementById("quakeAutoBackup").checked;
+  await api("/api/quake",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({alertLvl:lvl, autoBackup:backup})});
+  window.__quakeAlertLvl = lvl;
+  toast(T("保存"), T("保存しました"));
+}
+function quakeIntensityNum(maxi){
+  const d = String(maxi||"").match(/\d/);
+  return d ? parseInt(d[0]) : 0;
+}
+function quakeAlertCheck(q){
+  const lvl = window.__quakeAlertLvl||0;
+  if(lvl<=0 || !q || !q.maxi) return;
+  const src = q.src||"";
+  if(src==="backfill"||src==="catchup") return;
+  if(quakeIntensityNum(q.maxi) < lvl) return;
+  const el = document.getElementById("quakeAlert");
+  document.getElementById("qaBody").innerHTML =
+    `<div style="font-size:.55em;color:#ffcccc">${T("震度")}${esc(String(q.maxi))} — ${esc(q.ttl||T("地震情報"))}</div>`+
+    `<div>${esc(q.anm||"")}${q.mag?" M"+esc(String(q.mag)):""}</div>`+
+    (q.at?`<div style="font-size:.6em;margin-top:10px">${esc(fmtQakeTime(q.at))}</div>`:"");
+  el.style.display = "block";
+  clearTimeout(window.__qaTimer);
+  window.__qaTimer = setTimeout(()=>{ el.style.display="none"; }, 120000);
+}
+
+/* --- GPS 現在地マップ --- */
+async function locateMe(){
+  if(!qkMapOn) await toggleQuakeMap();
+  toast(T("現在地"), T("取得中..."));
+  try{
+    const r = await api("/api/location");
+    const j = await r.json().catch(()=>({}));
+    if(!j.ok){
+      alert(j.error==="location permission denied"
+        ? T("位置情報の権限がありません。アプリの権限設定で位置情報を許可してください")
+        : T("現在地を取得できませんでした（GPS未測位の可能性）"));
+      return;
+    }
+    if(!window.L || !qkMapObj){ toast(T("現在地"), T("地図がまだ準備できていません")); return; }
+    if(window.__meMarker){ try{ qkMapObj.removeLayer(window.__meMarker); }catch(e){} }
+    const acc = j.acc||50;
+    window.__meMarker = L.circleMarker([j.lat,j.lon],{
+      radius: Math.max(8, Math.min(30, acc/10)),
+      color:"#1e88e5", weight:3, fillColor:"#64b5f6", fillOpacity:.4
+    }).addTo(qkMapObj).bindPopup(
+      `<b>${T("現在地")}</b><br>${j.lat.toFixed(5)}, ${j.lon.toFixed(5)}<br>`+
+      `${T("精度")}: ±${Math.round(acc)}m<br>${j.provider||""} ${j.ageSec!=null?("("+j.ageSec+"s)"):""}`);
+    qkMapObj.setView([j.lat,j.lon], 14);
+    toast(T("現在地"), `${j.lat.toFixed(4)}, ${j.lon.toFixed(4)} (${Math.round(acc)}m)`);
+  }catch(e){ alert(T("取得失敗")+": "+e.message); }
+}
+
+/* --- デジタルサイネージ --- */
+const SG_KEY="sgCfg";
+let sgTimer=null, sgIdx=0, sgSlides=[], sgWeatherTxt="";
+function sgCfg(){
+  try{ return JSON.parse(localStorage.getItem(SG_KEY))||{}; }catch(e){ return {}; }
+}
+function sgLoadForm(){
+  const c = sgCfg();
+  const p=document.getElementById("sgPath"); if(p) p.value=c.path||"";
+  const ci=document.getElementById("sgCity"); if(ci) ci.value=c.city||"";
+  const it=document.getElementById("sgInterval"); if(it) it.value=c.interval||15;
+  const tx=document.getElementById("sgTexts"); if(tx) tx.value=(c.texts||[]).join("\n");
+}
+function sgSave(){
+  const c = {
+    path: document.getElementById("sgPath").value.trim(),
+    city: document.getElementById("sgCity").value.trim(),
+    interval: Math.max(5, Math.min(600, parseInt(document.getElementById("sgInterval").value)||15)),
+    texts: document.getElementById("sgTexts").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,50)
+  };
+  localStorage.setItem(SG_KEY, JSON.stringify(c));
+  toast(T("保存"), T("保存しました"));
+}
+async function sgLoadSlides(){
+  const c = sgCfg();
+  sgSlides = [];
+  // 画像スライド
+  try{
+    const dir = c.path || ".";
+    const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
+    const exts = /\.(jpe?g|png|webp|gif|bmp)$/i;
+    (j.entries||[]).filter(e=>!e.dir && exts.test(e.name))
+      .forEach(e=>sgSlides.push({type:"img", path:e.path}));
+  }catch(e){}
+  // テキストスライド
+  (c.texts||[]).forEach(t=>sgSlides.push({type:"text", text:t}));
+  // 時計スライド
+  sgSlides.push({type:"clock"});
+  // 天気スライド
+  if(c.city) sgSlides.push({type:"weather", city:c.city});
+  if(!sgSlides.length) sgSlides.push({type:"clock"});
+}
+function sgShow(i){
+  sgIdx = (i+sgSlides.length)%sgSlides.length;
+  const s = sgSlides[sgIdx];
+  const box = document.getElementById("sgSlide");
+  if(s.type==="img"){
+    box.innerHTML = `<img src="/api/file?path=${encodeURIComponent(s.path)}&inline=1" style="max-width:96vw;max-height:88vh;object-fit:contain">`;
+  }else if(s.type==="text"){
+    box.innerHTML = `<div style="font-size:clamp(30px,6vw,90px);font-weight:700;text-align:center;white-space:pre-wrap">${esc(s.text)}</div>`;
+  }else if(s.type==="clock"){
+    box.innerHTML = `<div id="sgBigClock" style="font-size:clamp(80px,18vw,260px);font-weight:800;font-variant-numeric:tabular-nums"></div>`+
+      `<div style="font-size:clamp(20px,3vw,40px);opacity:.85" id="sgBigDate"></div>`;
+  }else if(s.type==="weather"){
+    box.innerHTML = `<div id="sgWx" style="font-size:clamp(40px,8vw,120px);font-weight:700">読込中...</div>`;
+    sgFetchWeather(s.city);
+  }
+  sgTickClock();
+}
+function sgTickClock(){
+  const lang = I18N_LOCALE[curLang()]||"ja-JP";
+  const c = document.getElementById("sgBigClock");
+  if(c) c.textContent = new Date().toLocaleTimeString(lang,{hour12:false});
+  const d = document.getElementById("sgBigDate");
+  if(d) d.textContent = new Date().toLocaleDateString(lang,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+  const sc = document.getElementById("sgClock");
+  if(sc) sc.textContent = new Date().toLocaleTimeString([], {hour12:false});
+}
+async function sgFetchWeather(city){
+  const el = document.getElementById("sgWx");
+  if(!el) return;
+  try{
+    const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(city)+"&count=1&language=ja")).json();
+    const loc = g.results&&g.results[0];
+    if(!loc){ el.textContent = T("都市が見つかりません"); return; }
+    const f = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,weather_code&timezone=auto`)).json();
+    const cur = f.current||{};
+    const ic = (WMO[cur.weather_code]||["🌡",""])[0];
+    sgWeatherTxt = `${ic} ${Math.round(cur.temperature_2m??0)}°C ${((WMO[cur.weather_code]||["",""])[1]||"")} — ${loc.name}`;
+    el.innerHTML = `${ic}<br><span style="font-size:.5em">${Math.round(cur.temperature_2m??0)}°C ${esc(loc.name)}</span>`;
+    const sw = document.getElementById("sgWeather");
+    if(sw) sw.textContent = sgWeatherTxt;
+  }catch(e){ el.textContent = T("取得失敗"); }
+}
+async function startSignage(){
+  await sgLoadSlides();
+  document.getElementById("signage").style.display = "block";
+  const iv = (sgCfg().interval||15)*1000;
+  sgShow(0);
+  sgTimer = setInterval(()=>sgShow(sgIdx+1), iv);
+  sgWeatherTimer = setInterval(()=>{ if(sgSlides[sgIdx]&&sgSlides[sgIdx].type==="weather") sgFetchWeather(sgSlides[sgIdx].city); }, 600000);
+  toast(T("サイネージ"), T("開始しました"));
+}
+function stopSignage(){
+  clearInterval(sgTimer); clearInterval(sgWeatherTimer); sgTimer=null; sgWeatherTimer=null;
+  document.getElementById("signage").style.display = "none";
+}
+function toggleSignage(){
+  if(document.getElementById("signage").style.display==="block") stopSignage();
+  else startSignage();
+}
+let sgWeatherTimer=null;
+
+// ESCでサイネージ/警告を閉じる
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape"){
+    if(document.getElementById("signage").style.display==="block"){ stopSignage(); e.preventDefault(); }
+    else if(document.getElementById("quakeAlert").style.display==="block"){
+      document.getElementById("quakeAlert").style.display="none"; e.preventDefault();
+    }
+  }
+});
 
 // 地震ウィンドウを開いている間は30秒毎に自動更新
 setInterval(()=>{

@@ -44,6 +44,10 @@ object Prefs {
     private const val KEY_TRASH_DAYS = "trash_auto_days"
     private const val KEY_DEVICES = "devices_json"
     private const val KEY_SCHED_JOBS = "sched_jobs_json"
+    private const val KEY_TOTP_SECRET = "totp_secret"
+    private const val KEY_TOTP_ENABLED = "totp_enabled"
+    private const val KEY_QUAKE_ALERT_LVL = "quake_alert_lvl"
+    private const val KEY_QUAKE_AUTO_BACKUP = "quake_auto_backup"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -388,10 +392,30 @@ object Prefs {
         sp(c).edit().putString(KEY_DEVICES, v.take(20000)).apply()
     }
 
-    // カスタムスケジュールジョブ（JSON配列 [{id,time,action,enabled}]）
+    // カスタムスケジュールジョブ（JSON配列 [{id,time,action,enabled,cond?}]）
     fun schedJobsJson(c: Context) = sp(c).getString(KEY_SCHED_JOBS, "[]") ?: "[]"
     fun setSchedJobsJson(c: Context, v: String) {
         sp(c).edit().putString(KEY_SCHED_JOBS, v.take(20000)).apply()
+    }
+
+    // TOTP 2段階認証（シークレットはBase32。enabled時はログインにコード必須）
+    fun totpSecret(c: Context) = sp(c).getString(KEY_TOTP_SECRET, "") ?: ""
+    fun setTotpSecret(c: Context, v: String) {
+        sp(c).edit().putString(KEY_TOTP_SECRET, v.take(64)).apply()
+    }
+    fun totpEnabled(c: Context) = sp(c).getBoolean(KEY_TOTP_ENABLED, false)
+    fun setTotpEnabled(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_TOTP_ENABLED, v).apply()
+    }
+
+    // 地震アラート閾値（震度。0=無効）と自動バックアップ
+    fun quakeAlertLvl(c: Context) = sp(c).getInt(KEY_QUAKE_ALERT_LVL, 0)
+    fun setQuakeAlertLvl(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_QUAKE_ALERT_LVL, v.coerceIn(0, 7)).apply()
+    }
+    fun quakeAutoBackup(c: Context) = sp(c).getBoolean(KEY_QUAKE_AUTO_BACKUP, false)
+    fun setQuakeAutoBackup(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_QUAKE_AUTO_BACKUP, v).apply()
     }
 
     // 省電力モード（CPUガバナー powersave/interactive）

@@ -290,6 +290,15 @@ class MainActivity : AppCompatActivity() {
                 != PackageManager.PERMISSION_GRANTED) {
                 perms.add(android.Manifest.permission.POST_NOTIFICATIONS)
             }
+            // 地図の現在地表示用（最終既知位置のみ使用）
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+                perms.add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+                perms.add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
             if (perms.isNotEmpty()) {
                 ActivityCompat.requestPermissions(this, perms.toTypedArray(), 100)
             }
