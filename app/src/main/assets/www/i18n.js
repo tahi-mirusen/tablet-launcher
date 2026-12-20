@@ -1,4 +1,4 @@
-/* SevTabOS i18n — ja/en/zh/ko/ru */
+﻿/* SevTabOS i18n — ja/en/zh/ko/ru */
 const I18N_LANGS = ["ja","en","zh","ko","ru"];
 const I18N_NAMES = {ja:"日本語",en:"English",zh:"中文（简体）",ko:"한국어",ru:"Русский"};
 const I18N_LOCALE = {ja:"ja-JP",en:"en-US",zh:"zh-CN",ko:"ko-KR",ru:"ru-RU"};
