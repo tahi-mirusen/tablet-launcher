@@ -677,6 +677,8 @@
           <button class="ghost" onclick="moveSelected()">📁 移動</button>
           <button class="ghost" onclick="renameSelected()">✏️ 一括リネーム</button>
           <button class="ghost" onclick="convertSelected()">🔄 変換</button>
+          <button class="ghost" onclick="sendToDevice()">📤 送信</button>
+          <button class="ghost" onclick="scanDupes()">🔍 重複</button>
           <button class="ghost" onclick="clearSel()">解除</button>
         </div>
         <div class="fe-listwrap" id="feListWrap">
@@ -700,9 +702,16 @@
     <div class="win-body" style="display:flex;flex-direction:column">
       <div id="editBar">
         <button class="act" onclick="saveFile()">保存</button>
+        <select id="hlLang" style="padding:3px;font-size:12px" onchange="if(document.getElementById('hlPreview').style.display!=='none')hlToggle()">
+          <option value="plain">プレーン</option><option value="js">JavaScript</option>
+          <option value="py">Python</option><option value="html">HTML</option>
+          <option value="css">CSS</option><option value="json">JSON</option>
+        </select>
+        <button class="ghost" onclick="hlToggle()">{ }</button>
         <span id="editStatus" class="meta"></span>
       </div>
       <textarea id="editText" spellcheck="false"></textarea>
+      <pre id="hlPreview" style="display:none;flex:1;margin:0;padding:8px;overflow:auto;font-family:Consolas,monospace;font-size:12px;white-space:pre;background:#1e1e1e;color:#d4d4d4"></pre>
     </div>
   </div>
 
@@ -968,10 +977,17 @@
           <input id="schedDimE" type="time" style="padding:3px">
           <span class="meta">（画面輝度を下げます。日付またぎOK）</span>
         </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+          <span class="meta">画面OFF時間帯</span>
+          <input id="schedOffS" type="time" style="padding:3px">
+          <span class="meta">〜</span>
+          <input id="schedOffE" type="time" style="padding:3px">
+          <span class="meta">（スリープ/復帰。要su）</span>
+        </div>
         <div style="margin-top:6px">
           <button class="act" onclick="saveSchedule()">スケジュール保存</button>
         </div>
-        <div class="meta" style="margin-top:4px">自動再起動はsu rebootを使用（要root）。省電力時間帯は画面輝度を20に下げ、終了時に元の輝度へ戻します</div>
+        <div class="meta" style="margin-top:4px">自動再起動はsu rebootを使用（要root）。省電力時間帯は画面輝度を20に下げ、終了時に元の輝度へ戻します。画面OFFはinput keyeventでスリープ/復帰します</div>
         <div style="margin-top:14px;border-top:1px dashed #90a4ae;padding-top:10px">
           <div style="font-weight:600;margin-bottom:6px">📅 定期タスク</div>
           <div id="schedJobs"></div>
@@ -1012,10 +1028,20 @@
       <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
         <div style="font-weight:600;margin-bottom:6px">USB自動バックアップ</div>
         <button class="ghost" id="backupBtn" onclick="toggleBackup()">バックアップ: 確認中...</button>
-        <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
           <span class="meta">間隔</span>
           <input id="backupInt" type="number" min="15" max="10080" step="15" style="width:80px;padding:4px">
           <span class="meta">分ごと（15〜10080）</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
+          <span class="meta">毎日</span>
+          <input id="backupDaily" type="time" style="padding:3px">
+          <span class="meta">に実行（空欄=なし）</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
+          <span class="meta">空き容量が</span>
+          <input id="backupFreePct" type="number" min="0" max="50" style="width:60px;padding:4px">
+          <span class="meta">%を切ったら実行（0=なし、1時間に1回まで）</span>
         </div>
         <div style="margin-top:6px">
           <textarea id="backupSrc" rows="3" style="width:100%;padding:4px" placeholder="バックアップ元（1行1パス、例:&#10;/sdcard/DCIM&#10;/sdcard/Documents&#10;※USBメモリが挿さっている時だけ実行"></textarea>
@@ -1026,6 +1052,21 @@
         </div>
         <div id="backupInfo" class="meta" style="margin-top:4px">USB: 確認中... / 最終実行: -</div>
         <div class="meta" style="margin-top:4px">USBメモリ（/storage/XXXX-XXXX）が挿さっている時だけ動作。コピーは差分（新規・更新ファイルのみ）。フォルダ構造を維持してコピーします</div>
+      </div>
+      <div style="margin-bottom:14px;padding-top:6px;border-top:1px dashed #90a4ae">
+        <div style="font-weight:600;margin-bottom:6px">🔕 通知ルール</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="meta">静粛時間帯</span>
+          <input id="notifQuietS" type="time" style="padding:3px">
+          <span class="meta">〜</span>
+          <input id="notifQuietE" type="time" style="padding:3px">
+          <span class="meta">（この時間帯は地震/EEW/バッテリー通知を出しません）</span>
+        </div>
+        <div style="margin-top:6px">
+          <span class="meta">ミュートするアプリ（pkg名、カンマ区切り）</span>
+          <input id="notifMuted" type="text" style="width:100%;padding:4px;margin-top:3px;font-size:12px" placeholder="com.example.app, com.other.app">
+          <div class="meta" style="margin-top:2px">ミュートしたアプリの通知は履歴に残りますがトースト通知は出ません。pkg名は通知履歴ウィンドウで確認できます</div>
+        </div>
       </div>
       </div>
       <div class="set-page" data-page="collector">
@@ -1595,11 +1636,115 @@
       <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap">
         <span class="meta">フォルダ:</span>
         <input id="dupeDir" type="text" style="flex:1;min-width:160px;padding:4px;font-size:12px" placeholder="/ で全共有フォルダ">
-        <label class="meta">1KB未満を除外 <input id="dupeMin" type="checkbox" checked></label>
+        <select id="dupeMode" style="padding:4px;font-size:12px">
+          <option value="dup">完全重複</option>
+          <option value="similar">類似画像</option>
+          <option value="empty">空フォルダ</option>
+          <option value="largest">大きいファイル</option>
+        </select>
+        <label class="meta" id="dupeMinWrap">1KB未満を除外 <input id="dupeMin" type="checkbox" checked></label>
         <button class="act" id="dupeScanBtn" onclick="scanDupes()">スキャン</button>
       </div>
       <div id="dupeSummary" class="meta" style="margin-bottom:6px"></div>
       <div id="dupeList" style="flex:1;overflow-y:auto;font-size:12px"></div>
+    </div>
+  </div>
+
+  <!-- RSSリーダー -->
+  <div class="win" id="winRss" style="left:200px;top:80px;width:640px;height:520px">
+    <div class="titlebar" style="background:#e65100;color:#fff"><span class="t"><img class="tic" src="icons/browser.svg" alt="">RSSリーダー</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winRss')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winRss')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+        <input id="rssUrl" type="text" style="flex:1;padding:4px;font-size:12px" placeholder="フィードURL (RSS/Atom)">
+        <button class="act" onclick="rssAdd()">追加</button>
+        <button class="ghost" onclick="rssRefresh()">更新</button>
+      </div>
+      <div id="rssFeeds" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div>
+      <div id="rssList" style="flex:1;overflow-y:auto;font-size:13px"></div>
+    </div>
+  </div>
+
+  <!-- 家計簿 -->
+  <div class="win" id="winKakeibo" style="left:220px;top:90px;width:560px;height:500px">
+    <div class="titlebar" style="background:#2e7d32;color:#fff"><span class="t"><img class="tic" src="icons/memo.svg" alt="">家計簿</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winKakeibo')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winKakeibo')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap">
+        <input id="kbAmount" type="number" min="0" step="1" placeholder="金額" style="width:100px;padding:4px">
+        <select id="kbCat" style="padding:4px">
+          <option>食費</option><option>日用品</option><option>交通費</option><option>娯楽</option>
+          <option>住居</option><option>通信費</option><option>医療</option><option>その他</option>
+        </select>
+        <input id="kbMemo" type="text" placeholder="メモ" style="flex:1;min-width:100px;padding:4px">
+        <button class="act" onclick="kbAdd()">追加</button>
+      </div>
+      <div id="kbSummary" style="margin-bottom:8px"></div>
+      <canvas id="kbChart" width="520" height="140" style="width:100%;height:140px;background:#fafafa;border-radius:6px"></canvas>
+      <div id="kbList" style="flex:1;overflow-y:auto;font-size:12px;margin-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- 伝言板 BBS -->
+  <div class="win" id="winBbs" style="left:240px;top:100px;width:560px;height:480px">
+    <div class="titlebar" style="background:#5e35b1;color:#fff"><span class="t"><img class="tic" src="icons/memo.svg" alt="">伝言板</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winBbs')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winBbs')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="bbsName" type="text" placeholder="名前" style="width:100px;padding:4px">
+        <input id="bbsText" type="text" placeholder="メッセージ" style="flex:1;padding:4px" onkeydown="if(event.key==='Enter')bbsPost()">
+        <button class="act" onclick="bbsPost()">投稿</button>
+        <button class="ghost" onclick="bbsLoad()">更新</button>
+      </div>
+      <div id="bbsList" style="flex:1;overflow-y:auto;font-size:13px"></div>
+    </div>
+  </div>
+
+  <!-- タイムラプス -->
+  <div class="win" id="winLapse" style="left:260px;top:110px;width:520px;height:440px">
+    <div class="titlebar" style="background:#37474f;color:#fff"><span class="t"><img class="tic" src="icons/screen.svg" alt="">タイムラプス撮影</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winLapse')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winLapse')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column;gap:10px">
+      <div class="meta">画面を定期キャプチャしてタイムラプス動画（WebM）を作成します。画面取得にはsu権限が必要です。</div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <span class="meta">間隔</span>
+        <select id="lapseInt" style="padding:4px">
+          <option value="1">1秒</option><option value="2">2秒</option><option value="5" selected>5秒</option>
+          <option value="10">10秒</option><option value="30">30秒</option><option value="60">60秒</option>
+        </select>
+        <span class="meta">長さ</span>
+        <select id="lapseDur" style="padding:4px">
+          <option value="30">30秒</option><option value="60">1分</option><option value="300" selected>5分</option>
+          <option value="900">15分</option><option value="3600">1時間</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="act" id="lapseBtn" onclick="lapseToggle()">● 録画開始</button>
+        <span id="lapseStatus" class="meta"></span>
+      </div>
+      <canvas id="lapsePrev" width="480" height="270" style="width:100%;background:#000;border-radius:6px"></canvas>
+      <video id="lapseVideo" controls style="display:none;width:100%;border-radius:6px"></video>
+      <a id="lapseDl" class="act" style="display:none;text-align:center;text-decoration:none" download="timelapse.webm">動画をダウンロード</a>
+    </div>
+  </div>
+
+  <!-- 監視カメラ -->
+  <div class="win" id="winCam" style="left:280px;top:90px;width:560px;height:480px">
+    <div class="titlebar" style="background:#b71c1c;color:#fff"><span class="t"><img class="tic" src="icons/screen.svg" alt="">監視カメラ</span>
+      <div class="btns"><button class="wbtn" style="color:#fff" onclick="toggleMax('winCam')">□</button><button class="wbtn" style="color:#fff" onclick="closeWin('winCam')">×</button></div>
+    </div>
+    <div class="win-body" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button class="act" id="camBtn" onclick="camToggle()">▶ カメラ開始</button>
+        <label class="meta"><input id="camMotion" type="checkbox" onchange="camMotionOn=this.checked"> 動体検知</label>
+        <span id="camStatus" class="meta"></span>
+      </div>
+      <video id="camVideo" autoplay playsinline muted style="width:100%;background:#000;border-radius:6px"></video>
+      <div class="meta">※カメラはHTTPSまたはlocalhostでのみ利用可能です（ブラウザのセキュリティ制限）</div>
     </div>
   </div>
 </div>
@@ -1613,11 +1758,14 @@
       <label>形式 <select id="cvFmt" style="padding:4px">
         <option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option>
       </select></label>
-      <label>最大幅(px) <input id="cvMaxW" type="number" min="0" placeholder="0=原寸" style="width:90px;padding:4px"></label>
+      <label>長辺(px) <input id="cvMaxSize" type="number" min="0" placeholder="0=原寸" style="width:90px;padding:4px"></label>
       <label>回転 <select id="cvRot" style="padding:4px">
         <option value="0">なし</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
       </select></label>
       <label>品質 <input id="cvQ" type="range" min="10" max="100" value="90" style="width:110px"> <span id="cvQv">90</span></label>
+      <label><input id="cvTrim" type="checkbox"> 余白をトリミング</label>
+      <label>明るさ <input id="cvBright" type="range" min="-100" max="100" value="0" style="width:110px"> <span id="cvBrightv">0</span></label>
+      <label>コントラスト <input id="cvContrast" type="range" min="50" max="200" value="100" style="width:110px"> <span id="cvCv">100</span></label>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
       <button class="ghost" onclick="document.getElementById('convDlg').style.display='none'">キャンセル</button>
@@ -2557,18 +2705,28 @@ function convertSelected(){
   document.getElementById("cvQ").value = 90;
   document.getElementById("cvQv").textContent = "90";
   document.getElementById("cvQ").oninput = e=>document.getElementById("cvQv").textContent = e.target.value;
+  document.getElementById("cvBright").value = 0;
+  document.getElementById("cvBrightv").textContent = "0";
+  document.getElementById("cvBright").oninput = e=>document.getElementById("cvBrightv").textContent = e.target.value;
+  document.getElementById("cvContrast").value = 100;
+  document.getElementById("cvCv").textContent = "100";
+  document.getElementById("cvContrast").oninput = e=>document.getElementById("cvCv").textContent = e.target.value;
   document.getElementById("convDlg").style.display = "flex";
 }
 async function doConvert(){
   const fmt = document.getElementById("cvFmt").value;
-  const maxW = parseInt(document.getElementById("cvMaxW").value)||0;
+  const maxSize = parseInt(document.getElementById("cvMaxSize").value)||0;
   const rotate = parseInt(document.getElementById("cvRot").value)||0;
   const quality = parseInt(document.getElementById("cvQ").value)||90;
+  const trim = document.getElementById("cvTrim").checked;
+  const bright = parseInt(document.getElementById("cvBright").value)||0;
+  const contrast = (parseInt(document.getElementById("cvContrast").value)||100)/100;
   document.getElementById("convDlg").style.display = "none";
   try{
     const r = await api("/api/image/convert", {method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({paths:_convPaths, format:fmt, maxW, rotate, quality})});
+      body:JSON.stringify({paths:_convPaths, format:fmt, maxSize, rotate, quality,
+        trim, bright, contrast})});
     const j = await r.json().catch(()=>({}));
     if(!r.ok){ alert(j.error||T("変換に失敗しました")); return; }
     alert(`${T("変換完了")}: ${j.done}${T("件")}${j.failed?`（${T("失敗")} ${j.failed}${T("件")}）`:""}`);
@@ -4389,6 +4547,11 @@ const SM_ITEMS = [
   ["file","ダウンロード","openWin('winDl');dlLoad()"],
   ["settings","ダッシュボード","toggleDashboard()"],
   ["quake","地震監視","openQuake()"],
+  ["browser","RSS","openWin('winRss');rssLoad()"],
+  ["memo","家計簿","openWin('winKakeibo');kbLoad()"],
+  ["memo","伝言板","openWin('winBbs');bbsLoad()"],
+  ["screen","タイムラプス","openWin('winLapse')"],
+  ["screen","監視カメラ","openWin('winCam');camStart()"],
   ["about","SevTabOSについて","openAbout()"],
 ];
 /* ===== recent apps ===== */
@@ -4614,6 +4777,16 @@ async function loadSchedule(){
     const p = (j.dim || "").split("-");
     document.getElementById("schedDimS").value = (p[0]||"").trim();
     document.getElementById("schedDimE").value = (p[1]||"").trim();
+    const p2 = (j.screenOff || "").split("-");
+    document.getElementById("schedOffS").value = (p2[0]||"").trim();
+    document.getElementById("schedOffE").value = (p2[1]||"").trim();
+    const pq = (j.notifQuiet || "").split("-");
+    document.getElementById("notifQuietS").value = (pq[0]||"").trim();
+    document.getElementById("notifQuietE").value = (pq[1]||"").trim();
+    try{
+      const mu = JSON.parse(j.notifMuted||"[]");
+      document.getElementById("notifMuted").value = mu.join(", ");
+    }catch(e){}
     try{ SCHED_JOBS = JSON.parse(j.jobs||"[]"); }catch(e){ SCHED_JOBS = []; }
     renderSchedJobs();
     renderSchedLog(j.log);
@@ -4624,8 +4797,17 @@ async function saveSchedule(){
   const s = document.getElementById("schedDimS").value;
   const e = document.getElementById("schedDimE").value;
   const dim = (s && e) ? (s + "-" + e) : "";
+  const os = document.getElementById("schedOffS").value;
+  const oe = document.getElementById("schedOffE").value;
+  const screenOff = (os && oe) ? (os + "-" + oe) : "";
+  const qs = document.getElementById("notifQuietS").value;
+  const qe = document.getElementById("notifQuietE").value;
+  const notifQuiet = (qs && qe) ? (qs + "-" + qe) : "";
+  const muted = document.getElementById("notifMuted").value.split(/[,、\s]+/)
+    .map(x=>x.trim()).filter(Boolean);
   await api("/api/schedule", {method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({reboot: rb, dim: dim})});
+    body: JSON.stringify({reboot: rb, dim: dim, screenOff: screenOff,
+      notifQuiet: notifQuiet, notifMuted: muted})});
   alert(T("保存しました"));
 }
 async function clearReboot(){
@@ -4642,6 +4824,10 @@ async function loadBackup(){
     b.textContent = j.enabled ? T("バックアップ: ON（タップでOFF）") : T("バックアップ: OFF（タップでON）");
     b.style.color = j.enabled ? "#2e7d32" : "";
     document.getElementById("backupInt").value = j.intervalMin;
+    if(document.getElementById("backupDaily") && document.activeElement.id !== "backupDaily")
+      document.getElementById("backupDaily").value = j.daily || "";
+    if(document.getElementById("backupFreePct") && document.activeElement.id !== "backupFreePct")
+      document.getElementById("backupFreePct").value = j.freePct || 0;
     if (document.activeElement.id !== "backupSrc")
       document.getElementById("backupSrc").value = (j.sources||[]).join("\n");
     const last = j.lastMsg ? (T(" / 最終: ") + j.lastMsg) : "";
@@ -4659,8 +4845,11 @@ async function toggleBackup(){
 async function saveBackup(){
   const intervalMin = parseInt(document.getElementById("backupInt").value)||360;
   const sources = document.getElementById("backupSrc").value;
+  const daily = document.getElementById("backupDaily")?.value || "";
+  const freePct = parseInt(document.getElementById("backupFreePct")?.value)||0;
   await api("/api/backup", {method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({intervalMin: intervalMin, sources: sources})});
+    body: JSON.stringify({intervalMin: intervalMin, sources: sources,
+      daily: daily, freePct: freePct})});
   alert(T("保存しました"));
   loadBackup();
 }
@@ -6738,6 +6927,16 @@ const WM_TYPES = {
   image:{label:"🖼 画像", fields:[
     {k:"src",label:"URL / ファイルパス",d:""}]},
   todo:{label:"✅ ToDo件数", fields:[]},
+  rss:{label:"📡 RSS見出し", fields:[
+    {k:"url",label:"フィードURL",d:""},
+    {k:"count",label:"件数",d:3,t:"num"}]},
+  json:{label:"🔣 JSON値", fields:[
+    {k:"url",label:"JSON API URL",d:""},
+    {k:"path",label:"パス (例: data.items.0.name)",d:""},
+    {k:"prefix",label:"接頭辞",d:""}]},
+  stock:{label:"📈 株価/為替", fields:[
+    {k:"symbol",label:"シンボル (例: 7203.jp, usdjpy, btcusd)",d:"usdjpy"},
+    {k:"label",label:"表示名",d:"USD/JPY"}]},
   divider:{label:"─ 区切り線", fields:[]}
 };
 let wmParts = [], wmSel = -1, wmId = null;
@@ -6854,6 +7053,18 @@ function wmBuild(){
         html+=`<div id="${id}" style="font-size:14px">✅ <span class="wmpv">-</span></div>`;
         js+=`(async function(){const el=w.querySelector("#${id} .wmpv");if(!el)return;const f=async()=>{try{const j=await(await api("/api/todo")).json();const list=j.list||j.items||j.todos||[];const n=list.filter(t=>!(t.done||t.checked)).length;el.textContent=n+"件";}catch(e){el.textContent="-";}};f();setInterval(f,30000);})();\n`;
         break;
+      case "rss":
+        html+=`<div id="${id}" style="font-size:12px;line-height:1.5">📡 読込中…</div>`;
+        js+=`(async function(){const el=w.querySelector("#${id}");if(!el)return;const url=${JSON.stringify(c.url||"")},n=${JSON.stringify(c.count||3)};const f=async()=>{try{const r=await fetch("/api/fetch?url="+encodeURIComponent(url));if(!r.ok)throw 0;const x=await r.text();const re=/<item>[\\s\\S]*?<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>|<\\/title>)/g;const items=[];let m;while((m=re.exec(x))&&items.length<n)items.push(m[1].replace(/<[^>]+>/g,"").trim());if(!items.length){const re2=/<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>|<\\/title>)/g;while((m=re2.exec(x))&&items.length<n)items.push(m[1].replace(/<[^>]+>/g,"").trim());}el.innerHTML='📡 '+items.map(t=>'• '+t).join('<br>')||'📡 記事なし';}catch(e){el.textContent='📡 取得失敗';}};f();setInterval(f,300000);})();\n`;
+        break;
+      case "json":
+        html+=`<div id="${id}" style="font-size:15px;font-weight:600">🔣 読込中…</div>`;
+        js+=`(async function(){const el=w.querySelector("#${id}");if(!el)return;const url=${JSON.stringify(c.url||"")},path=${JSON.stringify(c.path||"")},pre=${JSON.stringify(c.prefix||"")};const get=(o,p)=>p.split(".").reduce((a,k)=>{const m=k.match(/^([^\\[]+)(?:\\[(\\d+)\\])?$/);if(!a||!m)return undefined;const v=a[m[1]];return m[2]!=null?v&&v[+m[2]]:v;},o);const f=async()=>{try{const r=await fetch("/api/fetch?url="+encodeURIComponent(url));if(!r.ok)throw 0;const j=await r.json();const v=path?get(j,path):j;el.textContent=pre+String(v??"-");}catch(e){el.textContent="🔣 取得失敗";}};f();setInterval(f,300000);})();\n`;
+        break;
+      case "stock":
+        html+=`<div id="${id}" style="font-size:13px">📈 読込中…</div>`;
+        js+=`(async function(){const el=w.querySelector("#${id}");if(!el)return;const sym=${JSON.stringify((c.symbol||"usdjpy").toLowerCase())},lb=${JSON.stringify(c.label||"相場")};const f=async()=>{try{const r=await fetch("/api/fetch?url="+encodeURIComponent("https://stooq.com/q/l/?s="+sym+"&f=sd2t2ohlcv&h&e=csv"));if(!r.ok)throw 0;const t=await r.text();const line=t.trim().split("\\n")[1];if(!line)throw 0;const p=line.split(",");const name=p[1]||sym.toUpperCase();const close=p[6]||"-",chg=p[7]||"",pct=p[8]||"";el.innerHTML='📈 '+esc(lb)+' <b>'+close+'</b> <span style="color:'+(parseFloat(chg)>=0?"#2e7d32":"#c62828")+'">'+chg+' ('+pct+')</span>';}catch(e){el.textContent="📈 取得失敗";}};f();setInterval(f,300000);})();\n`;
+        break;
       case "divider":
         html+=`<hr style="border:none;border-top:1px solid #e0e0e0;margin:4px 0">`;
         break;
@@ -6912,16 +7123,32 @@ function openDupes(){
 }
 async function scanDupes(){
   const dir = document.getElementById("dupeDir").value.trim() || ".";
+  const mode = document.getElementById("dupeMode")?.value || "dup";
+  document.getElementById("dupeMinWrap").style.display = (mode==="dup") ? "" : "none";
   const btn = document.getElementById("dupeScanBtn");
   btn.disabled = true; btn.textContent = T("スキャン中...");
   document.getElementById("dupeSummary").textContent = T("スキャン中...（大きいフォルダは時間がかかります）");
   document.getElementById("dupeList").innerHTML = "";
   try{
     const r = await api("/api/dupes",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({path:dir, minSize: document.getElementById("dupeMin").checked ? 1024 : 0})});
+      body:JSON.stringify({path:dir, mode:mode, limit:100,
+        minSize: document.getElementById("dupeMin").checked ? 1024 : 0})});
     const j = await r.json().catch(()=>({}));
     if(!r.ok){ document.getElementById("dupeSummary").textContent = j.error||T("失敗しました"); return; }
     DUPE_ITEMS = j.items||[];
+    const modeLbl = {dup:"完全重複",similar:"類似画像",empty:"空フォルダ",largest:"大きいファイル"}[mode]||mode;
+    if(mode==="empty" || mode==="largest"){
+      const total = DUPE_ITEMS.reduce((s,f)=>s+(f.size||0),0);
+      document.getElementById("dupeSummary").textContent =
+        `${modeLbl}: ${j.scanned}${T("件")} / ${T("検出")}: ${j.groups}${T("件")} / ${T("合計")}: ${fmtSize(total)}`;
+      document.getElementById("dupeList").innerHTML = DUPE_ITEMS.map((f,fi)=>
+        `<div style="display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #f0f0f0">`+
+        `<span class="meta" style="width:90px">${fmtSize(f.size||0)}</span>`+
+        `<span style="flex:1;word-break:break-all">${esc(f.path||f.name)}</span>`+
+        `<span class="meta">${esc(fmtTime(f.mtime))}</span></div>`).join("") ||
+        `<div class="meta">${T("データなし")}</div>`;
+      return;
+    }
     const wasted = DUPE_ITEMS.reduce((s,g)=>s+(g.wasted||0),0);
     document.getElementById("dupeSummary").textContent =
       `${T("スキャン")}: ${j.scanned}${T("件")} / ${T("重複グループ")}: ${j.groups}${T("件")} / `+
@@ -7240,6 +7467,415 @@ document.addEventListener("keydown", e=>{
 setInterval(()=>{
   if(document.getElementById("winQuake")?.classList.contains("open")) loadQuake();
 }, 30000);
+
+// ===== v3.0: RSS / 家計簿 / BBS / タイムラプス / 監視カメラ / デバイス送信 / シンタックスHL =====
+
+/* --- RSSリーダー --- */
+const RSS_KEY = "rssFeeds";
+function rssFeeds(){ try{ return JSON.parse(localStorage.getItem(RSS_KEY)||"[]"); }catch(e){ return []; } }
+function saveRssFeeds(a){ localStorage.setItem(RSS_KEY, JSON.stringify(a)); }
+function rssRenderFeeds(){
+  const el = document.getElementById("rssFeeds");
+  if(!el) return;
+  el.innerHTML = rssFeeds().map((f,i)=>
+    `<span class="meta" style="border:1px solid #ddd;border-radius:12px;padding:2px 10px;cursor:pointer" `+
+    `onclick="rssShowFeed(${i})">${esc(f.title||f.url)} ×</span>`).join("");
+}
+async function rssFetch(url){
+  const r = await fetch("/api/fetch?url="+encodeURIComponent(url));
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  return await r.text();
+}
+function rssParse(xml){
+  const doc = new DOMParser().parseFromString(xml, "text/xml");
+  const items = [];
+  // RSS 2.0
+  doc.querySelectorAll("item").forEach(it=>{
+    items.push({title:it.querySelector("title")?.textContent||"",
+      link:it.querySelector("link")?.textContent||"",
+      date:it.querySelector("pubDate")?.textContent||"",
+      desc:(it.querySelector("description")?.textContent||"").slice(0,200)});
+  });
+  // Atom
+  if(!items.length) doc.querySelectorAll("entry").forEach(en=>{
+    const l = en.querySelector("link[href]");
+    items.push({title:en.querySelector("title")?.textContent||"",
+      link:l?l.getAttribute("href"):"",
+      date:en.querySelector("updated,published")?.textContent||"",
+      desc:(en.querySelector("summary,content")?.textContent||"").slice(0,200)});
+  });
+  return items;
+}
+async function rssLoad(){
+  const el = document.getElementById("rssList");
+  if(!el) return;
+  const feeds = rssFeeds();
+  rssRenderFeeds();
+  if(!feeds.length){ el.innerHTML = `<div class="meta">フィードが登録されていません</div>`; return; }
+  el.innerHTML = `<div class="meta">${T("読込中...")}</div>`;
+  const read = JSON.parse(localStorage.getItem("rssRead")||"{}");
+  let html = "";
+  for(const f of feeds){
+    try{
+      const items = rssParse(await rssFetch(f.url));
+      html += `<div style="font-weight:600;margin:10px 0 4px;border-bottom:1px solid #eee;padding-bottom:2px">`+
+        `📡 ${esc(f.title||f.url)}</div>`;
+      items.slice(0,20).forEach((it,i)=>{
+        const key = f.url+"|"+it.link;
+        const isRead = read[key];
+        html += `<div style="padding:4px 0;${isRead?"opacity:.55":""};border-bottom:1px solid #f5f5f5">`+
+          `<a href="${esc(it.link)}" target="_blank" style="color:#1565c0;text-decoration:${isRead?"line-through":"none"}">${esc(it.title)}</a>`+
+          `<div class="meta" style="font-size:11px">${esc((it.date||"").slice(0,25))} ${esc(it.desc)}</div></div>`;
+      });
+      if(!items.length) html += `<div class="meta">記事なし</div>`;
+    }catch(e){
+      html += `<div class="meta" style="color:#c62828">${esc(f.url)}: ${e.message}</div>`;
+    }
+  }
+  el.innerHTML = html || `<div class="meta">${T("データなし")}</div>`;
+  // クリックで既読化
+  el.querySelectorAll("a").forEach(a=>{
+    a.addEventListener("click", ()=>{
+      const feeds2 = rssFeeds();
+      // 簡易: リンクURLを既読マーク
+      try{
+        const rd = JSON.parse(localStorage.getItem("rssRead")||"{}");
+        rd[location.href+"|"+a.href] = 1;
+        localStorage.setItem("rssRead", JSON.stringify(rd));
+      }catch(e){}
+    });
+  });
+}
+async function rssAdd(){
+  const url = document.getElementById("rssUrl").value.trim();
+  if(!url) return;
+  document.getElementById("rssUrl").value = "";
+  const feeds = rssFeeds();
+  if(feeds.some(f=>f.url===url)) return;
+  // タイトル取得を試行
+  let title = url;
+  try{
+    const xml = await rssFetch(url);
+    const doc = new DOMParser().parseFromString(xml,"text/xml");
+    title = doc.querySelector("channel > title, feed > title")?.textContent || url;
+  }catch(e){}
+  feeds.push({url:url, title:title});
+  saveRssFeeds(feeds);
+  rssLoad();
+}
+function rssShowFeed(i){ rssLoad(); }
+async function rssRefresh(){ rssLoad(); }
+
+/* --- 家計簿 --- */
+let KB_ITEMS = [];
+async function kbLoad(){
+  try{
+    const j = await (await api("/api/kakeibo")).json();
+    KB_ITEMS = j.items||[];
+    kbRender();
+  }catch(e){}
+}
+function kbRender(){
+  // 今月分
+  const now = new Date();
+  const ym = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+  const month = KB_ITEMS.filter(it=>{
+    const d = new Date(it.t||0);
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0") === ym;
+  });
+  const total = month.reduce((s,it)=>s+(it.amount||0),0);
+  document.getElementById("kbSummary").innerHTML =
+    `<b>${ym}</b> 合計: <b style="color:#e53935">¥${total.toLocaleString()}</b>（${month.length}件）`;
+  // カテゴリ別グラフ
+  const cats = {};
+  month.forEach(it=>{ cats[it.cat]=(cats[it.cat]||0)+(it.amount||0); });
+  const cv = document.getElementById("kbChart");
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const entries = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const max = entries.length?entries[0][1]:1;
+  const colors = ["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e24aa","#546e7a","#d81b60"];
+  entries.forEach(([cat,v],i)=>{
+    const y = 10 + i*17;
+    ctx.fillStyle = "#666"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+    ctx.fillText(cat, 8, y+10);
+    ctx.fillStyle = colors[i%colors.length];
+    ctx.fillRect(90, y, Math.max(2,(v/max)*(cv.width-200)), 12);
+    ctx.fillStyle = "#333";
+    ctx.fillText("¥"+v.toLocaleString(), 95+Math.max(2,(v/max)*(cv.width-200)), y+10);
+  });
+  if(!entries.length){ ctx.fillStyle="#999"; ctx.fillText(T("データなし"), 20, 30); }
+  // 一覧（新しい順）
+  document.getElementById("kbList").innerHTML = KB_ITEMS.slice().reverse().slice(0,100).map((it,i)=>{
+    const idx = KB_ITEMS.length-1-i;
+    const d = new Date(it.t||0);
+    return `<div style="display:flex;gap:6px;padding:3px 0;border-bottom:1px solid #f0f0f0">`+
+      `<span class="meta" style="width:110px">${d.toLocaleDateString()}</span>`+
+      `<span style="flex:1">${esc(it.cat)} ${esc(it.memo||"")}</span>`+
+      `<b style="color:#e53935">¥${(it.amount||0).toLocaleString()}</b>`+
+      `<button class="mini danger" onclick="kbDel(${idx})">×</button></div>`;
+  }).join("") || `<div class="meta">${T("データなし")}</div>`;
+}
+async function kbAdd(){
+  const amount = parseFloat(document.getElementById("kbAmount").value);
+  if(!amount || amount<=0){ alert(T("金額を入力してください")); return; }
+  const cat = document.getElementById("kbCat").value;
+  const memo = document.getElementById("kbMemo").value.trim();
+  document.getElementById("kbAmount").value = "";
+  document.getElementById("kbMemo").value = "";
+  await api("/api/kakeibo",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"add",amount,cat,memo})});
+  kbLoad();
+}
+async function kbDel(i){
+  if(!confirm(T("削除しますか？"))) return;
+  await api("/api/kakeibo",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:"del",idx:i})});
+  kbLoad();
+}
+
+/* --- BBS --- */
+async function bbsLoad(){
+  const el = document.getElementById("bbsList");
+  try{
+    const j = await (await api("/api/bbs")).json();
+    const items = j.items||[];
+    el.innerHTML = items.slice().reverse().map(it=>{
+      const d = new Date(it.t||0);
+      return `<div style="padding:6px 0;border-bottom:1px solid #f0f0f0">`+
+        `<b style="color:#5e35b1">${esc(it.name)}</b> `+
+        `<span class="meta">${d.toLocaleString()}</span>`+
+        `<div>${esc(it.text).replace(/\n/g,"<br>")}</div></div>`;
+    }).join("") || `<div class="meta">${T("データなし")}</div>`;
+    el.scrollTop = el.scrollHeight;
+  }catch(e){ el.innerHTML = `<div class="meta">${T("取得失敗")}</div>`; }
+}
+async function bbsPost(){
+  const text = document.getElementById("bbsText").value.trim();
+  if(!text) return;
+  const name = document.getElementById("bbsName").value.trim();
+  document.getElementById("bbsText").value = "";
+  await api("/api/bbs",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name,text})});
+  bbsLoad();
+}
+
+/* --- タイムラプス --- */
+let lapseTimer=null, lapseRec=null, lapseChunks=[], lapseStart=0, lapseInt=5, lapseDur=300;
+async function lapseToggle(){
+  if(lapseTimer){ lapseStop(); return; }
+  lapseInt = parseInt(document.getElementById("lapseInt").value)||5;
+  lapseDur = parseInt(document.getElementById("lapseDur").value)||300;
+  const cv = document.getElementById("lapsePrev");
+  const ctx = cv.getContext("2d");
+  try{
+    const r = await fetch("/api/screen");
+    if(!r.ok){ alert(T("画面取得に失敗しました（su権限が必要です）")); return; }
+    const blob = await r.blob();
+    const img = await createImageBitmap(blob);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    img.close();
+  }catch(e){ alert(T("画面取得に失敗しました")+": "+e.message); return; }
+  // MediaRecorder準備
+  const stream = cv.captureStream(1);
+  lapseChunks = [];
+  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+  lapseRec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond: 800000});
+  lapseRec.ondataavailable = e=>{ if(e.data.size) lapseChunks.push(e.data); };
+  lapseRec.onstop = ()=>{
+    const blob = new Blob(lapseChunks, {type:"video/webm"});
+    const url = URL.createObjectURL(blob);
+    document.getElementById("lapseVideo").src = url;
+    document.getElementById("lapseVideo").style.display = "block";
+    document.getElementById("lapseDl").href = url;
+    document.getElementById("lapseDl").style.display = "block";
+    stream.getTracks().forEach(t=>t.stop());
+  };
+  lapseRec.start(500);
+  lapseStart = Date.now();
+  document.getElementById("lapseBtn").textContent = "■ 停止";
+  document.getElementById("lapseStatus").textContent = T("録画中...");
+  lapseTimer = setInterval(async ()=>{
+    const el = document.getElementById("lapseStatus");
+    const remain = Math.max(0, lapseDur - (Date.now()-lapseStart)/1000);
+    el.textContent = T("録画中...") + " " + Math.round(remain) + "s";
+    try{
+      const r = await fetch("/api/screen");
+      if(r.ok){
+        const blob = await r.blob();
+        const img = await createImageBitmap(blob);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        img.close();
+      }
+    }catch(e){}
+    if(Date.now()-lapseStart >= lapseDur*1000) lapseStop();
+  }, lapseInt*1000);
+}
+function lapseStop(){
+  clearInterval(lapseTimer); lapseTimer=null;
+  document.getElementById("lapseBtn").textContent = "● 録画開始";
+  document.getElementById("lapseStatus").textContent = "";
+  if(lapseRec && lapseRec.state!=="inactive"){
+    setTimeout(()=>{ try{ lapseRec.stop(); }catch(e){} }, 500);
+  }
+}
+
+/* --- 監視カメラ --- */
+let camStream=null, camMotionTimer=null, camPrevData=null;
+async function camStart(){
+  const v = document.getElementById("camVideo");
+  const st = document.getElementById("camStatus");
+  const btn = document.getElementById("camBtn");
+  if(camStream){ camStop(); return; }
+  if(!navigator.mediaDevices?.getUserMedia){
+    st.textContent = T("このブラウザはカメラ非対応です（HTTPS必須）");
+    return;
+  }
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    v.srcObject = camStream;
+    btn.textContent = "■ 停止";
+    st.textContent = T("カメラ動作中");
+    camPrevData = null;
+    camMotionTimer = setInterval(camMotionCheck, 1000);
+  }catch(e){
+    st.textContent = T("カメラを起動できません") + ": " + e.message;
+  }
+}
+function camStop(){
+  if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; }
+  document.getElementById("camVideo").srcObject = null;
+  document.getElementById("camBtn").textContent = "▶ カメラ開始";
+  document.getElementById("camStatus").textContent = "";
+  if(camMotionTimer){ clearInterval(camMotionTimer); camMotionTimer=null; }
+  camPrevData = null;
+}
+function camToggle(){ camStart(); }
+async function camMotionCheck(){
+  if(!document.getElementById("camMotion")?.checked || !camStream) return;
+  const v = document.getElementById("camVideo");
+  if(!v.videoWidth) return;
+  const cv = document.createElement("canvas");
+  cv.width = 64; cv.height = 36;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(v, 0, 0, 64, 36);
+  const data = ctx.getImageData(0, 0, 64, 36).data;
+  if(camPrevData){
+    let diff = 0;
+    for(let i=0;i<data.length;i+=4){
+      const d = Math.abs(data[i]-camPrevData[i]) + Math.abs(data[i+1]-camPrevData[i+1]) + Math.abs(data[i+2]-camPrevData[i+2]);
+      if(d > 60) diff++;
+    }
+    const ratio = diff / (64*36);
+    if(ratio > 0.05){
+      // 動体検知 → トースト通知（サーバー通知APIは無いためローカル表示）
+      toast("📷 "+T("監視カメラ"), T("動体を検知しました"));
+      document.getElementById("camStatus").textContent = T("⚠ 動体検知!");
+      setTimeout(()=>{ if(camStream) document.getElementById("camStatus").textContent = T("カメラ動作中"); }, 5000);
+    }
+  }
+  camPrevData = data;
+}
+
+/* --- デバイス間ファイル送信 --- */
+async function sendToDevice(){
+  const paths = [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value);
+  if(!paths.length){ alert(T("ファイルを選択してください")); return; }
+  let devs = [];
+  try{ devs = (await (await api("/api/devices")).json()).devices||[]; }catch(e){}
+  if(!devs.length){ alert(T("登録デバイスがありません（設定→その他→デバイス登録）")); return; }
+  const names = devs.map((d,i)=>`${i+1}. ${d.name} (${d.url})`).join("\n");
+  const pick = prompt(`${T("送信先デバイスを番号で選択:")}\n${names}`, "1");
+  if(!pick) return;
+  const idx = parseInt(pick)-1;
+  const dev = devs[idx];
+  if(!dev){ alert(T("不正な番号です")); return; }
+  const dir = prompt(T("送信先フォルダ（例: /sdcard/DCIM）"), "/sdcard/SevTabOS-INBOX");
+  if(dir===null) return;
+  const auth = dev.user ? "Basic "+btoa(dev.user+":"+(dev.pass||"")) : null;
+  let ok=0, ng=0;
+  for(const p of paths){
+    try{
+      const r = await fetch("/api/file?path="+encodeURIComponent(p));
+      if(!r.ok){ ng++; continue; }
+      const blob = await r.blob();
+      const name = p.split("/").pop();
+      const fd = new FormData();
+      fd.append("file", blob, name);
+      const rr = await fetch(dev.url.replace(/\/+$/,"")+"/api/upload?path="+encodeURIComponent(dir),{
+        method:"POST", headers: auth?{"Authorization":auth}:{}, body: fd});
+      if(rr.ok) ok++; else ng++;
+    }catch(e){ ng++; }
+  }
+  toast(T("送信"), `${ok}${T("件送信")}${ng?`（${T("失敗")} ${ng}）`:""}`);
+}
+
+/* --- エディタ シンタックスハイライト --- */
+const HL_KW = {
+  js:"const let var function return if else for while do break continue new delete typeof instanceof in of class extends super this null undefined true false try catch finally throw switch case default async await yield import export from void",
+  py:"def class return if elif else for while break continue import from as pass lambda with try except finally raise global nonlocal assert yield async await True False None and or not in is",
+  html:"html head body div span p a img script style link meta title section header footer nav ul ol li table tr td th form input button select option textarea",
+  css:"color background border margin padding display flex grid position top left right bottom width height font size weight family align justify content overflow",
+  json:"true false null"
+};
+const HL_LANGS = {plain:"プレーン",js:"JavaScript",py:"Python",html:"HTML",css:"CSS",json:"JSON"};
+function hlCode(code, lang){
+  const esc2 = s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  if(lang==="plain"||!lang) return esc2(code);
+  let out = "", i = 0;
+  const kw = new Set((HL_KW[lang]||"").split(" "));
+  while(i<code.length){
+    const ch = code[i];
+    // コメント
+    if(lang==="js"&&(code.startsWith("//",i)||code.startsWith("/*",i))){
+      const e = code.startsWith("//",i)?code.indexOf("\n",i):code.indexOf("*/",i+2);
+      const end = e<0?code.length:(code.startsWith("//",i)?e:e+2);
+      out += `<span style="color:#6a9955">${esc2(code.slice(i,end))}</span>`; i=end; continue;
+    }
+    if((lang==="py"||lang==="html")&&ch==="#"||lang==="css"&&code.startsWith("/*",i)){
+      const e = lang==="css"?code.indexOf("*/",i+2):code.indexOf("\n",i);
+      const end = e<0?code.length:(lang==="css"?e+2:e);
+      out += `<span style="color:#6a9955">${esc2(code.slice(i,end))}</span>`; i=end; continue;
+    }
+    // 文字列
+    if(ch==='"'||ch==="'"||ch==="`"){
+      let j=i+1;
+      while(j<code.length&&code[j]!==ch){ if(code[j]==="\\")j++; j++; }
+      j=Math.min(j+1,code.length);
+      out += `<span style="color:#ce9178">${esc2(code.slice(i,j))}</span>`; i=j; continue;
+    }
+    // 数値
+    if(/[0-9]/.test(ch)){
+      let j=i;
+      while(j<code.length&&/[0-9.]/.test(code[j])) j++;
+      out += `<span style="color:#b5cea8">${esc2(code.slice(i,j))}</span>`; i=j; continue;
+    }
+    // キーワード/識別子
+    if(/[A-Za-z_$]/.test(ch)){
+      let j=i;
+      while(j<code.length&&/[A-Za-z0-9_$]/.test(code[j])) j++;
+      const w = code.slice(i,j);
+      if(kw.has(w)) out += `<span style="color:#569cd6">${esc2(w)}</span>`;
+      else out += esc2(w);
+      i=j; continue;
+    }
+    out += esc2(ch); i++;
+  }
+  return out;
+}
+function hlToggle(){
+  const ta = document.getElementById("editText");
+  const pv = document.getElementById("hlPreview");
+  const lang = document.getElementById("hlLang")?.value || "plain";
+  if(pv.style.display==="none"){
+    pv.innerHTML = hlCode(ta.value, lang);
+    pv.style.display = "block";
+    ta.style.display = "none";
+  }else{
+    pv.style.display = "none";
+    ta.style.display = "";
+  }
+}
 // 初回描画（カスタムウィジェット含む）
 try{ renderWidgets(); }catch(e){}
 </script>

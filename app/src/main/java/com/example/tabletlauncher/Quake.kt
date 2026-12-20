@@ -160,8 +160,9 @@ object Quake {
         alarmPlayer = null
     }
 
-    /** EEW専用の高優先度通知（警報チャンネル） */
+    /** EEW専用の高優先度通知（警報チャンネル）。静粛時間帯はスキップ */
     fun eewNotify(ctx: Context, title: String, text: String) {
+        if (Prefs.notifQuietActive(ctx)) return
         ensureChannel(ctx)
         val pi = PendingIntent.getActivity(
             ctx, 1,
@@ -260,6 +261,7 @@ object Quake {
     }
 
     fun notify(ctx: Context, title: String, text: String) {
+        if (Prefs.notifQuietActive(ctx)) return
         ensureChannel(ctx)
         val pi = PendingIntent.getActivity(
             ctx, 0,

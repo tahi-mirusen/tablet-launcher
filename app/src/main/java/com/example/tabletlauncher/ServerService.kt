@@ -49,6 +49,7 @@ class ServerService : Service() {
     private val schedDone = HashSet<String>()
     private var dimmed = false
     private var savedBrightness = -1
+    private var screenOffDone = false
     private val quakeSeen = HashSet<String>()
     private val quakeDetailSent = HashSet<String>()
     @Volatile private var quakeSeeded = false
@@ -165,6 +166,20 @@ class ServerService : Service() {
         } else if (!inWindow && dimmed) {
             dimmed = false
             if (savedBrightness > 0) su("settings put system screen_brightness $savedBrightness")
+        }
+        // 画面自動消灯スケジュール（"HH:mm-HH:mm"）
+        val offWin = Prefs.schedScreenOff(this).trim()
+        val offActive = if (offWin.contains("-")) {
+            val p = offWin.split("-", limit = 2)
+            val s = p[0].trim(); val e = p[1].trim()
+            if (s.length == 5 && e.length == 5) {
+                if (s <= e) now >= s && now < e else now >= s || now < e
+            } else false
+        } else false
+        if (offActive != screenOffDone) {
+            screenOffDone = offActive
+            if (offActive) su("input keyevent 223")   // KEYCODE_SLEEP
+            else su("input keyevent 224")             // KEYCODE_WAKEUP
         }
         tickJobs(now, day)
     }

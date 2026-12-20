@@ -59,13 +59,39 @@ object Backup {
 
     fun tick(ctx: Context) {
         if (running) return
-        if (!Prefs.backupEnabled(ctx)) return
+        val daily = Prefs.backupDaily(ctx).trim()      // "HH:mm" or ""
+        val freePct = Prefs.backupFreePct(ctx)         // 0=off
+        if (!Prefs.backupEnabled(ctx) && daily.isEmpty() && freePct <= 0) return
         val now = System.currentTimeMillis()
         if (now - lastCheck < 60_000) return
         lastCheck = now
-        val interval = Prefs.backupIntervalMin(ctx) * 60_000L
         val lastRun = Prefs.backupLastRun(ctx)
-        if (lastRun > 0 && now - lastRun < interval) return
+        var should = false
+        // 従来の定期実行（backupEnabled + 間隔）
+        if (Prefs.backupEnabled(ctx)) {
+            val interval = Prefs.backupIntervalMin(ctx) * 60_000L
+            if (lastRun <= 0 || now - lastRun >= interval) should = true
+        }
+        // 毎日HH:mmトリガー
+        if (!should && daily.length == 5 && daily[2] == ':') {
+            try {
+                val fmt = SimpleDateFormat("yyyyMMddHHmm", Locale.US)
+                val schedToday = fmt.parse(
+                    SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(now)) +
+                    daily.replace(":", ""))!!.time
+                if (now >= schedToday && lastRun < schedToday) should = true
+            } catch (e: Exception) { }
+        }
+        // 空き容量トリガー（1時間に1回まで）
+        if (!should && freePct > 0 && now - lastRun >= 3_600_000L) {
+            val src = Prefs.backupSources(ctx).firstOrNull() ?: FileOps.root.path
+            try {
+                val st = android.os.StatFs(src)
+                if (st.totalBytes > 0 &&
+                    st.availableBytes * 100 / st.totalBytes < freePct) should = true
+            } catch (e: Exception) { }
+        }
+        if (!should) return
         running = true
         Thread {
             try { run(ctx) } catch (e: Exception) { }

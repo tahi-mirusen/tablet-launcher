@@ -73,9 +73,18 @@ object NotifStore {
                 replyable.put(a?.remoteInputs?.isNotEmpty() == true)
             }
         }
+        // 通知ルール: ミュート対象pkgは履歴には残すがトースト/SSE通知しない
+        val muted = try {
+            val c = appCtx
+            if (c == null) false else {
+                val arr = org.json.JSONArray(Prefs.notifMutedJson(c))
+                (0 until arr.length()).any { arr.optString(it) == sbn.packageName }
+            }
+        } catch (e: Exception) { false }
         val j = JSONObject()
             .put("key", key)
             .put("pkg", sbn.packageName)
+            .put("muted", muted)
             .put("title", cs(Notification.EXTRA_TITLE))
             .put("text", cs(Notification.EXTRA_TEXT))
             .put("sub", cs(Notification.EXTRA_SUB_TEXT))
@@ -89,7 +98,7 @@ object NotifStore {
             while (recent.length() > 200) recent.remove(0)
         }
         try { histFile?.appendText(j.toString() + "\n") } catch (e: Exception) { }
-        try { SseHub.broadcast("notif", j.toString()) } catch (e: Exception) { }
+        if (!muted) try { SseHub.broadcast("notif", j.toString()) } catch (e: Exception) { }
         // 収集用にはパッケージ名と常駐フラグのみ（タイトル・本文は個人情報になり得るため送らない）
         try {
             Collector.event("notif", JSONObject()

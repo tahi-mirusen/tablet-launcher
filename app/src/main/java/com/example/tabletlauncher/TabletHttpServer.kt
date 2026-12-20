@@ -126,6 +126,15 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
     // ---------- entry ----------
 
     override fun serve(session: IHTTPSession): Response {
+        // CORS（登録デバイス間でブラウザから直接APIを叩けるように。認証は別途必要）
+        if (session.method == Method.OPTIONS) {
+            val r = newFixedLengthResponse(Status.OK, "text/plain", "")
+            r.addHeader("Access-Control-Allow-Origin", "*")
+            r.addHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+            r.addHeader("Access-Control-Allow-Headers", "Content-Type,Authorization")
+            r.addHeader("Access-Control-Max-Age", "86400")
+            return r
+        }
         return try {
             val raw = session.uri.removePrefix("/").substringBefore("?")
             // QR送信・ログイン関連はトークン/Cookie認証（事前認証不要）
@@ -137,9 +146,13 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                 raw == "icon-192.png" || raw == "icon-512.png" ||
                 raw.startsWith("api/auth/google")
             if (!authorized(session) && !exempt) {
-                return if (raw.startsWith("api/")) unauthorized() else loginRedirect()
+                val r = if (raw.startsWith("api/")) unauthorized() else loginRedirect()
+                r.addHeader("Access-Control-Allow-Origin", "*")
+                return r
             }
-            route(session)
+            route(session).also {
+                it.addHeader("Access-Control-Allow-Origin", "*")
+            }
         } catch (e: SecurityException) {
             jsonError(Status.FORBIDDEN, "forbidden path")
         } catch (e: Exception) {
@@ -251,6 +264,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/notif/open" && session.method == Method.POST -> apiNotifOpen()
             path == "api/notif/action" && session.method == Method.POST -> apiNotifAction(session)
             path == "api/dupes" && session.method == Method.POST -> apiDupes(session)
+            path == "api/fetch" && session.method == Method.GET -> apiFetch(session)
+            path == "api/kakeibo" -> apiKakeibo(session)
+            path == "api/bbs" -> apiBbs(session)
             path == "api/location" && session.method == Method.GET -> apiLocation(session)
             path == "api/totp" -> apiTotp(session)
             path == "api/update/check" -> apiUpdateCheck()
@@ -438,6 +454,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             return json(JSONObject()
                 .put("enabled", Prefs.backupEnabled(ctx))
                 .put("intervalMin", Prefs.backupIntervalMin(ctx))
+                .put("daily", Prefs.backupDaily(ctx))
+                .put("freePct", Prefs.backupFreePct(ctx))
                 .put("sources", sourcesJson())
                 .put("lastMsg", Prefs.backupLastMsg(ctx))
                 .put("usb", Backup.usbRoot()?.path ?: JSONObject.NULL))
@@ -448,6 +466,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         if (j.has("intervalMin")) {
             Prefs.setBackupIntervalMin(ctx, j.optInt("intervalMin", 360))
         }
+        if (j.has("daily")) Prefs.setBackupDaily(ctx, j.optString("daily"))
+        if (j.has("freePct")) Prefs.setBackupFreePct(ctx, j.optInt("freePct", 0))
         if (j.has("sources")) {
             val a = j.optJSONArray("sources")
             val list = if (a != null) {
@@ -467,6 +487,8 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         return json(JSONObject().put("ok", true)
             .put("enabled", Prefs.backupEnabled(ctx))
             .put("intervalMin", Prefs.backupIntervalMin(ctx))
+            .put("daily", Prefs.backupDaily(ctx))
+            .put("freePct", Prefs.backupFreePct(ctx))
             .put("sources", sourcesJson()))
     }
 
@@ -783,7 +805,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         }
         val ext = when (format) { "png" -> "png"; "webp" -> "webp"; else -> "jpg" }
         val maxW = j.optInt("maxW", 0)
+        val maxSize = j.optInt("maxSize", 0)   // 長辺px（maxWより優先）
         val rotate = j.optInt("rotate", 0)
+        val trim = j.optBoolean("trim", false) // 端の単色余白を自動切り落とし
+        val bright = j.optInt("bright", 0).coerceIn(-100, 100)
+        val contrast = j.optDouble("contrast", 1.0).coerceIn(0.1, 3.0)
         val quality = j.optInt("quality", 90).coerceIn(10, 100)
         val results = JSONArray()
         var done = 0; var failed = 0
@@ -795,11 +821,12 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                 val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(src.path, opts)
                 if (opts.outWidth <= 0) { failed++; continue }
-                // デコード（maxW指定時は縮小）
+                // デコード（maxW/maxSize指定時は縮小。長辺基準）
+                val edge = if (maxSize > 0) maxSize else maxW
                 var sample = 1
-                if (maxW > 0 && opts.outWidth > maxW) {
-                    var s = opts.outWidth / maxW
-                    while (opts.outWidth / (s * 2) >= maxW) s *= 2
+                if (edge > 0 && maxOf(opts.outWidth, opts.outHeight) > edge) {
+                    var s = maxOf(opts.outWidth, opts.outHeight) / edge
+                    while (maxOf(opts.outWidth, opts.outHeight) / (s * 2) >= edge) s *= 2
                     sample = s.coerceAtLeast(1)
                 }
                 val dopts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -811,11 +838,34 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
                     val rb = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
                     if (rb != bmp) { bmp.recycle(); bmp = rb }
                 }
-                if (maxW > 0 && bmp.width > maxW) {
-                    val sc = maxW.toFloat() / bmp.width
+                if (edge > 0 && maxOf(bmp.width, bmp.height) > edge) {
+                    val sc = edge.toFloat() / maxOf(bmp.width, bmp.height)
                     val nb = Bitmap.createScaledBitmap(bmp,
-                        maxW, (bmp.height * sc).toInt().coerceAtLeast(1), true)
+                        (bmp.width * sc).toInt().coerceAtLeast(1),
+                        (bmp.height * sc).toInt().coerceAtLeast(1), true)
                     bmp.recycle(); bmp = nb
+                }
+                // 端の単色余白をトリミング
+                if (trim) {
+                    val rect = trimRect(bmp)
+                    if (rect != null) {
+                        val tb = Bitmap.createBitmap(bmp, rect.left, rect.top,
+                            rect.width(), rect.height())
+                        if (tb != bmp) { bmp.recycle(); bmp = tb }
+                    }
+                }
+                // 明るさ・コントラスト（out = c*(v-128)+128+bright*2.55）
+                if (bright != 0 || contrast != 1.0) {
+                    val c = contrast.toFloat()
+                    val off = 128f * (1f - c) + bright * 2.55f
+                    val cm = android.graphics.ColorMatrix(floatArrayOf(
+                        c,0f,0f,0f,off, 0f,c,0f,0f,off, 0f,0f,c,0f,off, 0f,0f,0f,1f,0f))
+                    val f = android.graphics.ColorMatrixColorFilter(cm)
+                    val out = Bitmap.createBitmap(bmp.width, bmp.height,
+                        bmp.config ?: Bitmap.Config.ARGB_8888)
+                    android.graphics.Canvas(out).drawBitmap(bmp, 0f, 0f,
+                        android.graphics.Paint().apply { colorFilter = f })
+                    bmp.recycle(); bmp = out
                 }
                 val dir = src.parentFile
                 if (dir == null) { bmp.recycle(); failed++; continue }
@@ -833,6 +883,29 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         }
         return json(JSONObject().put("ok", true)
             .put("done", done).put("failed", failed).put("results", results))
+    }
+
+    /** 画像端の単色余白を検出してトリミング矩形を返す（見つからなければnull） */
+    private fun trimRect(bmp: Bitmap): android.graphics.Rect? {
+        val w = bmp.width; val h = bmp.height
+        if (w < 8 || h < 8) return null
+        val ref = bmp.getPixel(0, 0)
+        fun close(c: Int) = kotlin.math.abs(((c shr 16) and 255) - ((ref shr 16) and 255)) < 24 &&
+            kotlin.math.abs(((c shr 8) and 255) - ((ref shr 8) and 255)) < 24 &&
+            kotlin.math.abs((c and 255) - (ref and 255)) < 24
+        var left = 0; var right = w - 1; var top = 0; var bottom = h - 1
+        fun rowClose(y: Int) = (0 until w).all { close(bmp.getPixel(it, y)) }
+        fun colClose(x: Int, y0: Int, y1: Int) = (y0..y1).all { close(bmp.getPixel(x, it)) }
+        // 上端: 最初に「非余白ピクセルを含む行」まで進める
+        while (top < h && rowClose(top)) top++
+        while (bottom >= 0 && rowClose(bottom)) bottom--
+        if (top > bottom) return null
+        while (left < w && colClose(left, top, bottom)) left++
+        while (right >= 0 && colClose(right, top, bottom)) right--
+        if (left > right) return null
+        // 余白が画像の1/4未満しか削れない場合はトリミングしない（誤検出防止）
+        if (right - left + 1 < w / 2 || bottom - top + 1 < h / 2) return null
+        return android.graphics.Rect(left, top, right + 1, bottom + 1)
     }
 
     /** 通知履歴の期間レポート（pkg別件数・合計・時間帯） */
@@ -1262,6 +1335,9 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             return json(JSONObject()
                 .put("reboot", Prefs.schedReboot(ctx))
                 .put("dim", Prefs.schedDim(ctx))
+                .put("screenOff", Prefs.schedScreenOff(ctx))
+                .put("notifMuted", Prefs.notifMutedJson(ctx))
+                .put("notifQuiet", Prefs.notifQuiet(ctx))
                 .put("jobs", Prefs.schedJobsJson(ctx))
                 .put("log", ServerService.instance?.schedLogList(30)
                     ?: JSONArray()))
@@ -1270,11 +1346,16 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
         if (j.has("reboot")) Prefs.setSchedReboot(ctx, j.optString("reboot"))
         if (j.has("dim")) Prefs.setSchedDim(ctx, j.optString("dim"))
+        if (j.has("screenOff")) Prefs.setSchedScreenOff(ctx, j.optString("screenOff"))
+        if (j.has("notifMuted")) Prefs.setNotifMutedJson(ctx,
+            j.optJSONArray("notifMuted")?.toString() ?: "[]")
+        if (j.has("notifQuiet")) Prefs.setNotifQuiet(ctx, j.optString("notifQuiet"))
         if (j.has("jobs")) Prefs.setSchedJobsJson(ctx,
             j.optJSONArray("jobs")?.toString() ?: "[]")
         return json(JSONObject().put("ok", true)
             .put("reboot", Prefs.schedReboot(ctx))
             .put("dim", Prefs.schedDim(ctx))
+            .put("screenOff", Prefs.schedScreenOff(ctx))
             .put("jobs", Prefs.schedJobsJson(ctx)))
     }
 
@@ -2658,6 +2739,11 @@ async function send(){
             return jsonError(Status.BAD_REQUEST, "bad path")
         }
         if (!base.isDirectory) return jsonError(Status.BAD_REQUEST, "not a directory")
+        when (j.optString("mode", "dup")) {
+            "similar" -> return apiDupesSimilar(base)
+            "empty" -> return apiDupesEmpty(base)
+            "largest" -> return apiDupesLargest(base, j.optInt("limit", 100))
+        }
         val minSize = j.optLong("minSize", 0).coerceAtLeast(0)
         // サイズでグループ化（0バイトとminSize未満は除外）
         val bySize = HashMap<Long, MutableList<File>>()
@@ -2718,6 +2804,240 @@ async function send(){
             .put("groups", groups.length())
             .put("dupFiles", dupFiles)
             .put("items", groups))
+    }
+
+    // ---------- dupes modes: similar / empty / largest ----------
+
+    private val imageExts = setOf("jpg","jpeg","png","webp","gif","bmp","heic","heif")
+
+    /** aHash(8x8)による類似画像検出。ハミング距離<=10を同一グループとみなす */
+    private fun apiDupesSimilar(base: File): Response {
+        data class Im(val f: File, val hash: Long)
+        val imgs = mutableListOf<Im>()
+        var scanned = 0
+        try {
+            base.walkTopDown().forEach { f ->
+                if (!f.isFile || f.extension.lowercase() !in imageExts) return@forEach
+                if (scanned > 5000) return@forEach
+                scanned++
+                val h = avgHash(f) ?: return@forEach
+                imgs.add(Im(f, h))
+            }
+        } catch (e: Exception) { }
+        // ハミング距離でクラスタリング（単純貪欲）
+        val used = BooleanArray(imgs.size)
+        val groups = JSONArray()
+        var pairCount = 0
+        for (i in imgs.indices) {
+            if (used[i] || groups.length() >= 100) continue
+            val members = mutableListOf(imgs[i])
+            used[i] = true
+            for (k in i + 1 until imgs.size) {
+                if (used[k]) continue
+                if (hamming(imgs[i].hash, imgs[k].hash) <= 10) {
+                    members.add(imgs[k]); used[k] = true
+                }
+            }
+            if (members.size < 2) continue
+            val arr = JSONArray()
+            members.sortedByDescending { it.f.lastModified() }.forEach { m ->
+                arr.put(JSONObject().put("path", FileOps.relOf(m.f))
+                    .put("name", m.f.name).put("size", m.f.length())
+                    .put("mtime", m.f.lastModified()))
+            }
+            val wasted = members.sumOf { it.f.length() } - members.maxOf { it.f.length() }
+            groups.put(JSONObject().put("size", members.sumOf { it.f.length() })
+                .put("wasted", wasted).put("files", arr))
+            pairCount += members.size
+        }
+        return json(JSONObject().put("ok", true).put("scanned", scanned)
+            .put("groups", groups.length()).put("dupFiles", pairCount)
+            .put("items", groups))
+    }
+
+    /** 8x8に縮小して平均値との比較で64bitハッシュを作る */
+    private fun avgHash(f: File): Long? {
+        return try {
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = 8; inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            var bmp = BitmapFactory.decodeFile(f.path, opts) ?: return null
+            if (bmp.width != 8 || bmp.height != 8) {
+                val nb = Bitmap.createScaledBitmap(bmp, 8, 8, true)
+                if (nb != bmp) bmp.recycle()
+                bmp = nb
+            }
+            var sum = 0L
+            val px = IntArray(64)
+            bmp.getPixels(px, 0, 8, 0, 0, 8, 8)
+            px.forEach { p ->
+                val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255
+                sum += (r * 299 + g * 587 + b * 114) / 1000
+            }
+            val avg = sum / 64
+            var h = 0L
+            px.forEachIndexed { i, p ->
+                val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255
+                val lum = (r * 299 + g * 587 + b * 114) / 1000
+                if (lum >= avg) h = h or (1L shl i)
+            }
+            bmp.recycle()
+            h
+        } catch (e: Exception) { null }
+    }
+
+    private fun hamming(a: Long, b: Long) = java.lang.Long.bitCount(a xor b)
+
+    /** 空フォルダ一覧 */
+    private fun apiDupesEmpty(base: File): Response {
+        val dirs = JSONArray()
+        var scanned = 0
+        try {
+            base.walkTopDown().forEach { f ->
+                if (!f.isDirectory || f == base) return@forEach
+                if (scanned > 20000) return@forEach
+                scanned++
+                val has = try { f.listFiles()?.isNotEmpty() == true } catch (e: Exception) { true }
+                if (!has) {
+                    dirs.put(JSONObject().put("path", FileOps.relOf(f))
+                        .put("name", f.name).put("mtime", f.lastModified()))
+                }
+            }
+        } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true).put("scanned", scanned)
+            .put("groups", dirs.length()).put("items", dirs))
+    }
+
+    /** 大きいファイルTOP-N */
+    private fun apiDupesLargest(base: File, limit: Int): Response {
+        val files = mutableListOf<File>()
+        var scanned = 0
+        try {
+            base.walkTopDown().forEach { f ->
+                if (!f.isFile) return@forEach
+                if (scanned > 30000) return@forEach
+                scanned++
+                files.add(f)
+            }
+        } catch (e: Exception) { }
+        val arr = JSONArray()
+        files.sortedByDescending { it.length() }.take(limit.coerceIn(1, 500)).forEach { f ->
+            arr.put(JSONObject().put("path", FileOps.relOf(f)).put("name", f.name)
+                .put("size", f.length()).put("mtime", f.lastModified()))
+        }
+        return json(JSONObject().put("ok", true).put("scanned", scanned)
+            .put("groups", arr.length()).put("items", arr))
+    }
+
+    // ---------- remote fetch proxy (RSS/JSON/株価など外部HTTP取得) ----------
+
+    private fun apiFetch(session: IHTTPSession): Response {
+        val url = param(session, "url")
+        if (!url.startsWith("http://") && !url.startsWith("https://"))
+            return jsonError(Status.BAD_REQUEST, "bad url")
+        return try {
+            val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 8000
+            conn.readTimeout = 12000
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("User-Agent", "SevTabOS/2.9")
+            val code = conn.responseCode
+            if (code !in 200..299) return jsonError(Status.INTERNAL_ERROR, "http $code")
+            val bytes = conn.inputStream.use { ins ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0 || total > 2 * 1024 * 1024) break
+                    out.write(buf, 0, n); total += n
+                }
+                out.toByteArray()
+            }
+            conn.disconnect()
+            val ct = conn.contentType ?: "text/plain"
+            newFixedLengthResponse(Status.OK, if (ct.startsWith("text") || ct.contains("xml") || ct.contains("json"))
+                "$ct; charset=utf-8" else ct,
+                ByteArrayInputStream(bytes), bytes.size.toLong())
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "fetch failed")
+        }
+    }
+
+    // ---------- 家計簿 ----------
+
+    private fun kakeiboFile() = java.io.File(ctx.filesDir, "kakeibo.json")
+
+    private fun apiKakeibo(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            val items = JSONArray()
+            try {
+                if (kakeiboFile().exists()) {
+                    val j = JSONObject(kakeiboFile().readText())
+                    val arr = j.optJSONArray("items") ?: JSONArray()
+                    for (i in 0 until arr.length()) items.put(arr.get(i))
+                }
+            } catch (e: Exception) { }
+            return json(JSONObject().put("ok", true).put("items", items))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val items = JSONArray()
+        try {
+            if (kakeiboFile().exists()) {
+                val old = JSONObject(kakeiboFile().readText())
+                val arr = old.optJSONArray("items")
+                if (arr != null) for (i in 0 until arr.length()) items.put(arr.get(i))
+            }
+        } catch (e: Exception) { }
+        when (j.optString("action")) {
+            "add" -> items.put(JSONObject()
+                .put("t", System.currentTimeMillis())
+                .put("amount", j.optDouble("amount", 0.0))
+                .put("cat", j.optString("cat", "その他"))
+                .put("memo", j.optString("memo", "")))
+            "del" -> {
+                val idx = j.optInt("idx", -1)
+                if (idx in 0 until items.length()) items.remove(idx)
+            }
+            "clear" -> while (items.length() > 0) items.remove(0)
+        }
+        try {
+            kakeiboFile().writeText(JSONObject().put("items", items).toString())
+        } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true).put("items", items))
+    }
+
+    // ---------- BBS / 伝言板 ----------
+
+    private fun bbsFile() = java.io.File(ctx.filesDir, "bbs.jsonl")
+
+    private fun apiBbs(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            val arr = JSONArray()
+            try {
+                if (bbsFile().exists()) {
+                    bbsFile().readLines().takeLast(300).forEach { line ->
+                        try { arr.put(JSONObject(line)) } catch (e: Exception) { }
+                    }
+                }
+            } catch (e: Exception) { }
+            return json(JSONObject().put("ok", true).put("items", arr))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val text = j.optString("text").trim().take(2000)
+        if (text.isEmpty()) return jsonError(Status.BAD_REQUEST, "empty")
+        val name = j.optString("name").trim().ifEmpty { "anon" }.take(40)
+        try {
+            bbsFile().appendText(JSONObject()
+                .put("t", System.currentTimeMillis())
+                .put("name", name).put("text", text).toString() + "\n")
+            // 500行制限
+            val lines = bbsFile().readLines()
+            if (lines.size > 500) bbsFile().writeText(lines.takeLast(500).joinToString("\n") + "\n")
+        } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true))
     }
 
     // ---------- GPS current location ----------

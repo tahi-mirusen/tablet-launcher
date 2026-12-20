@@ -49,6 +49,11 @@ object Prefs {
     private const val KEY_TOTP_PENDING = "totp_pending"
     private const val KEY_QUAKE_ALERT_LVL = "quake_alert_lvl"
     private const val KEY_QUAKE_AUTO_BACKUP = "quake_auto_backup"
+    private const val KEY_NOTIF_MUTED = "notif_muted_json"
+    private const val KEY_NOTIF_QUIET = "notif_quiet"
+    private const val KEY_BACKUP_DAILY = "backup_daily"
+    private const val KEY_BACKUP_FREE_PCT = "backup_free_pct"
+    private const val KEY_SCHED_SCREEN_OFF = "sched_screen_off"
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
@@ -422,6 +427,44 @@ object Prefs {
     fun quakeAutoBackup(c: Context) = sp(c).getBoolean(KEY_QUAKE_AUTO_BACKUP, false)
     fun setQuakeAutoBackup(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(KEY_QUAKE_AUTO_BACKUP, v).apply()
+    }
+
+    // 通知ルール: ミュート対象pkg(JSON配列)と夜間静粛時間帯("HH:mm-HH:mm"、空=無効)
+    fun notifMutedJson(c: Context) = sp(c).getString(KEY_NOTIF_MUTED, "[]") ?: "[]"
+    fun setNotifMutedJson(c: Context, v: String) {
+        sp(c).edit().putString(KEY_NOTIF_MUTED, v.take(8000)).apply()
+    }
+    fun notifQuiet(c: Context) = sp(c).getString(KEY_NOTIF_QUIET, "") ?: ""
+    fun setNotifQuiet(c: Context, v: String) {
+        sp(c).edit().putString(KEY_NOTIF_QUIET, v.take(20)).apply()
+    }
+    /** 静粛時間帯の中か（"HH:mm-HH:mm"。日跨ぎ対応） */
+    fun notifQuietActive(c: Context): Boolean {
+        val w = notifQuiet(c).trim()
+        if (w.isEmpty()) return false
+        val p = w.split("-")
+        if (p.size != 2) return false
+        val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+            .format(java.util.Date())
+        val s = p[0].trim(); val e = p[1].trim()
+        if (s.length != 5 || e.length != 5) return false
+        return if (s <= e) now >= s && now < e else now >= s || now < e
+    }
+
+    // バックアップ自動化: 毎日HH:mm / 空き容量がX%を切ったら実行
+    fun backupDaily(c: Context) = sp(c).getString(KEY_BACKUP_DAILY, "") ?: ""
+    fun setBackupDaily(c: Context, v: String) {
+        sp(c).edit().putString(KEY_BACKUP_DAILY, v.take(10)).apply()
+    }
+    fun backupFreePct(c: Context) = sp(c).getInt(KEY_BACKUP_FREE_PCT, 0)
+    fun setBackupFreePct(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_BACKUP_FREE_PCT, v.coerceIn(0, 50)).apply()
+    }
+
+    // 画面自動消灯スケジュール("HH:mm-HH:mm"、空=無効)
+    fun schedScreenOff(c: Context) = sp(c).getString(KEY_SCHED_SCREEN_OFF, "") ?: ""
+    fun setSchedScreenOff(c: Context, v: String) {
+        sp(c).edit().putString(KEY_SCHED_SCREEN_OFF, v.take(20)).apply()
     }
 
     // 省電力モード（CPUガバナー powersave/interactive）

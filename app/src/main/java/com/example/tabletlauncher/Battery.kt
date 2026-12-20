@@ -37,6 +37,7 @@ object Battery {
     }
 
     fun notify(ctx: Context, level: Int) {
+        if (Prefs.notifQuietActive(ctx)) return
         ensureChannel(ctx)
         val pi = PendingIntent.getActivity(
             ctx, 0,
