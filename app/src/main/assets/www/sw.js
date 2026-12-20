@@ -1,5 +1,5 @@
 /* SevTabOS service worker — offline app shell */
-const CACHE = "sevtabos-v1";
+const CACHE = "sevtabos-v2";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -7,7 +7,20 @@ const PRECACHE = [
   "/manifest.webmanifest",
   "/login.html",
   "/icon-192.png",
-  "/icon-512.png"
+  "/icon-512.png",
+  "/icons/file.svg",
+  "/icons/settings.svg",
+  "/icons/apps.svg",
+  "/icons/browser.svg",
+  "/icons/notif.svg",
+  "/icons/start.svg",
+  "/icons/clipboard.svg",
+  "/icons/console.svg",
+  "/icons/memo.svg",
+  "/icons/music.svg",
+  "/icons/qr.svg",
+  "/icons/quake.svg",
+  "/icons/screen.svg"
 ];
 
 self.addEventListener("install", e => {

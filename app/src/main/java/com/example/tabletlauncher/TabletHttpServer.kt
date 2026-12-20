@@ -191,6 +191,11 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             path == "api/notif/report" && session.method == Method.GET -> apiNotifReport(session)
             path == "api/image/edit" && session.method == Method.POST -> apiImageEdit(session)
             path == "api/qrcode.png" && session.method == Method.GET -> apiQr(session)
+            path == "api/xferlog" -> apiXferLog(session)
+            path == "api/settings/history" -> apiSettingsHistory()
+            path == "api/settings/restore" && session.method == Method.POST -> apiSettingsRestore(session)
+            path == "api/notif/read" && session.method == Method.POST -> apiNotifRead(session)
+            path == "api/events" && session.method == Method.GET -> apiEvents(session)
             path == "send" -> serveSend()
             path == "setup" -> serveSetup(session)
             path == "login" || path == "login.html" -> serveStatic("login.html")
@@ -641,6 +646,7 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
         val list = (0 until paths.length()).map { paths.getString(it) }
         val n = if (j.optBoolean("copy")) FileOps.copy(list, to)
                 else FileOps.move(list, to)
+        xferLog(if (j.optBoolean("copy")) "copy" else "move", list, to)
         return json(JSONObject().put("ok", true).put("moved", n))
     }
 
@@ -2444,10 +2450,159 @@ async function send(){
     // ---------- notifications ----------
 
     private fun apiNotif(session: IHTTPSession?): Response {
-        val j = JSONObject()
+        val list = NotifStore.list()
+        val readKeys = notifReadKeys()
+        val allAt = notifReadAllAt()
+        for (i in 0 until list.length()) {
+            val n = list.optJSONObject(i) ?: continue
+            val t = n.optLong("time", 0)
+            val read = n.optString("key") in readKeys || (allAt > 0 && t <= allAt)
+            n.put("read", read)
+        }
+        return json(JSONObject()
             .put("enabled", NotifStore.enabled(ctx))
-            .put("list", NotifStore.list())
-        return json(j)
+            .put("list", list))
+    }
+
+    // ---------- notification read state (server-side) ----------
+
+    private fun notifReadFile() = java.io.File(ctx.filesDir, "notif_read.json")
+
+    private fun notifReadDoc(): JSONObject {
+        return try {
+            JSONObject(notifReadFile().readText())
+        } catch (e: Exception) { JSONObject() }
+    }
+
+    private fun notifReadKeys(): Set<String> {
+        val a = notifReadDoc().optJSONArray("keys") ?: return emptySet()
+        return (0 until a.length()).map { a.optString(it) }.toSet()
+    }
+
+    private fun notifReadAllAt(): Long = notifReadDoc().optLong("allAt", 0)
+
+    private fun apiNotifRead(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val doc = notifReadDoc()
+        if (j.optBoolean("all")) {
+            doc.put("allAt", System.currentTimeMillis())
+            doc.put("keys", JSONArray())
+        } else {
+            val key = j.optString("key")
+            if (key.isNotEmpty()) {
+                val keys = doc.optJSONArray("keys") ?: JSONArray()
+                val set = (0 until keys.length()).map { keys.optString(it) }.toMutableSet()
+                set.add(key)
+                while (set.size > 1000) set.remove(set.first())
+                doc.put("keys", JSONArray(set.toList()))
+            }
+        }
+        try { notifReadFile().writeText(doc.toString()) } catch (e: Exception) { }
+        return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- file transfer log ----------
+
+    private fun xferFile() = java.io.File(ctx.filesDir, "xfer_history.jsonl")
+
+    private fun xferLog(op: String, from: List<String>, to: String) {
+        try {
+            val j = JSONObject()
+                .put("ts", System.currentTimeMillis())
+                .put("op", op)
+                .put("from", JSONArray(from))
+                .put("to", to)
+            val f = xferFile()
+            f.appendText(j.toString() + "\n")
+            // 世代管理: 500行を超えたら古い方を間引く
+            val lines = f.readLines()
+            if (lines.size > 500) f.writeText(lines.takeLast(300).joinToString("\n", postfix = "\n"))
+        } catch (e: Exception) { }
+    }
+
+    private fun apiXferLog(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            val list = JSONArray()
+            try {
+                val f = xferFile()
+                if (f.exists()) {
+                    f.readLines().takeLast(200).reversed().forEach { line ->
+                        try { list.put(JSONObject(line)) } catch (e: Exception) { }
+                    }
+                }
+            } catch (e: Exception) { }
+            return json(JSONObject().put("list", list))
+        }
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val op = j.optString("op")
+        val from = j.optJSONArray("from")
+        val to = j.optString("to")
+        if (op.isEmpty() || from == null) {
+            return jsonError(Status.BAD_REQUEST, "op/from required")
+        }
+        val list = (0 until from.length()).map { from.optString(it) }
+        xferLog(op, list, to)
+        return json(JSONObject().put("ok", true))
+    }
+
+    // ---------- settings backup generations ----------
+
+    private fun settingsHistFile() =
+        java.io.File(ctx.filesDir, "collector/d_settings.jsonl")
+
+    private fun apiSettingsHistory(): Response {
+        val list = JSONArray()
+        try {
+            val f = settingsHistFile()
+            if (f.exists()) {
+                val lines = f.readLines()
+                lines.mapIndexedNotNull { i, line ->
+                    try {
+                        val j = JSONObject(line)
+                        if (j.optString("k") != "settings") return@mapIndexedNotNull null
+                        JSONObject().put("idx", i).put("at", j.optLong("at"))
+                    } catch (e: Exception) { null }
+                }.takeLast(48).reversed().forEach { list.put(it) }
+            }
+        } catch (e: Exception) { }
+        return json(JSONObject().put("list", list))
+    }
+
+    private fun apiSettingsRestore(session: IHTTPSession): Response {
+        val body = String(readBody(session), utf8)
+        val j = try { JSONObject(body) } catch (e: Exception) { JSONObject() }
+        val idx = j.optInt("idx", -1)
+        return try {
+            val lines = settingsHistFile().readLines()
+            val line = lines.getOrNull(idx)
+                ?: return jsonError(Status.NOT_FOUND, "generation not found")
+            val data = JSONObject(line).optJSONObject("data")
+                ?: return jsonError(Status.BAD_REQUEST, "bad entry")
+            if (!Prefs.importJson(ctx, data.toString()))
+                return jsonError(Status.BAD_REQUEST, "import failed")
+            json(JSONObject().put("ok", true))
+        } catch (e: Exception) {
+            jsonError(Status.INTERNAL_ERROR, e.message ?: "error")
+        }
+    }
+
+    // ---------- SSE push events ----------
+
+    private fun apiEvents(session: IHTTPSession): Response {
+        val pin = java.io.PipedInputStream(256 * 1024)
+        val pout = java.io.PipedOutputStream(pin)
+        SseHub.add(pout)
+        try {
+            pout.write(":ok\n\n".toByteArray())
+            pout.flush()
+        } catch (e: Exception) { }
+        val resp = newChunkedResponse(Status.OK,
+            "text/event-stream; charset=utf-8", pin)
+        resp.addHeader("Cache-Control", "no-cache")
+        resp.addHeader("X-Accel-Buffering", "no")
+        return resp
     }
 
     private fun apiNotifClear(): Response {
@@ -3005,5 +3160,42 @@ a.btn{display:inline-block;background:#1E88E5;color:#fff;border-radius:8px;text-
             .put("freeStorage", stat.availableBytes).put("totalStorage", stat.totalBytes)
             .put("battery", battery)
             .put("port", port))
+    }
+}
+
+/** SSE (Server-Sent Events) ハブ: 開いているクライアントへイベントをブロードキャスト */
+object SseHub {
+    private val clients = java.util.concurrent.CopyOnWriteArrayList<java.io.PipedOutputStream>()
+    @Volatile private var hbThread: Thread? = null
+
+    fun add(out: java.io.PipedOutputStream) {
+        clients.add(out)
+        if (hbThread == null) {
+            hbThread = Thread({
+                while (true) {
+                    Thread.sleep(25_000)
+                    broadcastRaw(":hb\n\n")
+                }
+            }).apply { isDaemon = true; name = "sse-hb"; start() }
+        }
+    }
+
+    fun remove(out: java.io.PipedOutputStream) { clients.remove(out) }
+
+    private fun broadcastRaw(s: String) {
+        val b = s.toByteArray(Charsets.UTF_8)
+        val dead = mutableListOf<java.io.PipedOutputStream>()
+        for (c in clients) {
+            try {
+                c.write(b)
+                c.flush()
+            } catch (e: Exception) { dead.add(c) }
+        }
+        clients.removeAll(dead)
+    }
+
+    fun broadcast(event: String, data: String) {
+        val safe = data.replace("\n", " ")
+        broadcastRaw("event: $event\ndata: $safe\n\n")
     }
 }

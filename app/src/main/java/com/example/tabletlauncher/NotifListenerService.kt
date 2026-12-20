@@ -89,6 +89,7 @@ object NotifStore {
             while (recent.length() > 200) recent.remove(0)
         }
         try { histFile?.appendText(j.toString() + "\n") } catch (e: Exception) { }
+        try { SseHub.broadcast("notif", j.toString()) } catch (e: Exception) { }
         // 収集用にはパッケージ名と常駐フラグのみ（タイトル・本文は個人情報になり得るため送らない）
         try {
             Collector.event("notif", JSONObject()
@@ -105,6 +106,8 @@ object NotifStore {
         synchronized(recent) { while (recent.length() > 0) recent.remove(0) }
         synchronized(actionMap) { actionMap.clear() }
         try { histFile?.writeText("") } catch (e: Exception) { }
+        try { java.io.File(appCtx!!.filesDir, "notif_read.json").writeText("{}") }
+        catch (e: Exception) { }
     }
 
     /** 通知のアクションボタンを実行。action="dismiss" で通知を消去 */

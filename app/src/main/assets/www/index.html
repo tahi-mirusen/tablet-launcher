@@ -51,6 +51,10 @@
   .widget .w-row { display:flex; justify-content:space-between; padding:1px 0; }
   .widget .w-big { font-size:22px; font-weight:300; }
   .widget canvas { width:100%; height:36px; display:block; margin-top:4px; }
+  .w-guide { position:absolute; background:var(--acc,#0067C0); opacity:.55;
+    pointer-events:none; display:none; z-index:55; }
+  .w-guide-v { width:1px; top:0; bottom:0; }
+  .w-guide-h { height:1px; left:0; right:0; }
 
   /* desktop icons */
   #icons { position:absolute; inset:0; pointer-events:none; }
@@ -494,6 +498,25 @@
     touch-action:pan-y; -webkit-overflow-scrolling:touch;
     background:#fff; scrollbar-width:none; }
   body.compact #iosList::-webkit-scrollbar { display:none; }
+
+  /* ===== compact: all windows ===== */
+  body.compact .win .titlebar { font-size:13px; }
+  body.compact .win-body { overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  body.compact .win-body pre, body.compact .win-body code { font-size:11px; }
+  body.compact .win-body table { font-size:12px; }
+  body.compact .win-body input, body.compact .win-body select,
+  body.compact .win-body textarea { font-size:16px; }
+  body.compact .overlay .box { width:92vw !important; max-width:92vw;
+    max-height:88vh; overflow-y:auto; }
+  body.compact .overlay .box iframe,
+  body.compact .overlay .box video { max-height:70vh; }
+  body.compact button, body.compact .act, body.compact .ghost,
+  body.compact .mini { min-height:32px; }
+  body.compact .set-wrap { flex-direction:column; }
+  body.compact .set-nav { flex-direction:row; overflow-x:auto; width:100%;
+    border-right:none; border-bottom:1px solid #e0e0e0; padding-bottom:4px; }
+  body.compact .set-nav-btn { flex:none; white-space:nowrap; }
+  body.compact .set-pages { padding:8px 4px; }
   .io-row { display:flex; align-items:center; gap:12px; padding:9px 14px;
     border-bottom:1px solid #f0f0f0; cursor:pointer; user-select:none;
     -webkit-user-select:none; position:relative; }
@@ -647,6 +670,8 @@
         <div id="selBar" style="display:none;gap:8px;align-items:center;margin:0 10px 6px;padding:4px 8px;background:#e3f2fd;border:1px solid #90caf9;border-radius:4px">
           <span class="meta">選択: <b id="selCount">0</b>件</span>
           <button class="act" onclick="zipSelected()">📦 選択をZIP</button>
+          <button class="act" onclick="dlSelected()">⬇ DL</button>
+          <button class="ghost" onclick="delSelected()">🗑 削除</button>
           <button class="ghost" onclick="moveSelected()">📁 移動</button>
           <button class="ghost" onclick="renameSelected()">✏️ 一括リネーム</button>
           <button class="ghost" onclick="convertSelected()">🔄 変換</button>
@@ -1115,6 +1140,12 @@
         <div id="wBoardOpt" style="margin:4px 0 0 22px;display:none">
           <input id="wBoardPath" type="text" placeholder="保存先フォルダ（例: /sdcard/DCIM）" style="width:100%;padding:4px" onchange="wSet('tbl_w_board_path',this.value)">
         </div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #90a4ae">
+          <div class="meta" style="font-weight:600;color:#37474f">🧩 カスタムウィジェット（開発者向け）</div>
+          <div class="meta" style="margin-top:2px">HTML/JSスニペットをデスクトップに配置できます。変数 <code>w</code>（要素）, <code>api()</code>, <code>T()</code>, <code>wGet/wSet</code> が使えます</div>
+          <div id="cwList" style="margin-top:6px"></div>
+          <button class="ghost" style="margin-top:4px" onclick="addCustomWidget()">＋ カスタムウィジェットを追加</button>
+        </div>
         <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wAlertChk" onchange="wSet('tbl_w_alert',this.checked?'1':'0')"> 天気アラート通知（雨・猛暑など）</label>
         <div class="meta" style="margin-top:8px;font-weight:600">表示設定</div>
         <div style="display:flex;gap:10px;align-items:center;margin-top:4px;flex-wrap:wrap">
@@ -1213,6 +1244,16 @@
           <input type="file" id="impFile" accept=".json,application/json" style="display:none" onchange="importSettings(this)">
         </div>
         <div class="meta" id="impState" style="margin-top:4px"></div>
+        <div style="margin-top:8px">
+          <button class="ghost" onclick="loadSetHist()">🕘 世代一覧（自動バックアップ）</button>
+          <div id="setHistList" style="margin-top:4px"></div>
+        </div>
+      </div>
+      <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
+        <div style="font-weight:600;margin-bottom:6px">📦 転送履歴</div>
+        <div class="meta" style="margin-bottom:6px">コピー/移動/貼り付けの実行ログ。再実行できます</div>
+        <div id="xferHist"></div>
+        <button class="ghost" style="margin-top:4px" onclick="loadXfer()">🔄 更新</button>
       </div>
       <div style="margin-top:16px;border-top:1px solid #90a4ae;padding-top:10px">
         <div style="font-weight:600;margin-bottom:6px">📡 マルチデバイス</div>
@@ -1522,7 +1563,21 @@
   </div>
   <div class="sm-sec">すべてのアプリ</div>
   <div id="smGrid"></div>
-  <div class="sm-sec" id="smFileSec" style="display:none">📁 ファイル</div>
+  <div class="sm-sec" id="smFileSec" style="display:none">📁 ファイル <span id="smFCount" class="meta"></span></div>
+  <div id="smFBar" style="display:none;gap:4px;flex-wrap:wrap;padding:2px 4px;align-items:center">
+    <input id="smFExt" type="text" placeholder="拡張子" style="width:64px;padding:3px;font-size:11px">
+    <select id="smFSize" style="padding:3px;font-size:11px">
+      <option value="">サイズ: 全て</option><option value="1">&lt;1MB</option>
+      <option value="10">&lt;10MB</option><option value="100">&lt;100MB</option>
+      <option value="1000">&gt;=100MB</option>
+    </select>
+    <select id="smFDate" style="padding:3px;font-size:11px">
+      <option value="">日付: 全て</option><option value="1">今日</option>
+      <option value="7">7日以内</option><option value="30">30日以内</option>
+    </select>
+    <label class="meta" style="font-size:11px;white-space:nowrap"><input type="checkbox" id="smFImg"> 画像のみ</label>
+    <label class="meta" style="font-size:11px;white-space:nowrap"><input type="checkbox" id="smFFolder"> フォルダのみ</label>
+  </div>
   <div id="smFiles"></div>
   <div id="smEmpty">見つかりません</div>
   <div id="smFooter">
@@ -1541,7 +1596,9 @@
     <video id="previewVideo" controls style="display:none;flex:1;width:100%;max-height:76vh;background:#000"></video>
     <audio id="previewAudio" controls style="display:none;width:100%;margin-top:12px"></audio>
     <div class="row" style="margin-top:8px">
+      <button class="ghost" id="pvPrev" onclick="previewNavMedia(-1)" style="display:none">◀</button>
       <button class="ghost" onclick="previewDownload()">⬇ ダウンロード</button>
+      <button class="ghost" id="pvNext" onclick="previewNavMedia(1)" style="display:none">▶</button>
       <button class="ghost" onclick="closePreview()">閉じる</button>
     </div>
   </div>
@@ -1928,15 +1985,18 @@ function renderTiles(){
     const t = document.createElement("div");
     t.className = "tile";
     t.innerHTML =
-      `<span class="t-sel"><input type="checkbox" class="selc" value="${esc(e.apath)}"></span>`+
+      `<span class="t-sel"><input type="checkbox" class="selc" data-idx="${idx}" value="${esc(e.apath)}"></span>`+
       `<div class="t-img">${thumb}</div>`+
       `<div class="t-name">${esc(e.name)}${e.dir?"/":""}</div>`+
       `<div class="t-size">${e.dir?"":fmtSize(e.size)}</div>`;
     t.onclick = ev=>{
-      if(ev.target.classList.contains("selc")){ updSel(); return; }
+      const cbx = ev.target.classList.contains("selc") ? ev.target : null;
+      if(cbx){ if(ev.shiftKey) feShiftSel(+cbx.dataset.idx); else updSel(); return; }
       if(e.dir) loadFiles(e.path);
       else previewFile(e.path, e.name);
     };
+    const _cb = t.querySelector(".selc");
+    if(typeof feSelHas === "function" && feSelHas(e.apath)) _cb.checked = true;
     t.oncontextmenu = ev=>{ ev.preventDefault(); fileCtx(entries[idx], ev.clientX, ev.clientY); };
     bindLongPress(t,(x,y)=>fileCtx(entries[idx],x,y));
     box.appendChild(t);
@@ -1969,11 +2029,17 @@ function renderIosList(){
       `<span class="io-txt"><div class="io-name">${esc(e.name)}${e.dir?"/":""}</div>`+
       `<div class="io-meta">${e.dir?T("フォルダー"):(fmtSize(e.size)+" · "+fmtTime(e.mtime))}</div></span>`+
       `<span class="io-chev">›</span>`+
-      `<input type="checkbox" class="selc" style="display:none" value="${esc(e.apath)}">`;
+      `<input type="checkbox" class="selc" data-idx="${idx}" style="display:none" value="${esc(e.apath)}">`;
     const cb = row.querySelector(".selc"), ck = row.querySelector(".io-ck");
+    if(typeof feSelHas === "function" && feSelHas(e.apath)) cb.checked = true;
     function syncSel(){ row.classList.toggle("sel", cb.checked); ck.textContent = cb.checked?"✓":""; }
     cb.addEventListener("change", ()=>{ syncSel(); updSel(); });
-    ck.onclick = ev=>{ ev.stopPropagation(); cb.checked=!cb.checked; syncSel(); updSel(); };
+    ck.onclick = ev=>{
+      ev.stopPropagation();
+      if(ev.shiftKey){ feShiftSel(idx); return; }
+      cb.checked=!cb.checked;
+      cb.dispatchEvent(new Event("change",{bubbles:true}));
+    };
     row.onclick = ev=>{
       if(ev.target.closest(".io-ck")||ev.target.closest(".selc")) return;
       if(e.dir) loadFiles(e.path); else previewFile(e.path, e.name);
@@ -2013,7 +2079,7 @@ function renderFileRows(){
     const cell = e.dir
       ? `<td class="dir" onclick="loadFiles('${esc(e.path)}')">${name}/</td>`
       : `<td class="file">${name}</td>`;
-    tr.innerHTML = `<td><input type="checkbox" class="selc" value="${esc(e.apath)}"></td>`+
+    tr.innerHTML = `<td><input type="checkbox" class="selc" data-idx="${idx}" value="${esc(e.apath)}"></td>`+
       `${cell}<td class="meta">${e.dir?"":fmtSize(e.size)}</td><td class="meta">${fmtTime(e.mtime)}</td><td>${actions}</td>`;
     tr.dataset.i = idx;
     tr.addEventListener("contextmenu", ev=>{
@@ -2249,6 +2315,11 @@ function updSel(){
   document.getElementById("selCount").textContent = n;
   const all = document.getElementById("selAll");
   all.checked = n > 0 && n === boxes.length;
+  // iOSリスト行の選択表示を同期
+  document.querySelectorAll("#iosList .io-row").forEach(r=>{
+    const c = r.querySelector(".selc"), ck = r.querySelector(".io-ck");
+    if(c){ r.classList.toggle("sel", c.checked); if(ck) ck.textContent = c.checked?"✓":""; }
+  });
 }
 function toggleSelAll(v){
   document.querySelectorAll("#winFiles .selc").forEach(c=>c.checked=v);
@@ -5851,6 +5922,537 @@ function dbMemo(){
   ta.value = wGet("tbl_w_memo_text","");
   ta.oninput = ()=>{ wSet("tbl_w_memo_text", ta.value); };
 }
+</script>
+<script>
+/* =========================================================
+   v2.8 batch: multi-select / preview / search filter /
+   push(SSE) / xfer log / settings history / custom widgets
+   ========================================================= */
+
+/* ---------- 1. selection persistence + shift-range + bulk ops ---------- */
+const FE_SEL_KEY = "feSelPaths";
+function feSelSet(){ try{ return new Set(JSON.parse(sessionStorage.getItem(FE_SEL_KEY)||"[]")); }catch(e){ return new Set(); } }
+function feSelHas(p){ return feSelSet().has(p); }
+function feSelSave(s){ try{ sessionStorage.setItem(FE_SEL_KEY, JSON.stringify([...s].slice(-1000))); }catch(e){} }
+let feAnchorIdx = -1;
+(function(){
+  const box = document.getElementById("winFiles");
+  if(!box) return;
+  box.addEventListener("change", e=>{
+    if(!e.target.classList.contains("selc")) return;
+    const s = feSelSet();
+    if(e.target.checked) s.add(e.target.value); else s.delete(e.target.value);
+    feSelSave(s);
+    if(e.target.checked && e.target.dataset.idx!==undefined) feAnchorIdx = +e.target.dataset.idx;
+    updSel();
+  });
+  box.addEventListener("click", e=>{
+    const cb = e.target.closest(".selc");
+    if(cb && e.shiftKey && cb.dataset.idx!==undefined){
+      e.preventDefault();
+      feShiftSel(+cb.dataset.idx);
+    }
+  });
+})();
+function feShiftSel(idx){
+  const boxes=[...document.querySelectorAll("#winFiles .selc")];
+  if(!boxes.length) return;
+  if(feAnchorIdx<0 || feAnchorIdx>=boxes.length) feAnchorIdx=idx;
+  const a=Math.min(feAnchorIdx,idx), b=Math.max(feAnchorIdx,idx);
+  const s=feSelSet();
+  for(let i=a;i<=b;i++){ const cb=boxes[i]; if(cb){ cb.checked=true; s.add(cb.value); } }
+  feSelSave(s); feAnchorIdx=idx; updSel();
+}
+function selPaths(){ return [...document.querySelectorAll("#winFiles .selc:checked")].map(c=>c.value); }
+function clearSel(){
+  document.querySelectorAll("#winFiles .selc").forEach(c=>c.checked=false);
+  feSelSave(new Set()); updSel();
+}
+function toggleSelAll(v){
+  const s = feSelSet();
+  document.querySelectorAll("#winFiles .selc").forEach(c=>{
+    c.checked=v; if(v) s.add(c.value); else s.delete(c.value);
+  });
+  feSelSave(s); updSel();
+}
+async function dlSelected(){
+  const paths = selPaths();
+  if(!paths.length){ alert(T("項目を選択してください")); return; }
+  if(paths.length===1){
+    const a=document.createElement("a");
+    a.href="/api/file?path="+encodeURIComponent(paths[0]);
+    a.download=paths[0].split("/").pop(); a.click(); return;
+  }
+  try{
+    const r = await api("/api/zipmulti",{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({paths})});
+    if(!r.ok){ alert(T("ダウンロードに失敗しました")); return; }
+    const blob=await r.blob();
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download="selected_"+paths.length+".zip"; a.click();
+    URL.revokeObjectURL(a.href);
+  }catch(e){ alert(T("ダウンロードに失敗しました")+": "+e.message); }
+}
+async function delSelected(){
+  const paths = selPaths();
+  if(!paths.length){ alert(T("項目を選択してください")); return; }
+  if(!confirm(paths.length+T("件を削除しますか？（ゴミ箱へ移動）"))) return;
+  let ok=0, fail=0;
+  for(const p of paths){
+    try{
+      const r = await api("/api/delete?path="+encodeURIComponent(p),{method:"POST"});
+      if(r.ok) ok++; else fail++;
+    }catch(e){ fail++; }
+  }
+  toast(T("削除"), ok+T("件削除")+(fail?(" / "+fail+T("件失敗")):""));
+  clearSel(); loadFiles(currentPath);
+}
+
+/* ---------- 2. preview: pinch zoom / swipe / media nav ---------- */
+let previewList = [], previewIdx = -1;
+function previewNavMedia(d){
+  if(previewIdx<0 || !previewList.length) return;
+  previewIdx = (previewIdx + d + previewList.length) % previewList.length;
+  const f = previewList[previewIdx];
+  previewFile(f.path, f.name);
+}
+function previewFile(path,name){
+  const ext = (name.includes(".")?name.split(".").pop():"").toLowerCase();
+  if(isImgExt(name)){ openImgView(path, name); return; }
+  previewPath = path; previewName2 = name;
+  const url = "/api/file?path=" + encodeURIComponent(path) + "&inline=1";
+  const fr = document.getElementById("previewFrame");
+  const vd = document.getElementById("previewVideo");
+  const ad = document.getElementById("previewAudio");
+  fr.style.display = "none"; vd.style.display = "none"; ad.style.display = "none";
+  document.getElementById("pvPrev").style.display = "none";
+  document.getElementById("pvNext").style.display = "none";
+  if(VID_EXTS.includes(ext) || AUD_EXTS.includes(ext)){
+    previewList = fileEntries.filter(e=>!e.dir && (VID_EXTS.includes((e.name.includes(".")?e.name.split(".").pop():"").toLowerCase()) || AUD_EXTS.includes((e.name.includes(".")?e.name.split(".").pop():"").toLowerCase())));
+    previewIdx = previewList.findIndex(e=>e.path===path);
+    if(previewIdx>=0 && previewList.length>1){
+      document.getElementById("pvPrev").style.display = "";
+      document.getElementById("pvNext").style.display = "";
+    }
+    if(VID_EXTS.includes(ext)){ vd.src = url; vd.style.display = ""; }
+    else { ad.src = url; ad.style.display = ""; }
+  }else{
+    fr.src = url; fr.style.display = "";
+  }
+  document.getElementById("previewName").textContent = name;
+  document.getElementById("previewOverlay").classList.add("open");
+}
+(function(){
+  const body = document.querySelector("#imgView .iv-body");
+  const img = document.getElementById("ivImg");
+  if(!body || !img) return;
+  img.style.transformOrigin = "center center";
+  let scale=1, tx=0, ty=0, pts=new Map(), last=null;
+  let pinchD=0, moved=false, sx=0, sy=0;
+  function apply(){ img.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`; }
+  function resetZoom(){ scale=1; tx=0; ty=0; apply(); }
+  window.__ivResetZoom = resetZoom;
+  function clampPan(){
+    const r = body.getBoundingClientRect();
+    const maxX = r.width*(scale-1)/2, maxY = r.height*(scale-1)/2;
+    tx = Math.max(-maxX, Math.min(maxX, tx));
+    ty = Math.max(-maxY, Math.min(maxY, ty));
+  }
+  body.addEventListener("pointerdown", e=>{
+    if(ivEditing) return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{ body.setPointerCapture(e.pointerId); }catch(err){}
+    if(pts.size===1){ last={x:e.clientX,y:e.clientY}; sx=e.clientX; sy=e.clientY; moved=false; }
+    if(pts.size===2){
+      const p=[...pts.values()];
+      pinchD = Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y);
+      last=null;
+    }
+  });
+  body.addEventListener("pointermove", e=>{
+    if(!pts.has(e.pointerId) || ivEditing) return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size>=2){
+      const p=[...pts.values()];
+      const d = Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y);
+      if(pinchD>0){
+        const ns = Math.min(6, Math.max(1, scale * d/pinchD));
+        if(ns!==scale){ scale=ns; clampPan(); apply(); moved=true; }
+      }
+      pinchD = d;
+      return;
+    }
+    if(!last) return;
+    const dx=e.clientX-last.x, dy=e.clientY-last.y;
+    last={x:e.clientX,y:e.clientY};
+    if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>10) moved=true;
+    if(scale>1){ tx+=dx; ty+=dy; clampPan(); apply(); }
+  });
+  function endPtr(e){
+    pts.delete(e.pointerId);
+    if(pts.size<2) pinchD=0;
+    if(pts.size===0){
+      if(!ivEditing && scale<=1.01 && moved){
+        const dx=e.clientX-sx;
+        if(Math.abs(dx)>60){ ivNav(dx<0?1:-1); moved=true; }
+      }
+      if(moved) setTimeout(()=>{moved=false;},50);
+      last=null;
+    }
+  }
+  body.addEventListener("pointerup", endPtr);
+  body.addEventListener("pointercancel", endPtr);
+  body.addEventListener("click", e=>{
+    if(moved){ e.stopPropagation(); e.preventDefault(); moved=false; }
+  }, true);
+  const _showIv = showIv;
+  showIv = function(){ _showIv(); resetZoom(); };
+})();
+
+/* ---------- 3. search filter ---------- */
+let smLastRaw = [];
+function smFPass(f){
+  const ext=(document.getElementById("smFExt")?.value||"").trim().toLowerCase().replace(/^\./,"");
+  if(ext){
+    const fe=(f.name.includes(".")?f.name.split(".").pop():"").toLowerCase();
+    if(fe!==ext) return false;
+  }
+  const sv=document.getElementById("smFSize")?.value||"";
+  if(sv){
+    const sz=f.size||0, mb=parseFloat(sv);
+    if(sv==="1000"){ if(sz < 100*1024*1024) return false; }
+    else if(sz >= mb*1024*1024) return false;
+  }
+  const dv=document.getElementById("smFDate")?.value||"";
+  if(dv && f.mtime){
+    const days=(Date.now()-f.mtime)/86400000;
+    if(days > parseInt(dv)) return false;
+  }
+  if(document.getElementById("smFImg")?.checked && !(f.name&&isImgExt(f.name))) return false;
+  if(document.getElementById("smFFolder")?.checked && !f.dir) return false;
+  return true;
+}
+function smRenderFiles(){
+  const sec=document.getElementById("smFileSec");
+  const box=document.getElementById("smFiles");
+  const list=smLastRaw.filter(smFPass);
+  document.getElementById("smFBar").style.display = smLastRaw.length?"":"none";
+  document.getElementById("smFCount").textContent = smLastRaw.length?`(${list.length}/${smLastRaw.length})`:"";
+  sec.style.display = smLastRaw.length?"":"none";
+  if(list.length) document.getElementById("smEmpty").style.display="none";
+  box.innerHTML = list.map((f,i)=>
+    `<div class="sm-file" data-i="${i}" style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px">`+
+    `<span style="font-size:16px">${f.dir?"📁":"📄"}</span>`+
+    `<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.snippet?`<span class="meta" style="color:#888">…${esc(f.snippet)}… </span>`:""}${esc(f.name)}</span>`+
+    `<span class="meta" style="font-size:10px">${esc((f.apath||f.path||"").split("/").slice(0,-1).join("/"))}</span></div>`
+  ).join("");
+  box.querySelectorAll(".sm-file").forEach(el=>{
+    el.onclick=()=>{
+      const f=list[+el.dataset.i];
+      closeStart();
+      if(f.dir){ openWin("winFiles"); loadFiles(f.path); }
+      else previewFile(f.path, f.name);
+    };
+    el.onmouseenter=()=>el.style.background="#e5f1fb";
+    el.onmouseleave=()=>el.style.background="";
+  });
+}
+async function smFileSearch(q){
+  const sec = document.getElementById("smFileSec");
+  const box = document.getElementById("smFiles");
+  if(q.length < 2){
+    smLastRaw=[]; sec.style.display="none"; box.innerHTML="";
+    document.getElementById("smFBar").style.display="none";
+    document.getElementById("smFCount").textContent="";
+    return;
+  }
+  const seq = ++smSearchSeq;
+  const contentMode = document.getElementById("smContent")?.checked ? "&content=1" : "";
+  try{
+    const j = await (await api("/api/search?q="+encodeURIComponent(q)+contentMode)).json();
+    if(seq !== smSearchSeq) return;
+    const contentHits = j.content || [];
+    smLastRaw = (j.results || []).concat(contentHits);
+    smRenderFiles();
+  }catch(e){ sec.style.display="none"; box.innerHTML=""; smLastRaw=[]; }
+}
+["smFExt","smFSize","smFDate","smFImg","smFFolder"].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el) el.addEventListener("input", smRenderFiles);
+});
+
+/* ---------- 4. push notifications via SSE ---------- */
+(function(){
+  if(!window.EventSource) return;
+  try{
+    const es = new EventSource("/api/events");
+    es.addEventListener("notif", ev=>{
+      try{
+        const n = JSON.parse(ev.data);
+        const body=(n.text||n.big||"").slice(0,80);
+        toast("🔔 "+(n.title||n.pkg||T("通知")), body);
+        if(document.getElementById("winNotif")?.classList.contains("open")) loadNotif();
+      }catch(e){}
+    });
+    es.onerror = ()=>{};
+  }catch(e){}
+})();
+
+/* ---------- 5. notif read state (server-side) ---------- */
+function notifMarkRead(){
+  try{ localStorage.setItem(NF_READ_KEY, String(Date.now())); }catch(e){}
+  api("/api/notif/read",{method:"POST",headers:{"Content-Type":"application/json"},body:"{\"all\":true}"}).catch(()=>{});
+  renderNotif();
+}
+async function notifReadOne(key){
+  try{ await api("/api/notif/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:key})}); }catch(e){}
+  const n = NF_ALL.find(x=>x.key===key); if(n) n.read = true;
+  renderNotif();
+}
+function renderNotif(){
+  const q = (document.getElementById("nfFilter")?.value||"").toLowerCase();
+  const readAt = notifReadAt();
+  const unreadOnly = document.getElementById("nfUnreadOnly")?.checked;
+  const ongoingOnly = document.getElementById("nfOngoing")?.checked;
+  const hidePkgs = new Set((()=>{try{return (localStorage.getItem("nfHidePkg")||"").split(",").map(s=>s.trim()).filter(Boolean)}catch(e){return[]}})());
+  const nfHideEl = document.getElementById("nfHidePkg");
+  if(nfHideEl && !nfHideEl.value){ try{ nfHideEl.value = localStorage.getItem("nfHidePkg")||""; }catch(e){} }
+  const isRead = n => n.read===true || ((n.time||0) <= readAt && n.read!==false);
+  const list = NF_ALL.filter(n=>{
+    if(unreadOnly && isRead(n)) return false;
+    if(ongoingOnly && !n.ongoing) return false;
+    if(n.pkg && hidePkgs.has(n.pkg)) return false;
+    return !q ||
+    (n.title||"").toLowerCase().includes(q) ||
+    (n.text||"").toLowerCase().includes(q) ||
+    (n.big||"").toLowerCase().includes(q) ||
+    (n.pkg||"").toLowerCase().includes(q) ||
+    (n.sub||"").toLowerCase().includes(q);
+  });
+  document.getElementById("nfList").innerHTML = list.map(n=>{
+      const t = n.time ? new Date(n.time).toLocaleString("ja-JP") : "";
+      const body = n.big || n.text || "";
+      const unread = !isRead(n);
+      return `<div style="padding:6px 0;border-bottom:1px solid #eee;${unread?"border-left:3px solid #1e88e5;padding-left:6px;background:#f5f9ff":""}">`+
+        `<div><b>${esc(n.title||"(タイトルなし)")}</b> `+
+        `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" ・常駐":""}</span>`+
+        (unread?`<button class="mini" style="font-size:9px;margin-left:4px" onclick="notifReadOne(${JSON.stringify(n.key)})">${T("既読")}</button>`:"")+
+        `</div>`+
+        (body ? `<div style="margin-top:2px;white-space:pre-wrap">${esc(body)}</div>` : "")+
+        (n.sub ? `<div class="meta">${esc(n.sub)}</div>` : "")+
+        ((n.actions||[]).length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">`+
+          (n.actions||[]).map((a,i)=>`<button class="mini" onclick="notifAction(${JSON.stringify(n.key)},${i})">${esc(a)}</button>`).join("")+
+          `<button class="mini danger" onclick="notifAction(${JSON.stringify(n.key)},-1)">✕ 消去</button></div>` : "")+
+        ((n.replyable||[]).some(Boolean) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;align-items:center">`+
+          `<span class="meta" style="font-size:10px">${T("定型返信:")}</span>`+
+          nfTemplates().map(t=>`<button class="mini" style="font-size:10px" onclick="notifReply(${JSON.stringify(n.key)},${(n.replyable||[]).indexOf(true)},${JSON.stringify(t)})">${esc(t)}</button>`).join("")+
+          `<button class="mini" style="font-size:10px" onclick="editNotifTemplates()">✎</button></div>` : "")+
+        `<div class="meta" style="font-size:10px">${esc(t)}</div></div>`;
+    }).join("") || `<div class="meta">${T("通知はまだありません")}</div>`;
+}
+
+/* ---------- 6. transfer history ---------- */
+async function loadXfer(){
+  const el = document.getElementById("xferHist");
+  if(!el) return;
+  try{
+    const j = await (await api("/api/xferlog")).json();
+    const list = j.list||[];
+    if(!list.length){ el.innerHTML = `<div class="meta">履歴はありません</div>`; return; }
+    el.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:11px">`+
+      list.slice(0,30).map((x,i)=>{
+        const t = x.ts?new Date(x.ts).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+        const names = (x.from||[]).map(f=>f.split("/").pop()).join(", ");
+        return `<tr><td style="padding:2px 4px;vertical-align:top">${t}</td>`+
+          `<td style="padding:2px 4px">${x.op==="copy"?"📄コピー":"✂移動"} ${esc(names)}${(x.from||[]).length>2?` 他${x.from.length-2}件`:""}<br>`+
+          `<span class="meta" style="font-size:10px">→ ${esc(x.to||"")}</span></td>`+
+          `<td style="width:36px"><a href="#" onclick="xferReRun(${i});return false">↻</a></td></tr>`;
+      }).join("") + `</table>`;
+    window.__xferList = list;
+  }catch(e){ el.innerHTML = `<div class="meta">取得失敗</div>`; }
+}
+async function xferReRun(i){
+  const x = (window.__xferList||[])[i];
+  if(!x || !(x.from||[]).length) return;
+  if(!confirm(T("再実行")+": "+x.op+" "+(x.from||[]).length+T("件 → ")+x.to+" ?")) return;
+  const r = await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({paths:x.from, to:x.to, copy:x.op==="copy"})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("失敗しました")); return; }
+  toast(T("転送"), T("再実行しました"));
+  loadXfer();
+}
+
+/* ---------- 7. settings generations ---------- */
+async function loadSetHist(){
+  const el = document.getElementById("setHistList");
+  if(!el) return;
+  el.innerHTML = `<div class="meta">読み込み中...</div>`;
+  try{
+    const j = await (await api("/api/settings/history")).json();
+    const list = j.list||[];
+    if(!list.length){ el.innerHTML = `<div class="meta">世代はまだありません（1時間毎に自動作成）</div>`; return; }
+    el.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:11px">`+
+      list.map(g=>{
+        const t = g.at?new Date(g.at).toLocaleString("ja-JP"):"?";
+        return `<tr><td style="padding:2px 4px">${esc(t)}</td>`+
+          `<td style="width:60px"><a href="#" onclick="restoreSetGen(${g.idx},'${esc(t)}');return false">復元</a></td></tr>`;
+      }).join("") + `</table>`;
+  }catch(e){ el.innerHTML = `<div class="meta">取得失敗</div>`; }
+}
+async function restoreSetGen(idx, label){
+  if(!confirm(T("この世代に設定を復元しますか？")+"\n"+label+"\n\n"+T("復元後はアプリの再起動が必要です"))) return;
+  const r = await api("/api/settings/restore",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({idx:idx})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert(j.error||T("復元に失敗しました")); return; }
+  toast(T("復元"), T("復元しました。アプリを再起動してください"));
+}
+
+/* ---------- 8. custom widget SDK ---------- */
+const CW_KEY = "tbl_custom_widgets";
+function customWidgets(){ try{ return JSON.parse(localStorage.getItem(CW_KEY)||"[]"); }catch(e){ return []; } }
+function saveCustomWidgets(a){
+  try{ localStorage.setItem(CW_KEY, JSON.stringify(a)); }catch(e){}
+  renderWidgets(); renderCwSettings();
+}
+function addCustomWidget(){
+  const title = prompt(T("ウィジェット名:"), "My Widget");
+  if(title===null) return;
+  const html = prompt(T("HTML（<div>等。{{タイトル}}は不要）:"), "<div style='font-size:20px'>Hello</div>");
+  if(html===null) return;
+  const js = prompt(T("JavaScript（任数: w=要素, api(), T(), wGet(), wSet()）:"), "// 例: w.querySelector('b').textContent = new Date().toLocaleTimeString();");
+  if(js===null) return;
+  const a = customWidgets();
+  a.push({id:Date.now().toString(36), title:title||"Widget", html:html, js:js||""});
+  saveCustomWidgets(a);
+}
+function delCustomWidget(id){
+  if(!confirm(T("削除しますか？"))) return;
+  saveCustomWidgets(customWidgets().filter(c=>c.id!==id));
+}
+function buildCustomWidget(c){
+  return mkWidget("custom:"+c.id, "🧩 "+c.title, c.html);
+}
+function initCustomWidget(w,c){
+  try{ new Function("w","api","T","wGet","wSet", c.js||"")(w,api,T,wGet,wSet); }catch(e){}
+}
+function renderCwSettings(){
+  const el = document.getElementById("cwList");
+  if(!el) return;
+  const a = customWidgets();
+  if(!a.length){ el.innerHTML = `<div class="meta">なし</div>`; return; }
+  el.innerHTML = a.map(c=>
+    `<div style="display:flex;gap:6px;align-items:center;padding:3px 0;font-size:12px">`+
+    `<span style="flex:1">🧩 ${esc(c.title)}</span>`+
+    `<button class="mini" onclick='editCustomWidget("${c.id}")'>✎</button>`+
+    `<button class="mini danger" onclick='delCustomWidget("${c.id}")'>×</button></div>`).join("");
+}
+function editCustomWidget(id){
+  const a = customWidgets();
+  const c = a.find(x=>x.id===id); if(!c) return;
+  const title = prompt(T("ウィジェット名:"), c.title);
+  if(title===null) return;
+  const html = prompt(T("HTML:"), c.html);
+  if(html===null) return;
+  const js = prompt(T("JavaScript:"), c.js);
+  if(js===null) return;
+  c.title=title||c.title; c.html=html; c.js=js||"";
+  saveCustomWidgets(a);
+}
+function anyWidget(){ return widgetOn() || W_NAMES.some(n=>wCount(n)>0) || customWidgets().length>0; }
+async function renderWidgets(){
+  const el = document.getElementById("deskWidgets");
+  if(!el) return;
+  const customs = customWidgets();
+  if(!anyWidget()){ el.innerHTML=""; return; }
+  el.innerHTML = "";
+  if(widgetOn()) el.appendChild(await buildStatsWidget());
+  for(const [name,fn] of W_TYPES){
+    const cnt = wCount(name);
+    for(let k=0;k<cnt;k++){
+      const key = name + (k===0?"":(k+1));
+      el.appendChild(await window[fn](key));
+    }
+  }
+  for(const c of customs){
+    const w = buildCustomWidget(c);
+    el.appendChild(w);
+    requestAnimationFrame(()=>initCustomWidget(w,c));
+  }
+}
+
+/* ---------- 9. widget snap + alignment guides ---------- */
+const W_SNAP = 8, W_ALIGN_TH = 6;
+let _wgv=null, _wgh=null;
+function wGuideEls(){
+  const c = document.getElementById("deskWidgets");
+  if(!_wgv){
+    _wgv=document.createElement("div"); _wgv.className="w-guide w-guide-v";
+    _wgh=document.createElement("div"); _wgh.className="w-guide w-guide-h";
+    c.appendChild(_wgv); c.appendChild(_wgh);
+  }
+  return [_wgv,_wgh];
+}
+function dragWidget(ev,w,key){
+  ev.preventDefault();
+  const cont = document.getElementById("deskWidgets").getBoundingClientRect();
+  const r = w.getBoundingClientRect();
+  const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+  w.classList.add("dragging");
+  w.style.bottom = "auto";
+  const [gv,gh] = wGuideEls();
+  function mv(e){
+    let x = e.clientX - cont.left - dx, y = e.clientY - cont.top - dy;
+    x = Math.max(0, Math.min(cont.width - r.width, x));
+    y = Math.max(0, Math.min(cont.height - r.height, y));
+    let showV=false, showH=false;
+    let bestX=1e9, bestY=1e9, gx=0, gy=0;
+    document.querySelectorAll("#deskWidgets .widget").forEach(o=>{
+      if(o===w || o.classList.contains("w-guide")) return;
+      const or=o.getBoundingClientRect();
+      const ol=or.left-cont.left, ot=or.top-cont.top;
+      const orr=ol+or.width, ob=ot+or.height;
+      [ol, orr-r.width, ol+or.width/2-r.width/2].forEach(cx=>{
+        const d=Math.abs(x-cx); if(d<bestX){bestX=d;gx=cx;}
+      });
+      [ot, ob-r.height, ot+or.height/2-r.height/2].forEach(cy=>{
+        const d=Math.abs(y-cy); if(d<bestY){bestY=d;gy=cy;}
+      });
+    });
+    if(bestX<W_ALIGN_TH){ x=gx; showV=true; }
+    if(bestY<W_ALIGN_TH){ y=gy; showH=true; }
+    x=Math.round(x/W_SNAP)*W_SNAP; y=Math.round(y/W_SNAP)*W_SNAP;
+    x=Math.max(0,Math.min(cont.width-r.width,x));
+    y=Math.max(0,Math.min(cont.height-r.height,y));
+    w.style.left=x+"px"; w.style.top=y+"px";
+    gv.style.display = showV?"block":"none";
+    if(showV) gv.style.left = gx+"px";
+    gh.style.display = showH?"block":"none";
+    if(showH) gh.style.top = gy+"px";
+  }
+  function up(){
+    document.removeEventListener("pointermove", mv);
+    document.removeEventListener("pointerup", up);
+    w.classList.remove("dragging");
+    if(_wgv) _wgv.style.display="none";
+    if(_wgh) _wgh.style.display="none";
+    saveWPos(key, parseFloat(w.style.left), parseFloat(w.style.top));
+  }
+  document.addEventListener("pointermove", mv);
+  document.addEventListener("pointerup", up);
+}
+
+/* ---------- 10. loadSettings hook ---------- */
+const _loadSettings = loadSettings;
+loadSettings = function(){
+  _loadSettings();
+  renderCwSettings();
+  loadXfer();
+  loadSetHist();
+};
+// 初回描画（カスタムウィジェット含む）
+try{ renderWidgets(); }catch(e){}
 </script>
 </body>
 </html>
