@@ -6254,6 +6254,15 @@ async function smFileSearch(q){
         if(document.getElementById("winNotif")?.classList.contains("open")) loadNotif();
       }catch(e){}
     });
+    es.addEventListener("quake", ev=>{
+      try{
+        const q = JSON.parse(ev.data);
+        const sh = q.maxi ? T("震度")+q.maxi : "";
+        toast("🌊 "+(q.ttl||T("地震情報")), `${q.anm||""} ${sh} ${q.mag?("M"+q.mag):""}`.trim());
+        if(document.getElementById("winQuake")?.classList.contains("open")) loadQuake();
+        if(typeof dbQuake==="function" && !document.getElementById("dashboard")?.classList.contains("hidden")) dbQuake();
+      }catch(e){}
+    });
     es.onerror = ()=>{};
   }catch(e){}
 })();
@@ -6726,6 +6735,10 @@ editCustomWidget = function(id){
   if(c && c.maker) openWidgetMaker(id); else openCwEditor(id);
 };
 
+// 地震ウィンドウを開いている間は30秒毎に自動更新
+setInterval(()=>{
+  if(document.getElementById("winQuake")?.classList.contains("open")) loadQuake();
+}, 30000);
 // 初回描画（カスタムウィジェット含む）
 try{ renderWidgets(); }catch(e){}
 </script>

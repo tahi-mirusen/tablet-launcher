@@ -19,6 +19,17 @@ object P2P {
     var connected = false
         private set
 
+    /** 最終メッセージ受信時刻（無通信検知用） */
+    @Volatile
+    var lastMsgAt = 0L
+        private set
+
+    /** 接続中だが長時間無通信ならフォールバックポーリングを許可する閾値(ms) */
+    const val STALE_MS = 10 * 60_000L
+
+    fun stale(): Boolean = connected &&
+        (System.currentTimeMillis() - lastMsgAt) > STALE_MS
+
     private var appCtx: Context? = null
     private val quakeIds = LinkedHashSet<String>()
     private val eewNotified = LinkedHashSet<String>()
@@ -191,9 +202,11 @@ object P2P {
         client.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 connected = true
+                lastMsgAt = System.currentTimeMillis()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                lastMsgAt = System.currentTimeMillis()
                 try {
                     val c = appCtx ?: return
                     handleMessage(c, JSONObject(text))

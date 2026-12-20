@@ -69,6 +69,7 @@ object Quake {
 
     fun record(j: JSONObject) {
         lastReport = j
+        try { SseHub.broadcast("quake", j.toString()) } catch (e: Exception) { }
         try { Collector.event("quake", JSONObject(j.toString())) } catch (e: Exception) { }
         try {
             val s = JSONObject(j.toString()).toString()

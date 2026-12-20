@@ -391,8 +391,9 @@ class ServerService : Service() {
                 try {
                     if (!Prefs.quakeEnabled(this)) {
                         quakeSeeded = false
-                    } else if (!P2P.connected) {
-                        // WebSocket接続中は高速側に任せ、ポーリングはフォールバックのみ
+                    } else if (!P2P.connected || P2P.stale()) {
+                        // WebSocket切断時、または接続中でも10分無通信なら
+                        // 気象庁ポーリングにフォールバック（P2P復帰後も新着は通知される）
                         pollQuake()
                     }
                 } catch (e: Exception) { }
