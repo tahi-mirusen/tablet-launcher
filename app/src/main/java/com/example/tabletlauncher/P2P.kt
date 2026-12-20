@@ -85,7 +85,13 @@ object P2P {
         val shindo = I18n.intensity(ctx, scaleText(maxScale))
         val at = eq.optString("time", "")
         val notifyDetail = type != "DetailScale" && type != "Foreign" && type != "Other"
-        if (!notifyDetail) return
+        if (!notifyDetail) {
+            // 震度情報(DetailScale)更新時は音声読み上げ
+            if (type == "DetailScale") {
+                msg.optJSONArray("points")?.let { Quake.scaleSpeak(ctx, it) }
+            }
+            return
+        }
 
         // 震央座標（地図表示用）
         val lat = hypo.optDouble("latitude", hypo.optJSONObject("coordinate")

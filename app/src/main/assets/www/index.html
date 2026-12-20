@@ -1131,6 +1131,15 @@
           <div style="font-weight:600;margin-bottom:4px">緊急地震速報（EEW）警報音</div>
           <button class="ghost" id="eewBtn" onclick="toggleEew()">EEW警報音: 確認中...</button>
           <button class="ghost" id="eewVoiceBtn" onclick="toggleEewVoice()" style="margin-top:4px">EEW音声読み上げ: 確認中...</button>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
+            <button class="ghost" id="scaleVoiceBtn" onclick="toggleScaleVoice()">震度情報読み上げ: 確認中...</button>
+            <span class="meta">震度</span>
+            <select id="scaleMinSel" style="padding:3px" onchange="saveScaleMin()">
+              <option value="1">1以上</option><option value="2">2以上</option><option value="3" selected>3以上</option>
+              <option value="4">4以上</option><option value="5">5以上</option><option value="6">6以上</option>
+              <option value="7">7</option>
+            </select>
+          </div>
           <div style="display:flex;gap:6px;margin-top:6px">
             <input id="eewRegions" type="text" placeholder="対象地域（例: 千葉,神奈川。空欄=全国）" style="flex:1;padding:4px">
             <button class="ghost" onclick="saveEewRegions()">保存</button>
@@ -1139,6 +1148,7 @@
             <button class="ghost" onclick="testEew()">警報音テスト</button>
           </div>
           <div class="meta" style="margin-top:4px">発表時にアラーム音量で約20秒鳴動＋対象地域の予想最大震度を音声読み上げ。地域は地震予報区名の一部で指定（「千葉」なら千葉県全域が対象）。空欄なら全国のEEWで鳴る</div>
+          <div class="meta" style="margin-top:2px">震度情報（各地の実測震度）が更新されると、指定震度以上を音声で読み上げます。対象地域の絞り込みは上のEEW地域設定と共通です</div>
         </div>
         <div class="meta" style="margin-top:4px">P2P地震情報WebSocketでリアルタイム監視（切断時は気象庁データの30秒ポーリングに切替）。震度1以上・EEW・津波警報を通知</div>
         <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #90a4ae">
@@ -4995,6 +5005,16 @@ async function refreshQuake(){
         : (j.eewVoice !== false ? T("EEW音声読み上げ: ON（タップでOFF）") : T("EEW音声読み上げ: OFF（タップでON）"));
       vb.style.color = isJP && j.eewVoice !== false ? "#2e7d32" : "";
     }
+    const svb = document.getElementById("scaleVoiceBtn");
+    if (svb) {
+      svb.disabled = !isJP;
+      svb.style.opacity = isJP ? "" : "0.45";
+      svb.textContent = !isJP ? T("震度情報読み上げ: 無効（海外）")
+        : (j.scaleVoice !== false ? T("震度情報読み上げ: ON（タップでOFF）") : T("震度情報読み上げ: OFF（タップでON）"));
+      svb.style.color = isJP && j.scaleVoice !== false ? "#2e7d32" : "";
+      const sms = document.getElementById("scaleMinSel");
+      if (sms && document.activeElement !== sms) sms.value = String(j.scaleMin ?? 3);
+    }
     const l = j.last;
     let ws = j.ws ? T("WebSocket接続中") : T("WebSocket未接続（ポーリング監視中）");
     if (j.wsStale) ws += " " + T("（データ無通信）");
@@ -5037,6 +5057,19 @@ async function toggleEewVoice(){
   try{ cur = (await (await api("/api/quake")).json()).eewVoice !== false; }catch(e){}
   await api("/api/quake", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({eewVoice: !cur})});
+  refreshQuake();
+}
+async function toggleScaleVoice(){
+  let cur = true;
+  try{ cur = (await (await api("/api/quake")).json()).scaleVoice !== false; }catch(e){}
+  await api("/api/quake", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({scaleVoice: !cur})});
+  refreshQuake();
+}
+async function saveScaleMin(){
+  const v = parseInt(document.getElementById("scaleMinSel").value)||3;
+  await api("/api/quake", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({scaleMin: v})});
   refreshQuake();
 }
 async function saveEewRegions(){

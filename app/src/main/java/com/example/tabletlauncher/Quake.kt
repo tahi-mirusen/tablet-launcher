@@ -159,9 +159,8 @@ object Quake {
     private var tts: TextToSpeech? = null
     private var ttsPending: String? = null
 
-    /** EEW内容を音声で読み上げる。Prefs.quakeEewVoice がOFFなら何もしない */
-    fun eewSpeak(ctx: Context, text: String) {
-        if (!Prefs.quakeEewVoice(ctx)) return
+    /** テキストをTTSで読み上げる（プリファレンス判定は呼び出し側） */
+    fun speakTts(ctx: Context, text: String) {
         val app = ctx.applicationContext
         Handler(Looper.getMainLooper()).post {
             try {
@@ -181,6 +180,55 @@ object Quake {
                 }
             } catch (e: Exception) { }
         }
+    }
+
+    /** EEW内容を音声で読み上げる。Prefs.quakeEewVoice がOFFなら何もしない */
+    fun eewSpeak(ctx: Context, text: String) {
+        if (!Prefs.quakeEewVoice(ctx)) return
+        speakTts(ctx, text)
+    }
+
+    /** 震度情報(DetailScale)の読み上げ。対象地域キーワード・最低震度でフィルタ */
+    fun scaleSpeak(ctx: Context, points: JSONArray) {
+        if (!Prefs.quakeScaleVoice(ctx)) return
+        val minLvl = Prefs.quakeScaleMin(ctx)
+        if (minLvl <= 0) return
+        val regs = Prefs.quakeEewRegions(ctx)
+            .split(',', '、', ' ', '\n', '\t')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        var maxScale = -1.0
+        val topNames = LinkedHashSet<String>()
+        // まず対象範囲内の最大震度を求める
+        for (i in 0 until points.length()) {
+            val p = points.optJSONObject(i) ?: continue
+            val sc = p.optDouble("scale", -1.0)
+            if (sc < 0) continue
+            val names = listOfNotNull(
+                p.optString("pref").ifEmpty { null },
+                p.optString("addr").ifEmpty { null }
+            )
+            if (regs.isNotEmpty() && names.none { n -> regs.any { r -> n.contains(r) } }) continue
+            if (sc > maxScale) maxScale = sc
+        }
+        if (maxScale < 0 || intensityNum(P2P.scaleText(maxScale)) < minLvl) return
+        // 最大震度の地点名を収集
+        for (i in 0 until points.length()) {
+            val p = points.optJSONObject(i) ?: continue
+            if (p.optDouble("scale", -1.0) != maxScale) continue
+            val names = listOfNotNull(
+                p.optString("pref").ifEmpty { null },
+                p.optString("addr").ifEmpty { null }
+            )
+            if (regs.isNotEmpty() && names.none { n -> regs.any { r -> n.contains(r) } }) continue
+            names.firstOrNull { it.isNotEmpty() }?.let { topNames.add(it) }
+            if (topNames.size >= 3) break
+        }
+        if (topNames.isEmpty()) return
+        val label = topNames.joinToString(I18n.t(ctx, "、")) +
+            if (topNames.size >= 3) I18n.t(ctx, " ほか") else ""
+        val sh = I18n.scaleWord(ctx, P2P.scaleText(maxScale))
+        speakTts(ctx, I18n.tf(ctx, "地震情報。{0}で最大震度{1}を観測しました。", label, sh))
     }
 
     /** EEW警報音を鳴らす（アラーム音量・約20秒ループ）。連続発表時は鳴り直し */

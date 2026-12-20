@@ -28,6 +28,8 @@ object Prefs {
     private const val KEY_QUAKE_EEW_SOUND = "quake_eew_sound"
     private const val KEY_QUAKE_EEW_REGIONS = "quake_eew_regions"
     private const val KEY_QUAKE_EEW_VOICE = "quake_eew_voice"
+    private const val KEY_QUAKE_SCALE_VOICE = "quake_scale_voice"
+    private const val KEY_QUAKE_SCALE_MIN = "quake_scale_min"
     private const val KEY_BACKUP_ENABLED = "backup_enabled"
     private const val KEY_BACKUP_INTERVAL = "backup_interval_min"
     private const val KEY_BACKUP_SOURCES = "backup_sources"
@@ -322,6 +324,16 @@ object Prefs {
     fun quakeEewVoice(c: Context) = sp(c).getBoolean(KEY_QUAKE_EEW_VOICE, true)
     fun setQuakeEewVoice(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(KEY_QUAKE_EEW_VOICE, v).apply()
+    }
+
+    // 震度情報(DetailScale)の音声読み上げと最低震度
+    fun quakeScaleVoice(c: Context) = sp(c).getBoolean(KEY_QUAKE_SCALE_VOICE, true)
+    fun setQuakeScaleVoice(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean(KEY_QUAKE_SCALE_VOICE, v).apply()
+    }
+    fun quakeScaleMin(c: Context) = sp(c).getInt(KEY_QUAKE_SCALE_MIN, 3)
+    fun setQuakeScaleMin(c: Context, v: Int) {
+        sp(c).edit().putInt(KEY_QUAKE_SCALE_MIN, v.coerceIn(0, 7)).apply()
     }
 
     // UI言語（通知等のサーバー側文字列用。ja/en/zh/ko/ru）

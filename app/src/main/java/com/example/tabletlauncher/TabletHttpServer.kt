@@ -2306,6 +2306,8 @@ async function send(){
                 .put("enabled", Prefs.quakeEnabled(ctx))
                 .put("eewSound", Prefs.quakeEewSound(ctx))
                 .put("eewVoice", Prefs.quakeEewVoice(ctx))
+                .put("scaleVoice", Prefs.quakeScaleVoice(ctx))
+                .put("scaleMin", Prefs.quakeScaleMin(ctx))
                 .put("eewRegions", Prefs.quakeEewRegions(ctx))
                 .put("region", Prefs.region(ctx))
                 .put("ws", P2P.connected)
@@ -2334,6 +2336,12 @@ async function send(){
         if (j.has("eewVoice")) {
             Prefs.setQuakeEewVoice(ctx, j.optBoolean("eewVoice", true))
         }
+        if (j.has("scaleVoice")) {
+            Prefs.setQuakeScaleVoice(ctx, j.optBoolean("scaleVoice", true))
+        }
+        if (j.has("scaleMin")) {
+            Prefs.setQuakeScaleMin(ctx, j.optInt("scaleMin", 3))
+        }
         if (j.has("region")) {
             Prefs.setRegion(ctx, j.optString("region"))
         }
@@ -2347,12 +2355,15 @@ async function send(){
         if (Prefs.region(ctx) != "JP") {
             if (j.optBoolean("eewSound", false)) Prefs.setQuakeEewSound(ctx, false)
             if (j.optBoolean("eewVoice", false)) Prefs.setQuakeEewVoice(ctx, false)
+            if (j.optBoolean("scaleVoice", false)) Prefs.setQuakeScaleVoice(ctx, false)
         }
         return json(JSONObject()
             .put("ok", true)
             .put("enabled", Prefs.quakeEnabled(ctx))
             .put("eewSound", Prefs.quakeEewSound(ctx))
             .put("eewVoice", Prefs.quakeEewVoice(ctx))
+            .put("scaleVoice", Prefs.quakeScaleVoice(ctx))
+            .put("scaleMin", Prefs.quakeScaleMin(ctx))
             .put("eewRegions", Prefs.quakeEewRegions(ctx))
             .put("region", Prefs.region(ctx)))
     }
