@@ -482,8 +482,19 @@ class TabletHttpServer(private val ctx: Context, private val port: Int) : NanoHT
             val assetPath = "www/$clean"
             ctx.assets.open(assetPath).use { input ->
                 val bytes = input.readBytes()
-                newFixedLengthResponse(Status.OK, mimeOf(clean),
+                val resp = newFixedLengthResponse(Status.OK, mimeOf(clean),
                     ByteArrayInputStream(bytes), bytes.size.toLong())
+                // 静的アセットのキャッシュ（毎回全再DLで体感が遅かった対策）
+                val ext = clean.substringAfterLast('.', "").lowercase()
+                when {
+                    clean.endsWith("sw.js") ->
+                        resp.addHeader("Cache-Control", "no-cache")
+                    ext in setOf("html", "htm", "js", "css", "json", "webmanifest") ->
+                        resp.addHeader("Cache-Control", "public, max-age=300")
+                    else ->
+                        resp.addHeader("Cache-Control", "public, max-age=86400")
+                }
+                resp
             }
         } catch (e: Exception) {
             jsonError(Status.NOT_FOUND, "not found")
