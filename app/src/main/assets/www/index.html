@@ -1638,6 +1638,37 @@
   </div>
 </div>
 
+<!-- カスタムウィジェット エディタ -->
+<div id="cwOverlay" class="overlay" onclick="if(event.target===this)closeCwEditor()">
+  <div class="box" style="width:760px;max-width:95vw">
+    <div class="ttl">🧩 カスタムウィジェット</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <div style="flex:1;min-width:300px">
+        <label class="meta" style="display:block;margin-bottom:2px">名前</label>
+        <input id="cwTitle" type="text" style="width:100%;margin-bottom:8px;padding:6px">
+        <label class="meta" style="display:block;margin-bottom:2px">HTML</label>
+        <textarea id="cwHtml" rows="7" style="width:100%;font-family:Consolas,monospace;font-size:12px;padding:6px"></textarea>
+        <label class="meta" style="display:block;margin:8px 0 2px">JavaScript
+          <span class="meta" style="font-weight:normal">（引数: w=要素, api(), T(), wGet(), wSet()）</span></label>
+        <textarea id="cwJs" rows="9" style="width:100%;font-family:Consolas,monospace;font-size:12px;padding:6px"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="act" onclick="cwSave()">💾 保存</button>
+          <button class="ghost" onclick="cwPreview()">👁 プレビュー更新</button>
+          <button class="ghost" onclick="closeCwEditor()">閉じる</button>
+        </div>
+      </div>
+      <div style="flex:1;min-width:220px">
+        <div class="meta" style="margin-bottom:4px">プレビュー</div>
+        <div id="cwPreview" style="border:1px solid #ddd;border-radius:8px;min-height:180px;padding:10px;background:#fafafa"></div>
+      </div>
+    </div>
+    <div style="margin-top:12px;border-top:1px solid #eee;padding-top:8px">
+      <div class="meta" style="margin-bottom:4px">登録済み</div>
+      <div id="cwOverlayList"></div>
+    </div>
+  </div>
+</div>
+
 <div id="qrOverlay" class="overlay" onclick="if(event.target===this)closeQr()">
   <div class="box" style="align-items:center">
     <div class="ttl" id="qrTitle">スマホからアクセス</div>
@@ -6316,20 +6347,58 @@ function saveCustomWidgets(a){
   try{ localStorage.setItem(CW_KEY, JSON.stringify(a)); }catch(e){}
   renderWidgets(); renderCwSettings();
 }
-function addCustomWidget(){
-  const title = prompt(T("ウィジェット名:"), "My Widget");
-  if(title===null) return;
-  const html = prompt(T("HTML（<div>等。{{タイトル}}は不要）:"), "<div style='font-size:20px'>Hello</div>");
-  if(html===null) return;
-  const js = prompt(T("JavaScript（任数: w=要素, api(), T(), wGet(), wSet()）:"), "// 例: w.querySelector('b').textContent = new Date().toLocaleTimeString();");
-  if(js===null) return;
+let cwEditId = null;
+function openCwEditor(id){
+  cwEditId = id || null;
+  const c = id ? customWidgets().find(x=>x.id===id) : null;
+  document.getElementById("cwTitle").value = c ? c.title : "";
+  document.getElementById("cwHtml").value = c ? c.html : "";
+  document.getElementById("cwJs").value = c ? c.js : "";
+  renderCwOverlayList();
+  document.getElementById("cwOverlay").classList.add("open");
+  cwPreview();
+}
+function closeCwEditor(){ document.getElementById("cwOverlay").classList.remove("open"); }
+function addCustomWidget(){ openCwEditor(null); }
+function editCustomWidget(id){ openCwEditor(id); }
+function renderCwOverlayList(){
+  const el = document.getElementById("cwOverlayList");
+  if(!el) return;
   const a = customWidgets();
-  a.push({id:Date.now().toString(36), title:title||"Widget", html:html, js:js||""});
+  if(!a.length){ el.innerHTML = `<div class="meta">なし</div>`; return; }
+  el.innerHTML = a.map(c=>
+    `<div style="display:flex;gap:6px;align-items:center;padding:3px 0;font-size:12px">`+
+    `<span style="flex:1">🧩 ${esc(c.title)}</span>`+
+    `<button class="mini" onclick='openCwEditor("${c.id}")'>✎</button>`+
+    `<button class="mini danger" onclick='delCustomWidget("${c.id}")'>×</button></div>`).join("");
+}
+function cwPreview(){
+  const pv = document.getElementById("cwPreview");
+  if(!pv) return;
+  try{ pv.innerHTML = document.getElementById("cwHtml").value || ""; }
+  catch(e){ pv.textContent = "HTML error: "+e.message; return; }
+  initCustomWidget(pv, {js:document.getElementById("cwJs").value||""});
+}
+function cwSave(){
+  const title = document.getElementById("cwTitle").value.trim();
+  const html = document.getElementById("cwHtml").value;
+  const js = document.getElementById("cwJs").value;
+  if(!html.trim()){ alert(T("HTMLを入力してください")); return; }
+  const a = customWidgets();
+  if(cwEditId){
+    const c = a.find(x=>x.id===cwEditId);
+    if(c){ c.title = title||"Widget"; c.html = html; c.js = js; }
+  }else{
+    a.push({id:Date.now().toString(36), title:title||"Widget", html:html, js:js});
+  }
   saveCustomWidgets(a);
+  renderCwOverlayList();
+  toast(T("保存"), T("保存しました"));
 }
 function delCustomWidget(id){
   if(!confirm(T("削除しますか？"))) return;
   saveCustomWidgets(customWidgets().filter(c=>c.id!==id));
+  renderCwOverlayList();
 }
 function buildCustomWidget(c){
   return mkWidget("custom:"+c.id, "🧩 "+c.title, c.html);
@@ -6347,18 +6416,6 @@ function renderCwSettings(){
     `<span style="flex:1">🧩 ${esc(c.title)}</span>`+
     `<button class="mini" onclick='editCustomWidget("${c.id}")'>✎</button>`+
     `<button class="mini danger" onclick='delCustomWidget("${c.id}")'>×</button></div>`).join("");
-}
-function editCustomWidget(id){
-  const a = customWidgets();
-  const c = a.find(x=>x.id===id); if(!c) return;
-  const title = prompt(T("ウィジェット名:"), c.title);
-  if(title===null) return;
-  const html = prompt(T("HTML:"), c.html);
-  if(html===null) return;
-  const js = prompt(T("JavaScript:"), c.js);
-  if(js===null) return;
-  c.title=title||c.title; c.html=html; c.js=js||"";
-  saveCustomWidgets(a);
 }
 function anyWidget(){ return widgetOn() || W_NAMES.some(n=>wCount(n)>0) || customWidgets().length>0; }
 async function renderWidgets(){
