@@ -389,6 +389,8 @@ const STR = {
 "WebSocket接続中":["WebSocket connected","WebSocket已连接","WebSocket 연결됨","WebSocket подключён"],
 "WebSocket未接続（ポーリング監視中）":["WebSocket disconnected (polling)","WebSocket未连接（轮询监测中）","WebSocket 미연결(폴링 감시 중)","WebSocket отключён (опрос)"],
 "最終検知: ":["Last detected: ","最后检测：","마지막 검지: ","Последнее обнаружение: "],
+"気象庁":["JMA","气象厅","기상청","ЯМА"],
+"（データ無通信）":["(no data)","（无数据）","(데이터 없음)","(нет данных)"],
 "表示と通知":["Display & notifications","显示与通知","표시 및 알림","Отображение и уведомления"],
 "あとから設定で変更できます。":["You can change these later in Settings.","之后可在设置中更改。","나중에 설정에서 변경할 수 있습니다.","Их можно изменить позже в настройках."],
 "EEW警報音":["EEW alarm sound","EEW警报音","EEW 경보음","Сигнал EEW"],

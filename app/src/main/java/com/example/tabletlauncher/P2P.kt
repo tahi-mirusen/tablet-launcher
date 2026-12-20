@@ -19,16 +19,21 @@ object P2P {
     var connected = false
         private set
 
-    /** 最終メッセージ受信時刻（無通信検知用） */
+    /** 最終メッセージ受信時刻（接続確認用） */
     @Volatile
     var lastMsgAt = 0L
         private set
 
-    /** 接続中だが長時間無通信ならフォールバックポーリングを許可する閾値(ms) */
+    /** 最終「データ」メッセージ受信時刻（地震/津波/EEW）。これが古い=実質無通信 */
+    @Volatile
+    var lastDataAt = 0L
+        private set
+
+    /** 接続中だが長時間データ無通信ならフォールバックポーリングを許可する閾値(ms) */
     const val STALE_MS = 10 * 60_000L
 
     fun stale(): Boolean = connected &&
-        (System.currentTimeMillis() - lastMsgAt) > STALE_MS
+        (System.currentTimeMillis() - lastDataAt) > STALE_MS
 
     private var appCtx: Context? = null
     private val quakeIds = LinkedHashSet<String>()
@@ -58,9 +63,9 @@ object P2P {
     /** WebSocketメッセージ1件を処理 */
     fun handleMessage(ctx: Context, msg: JSONObject) {
         when (msg.optInt("code", -1)) {
-            551 -> handleQuake(ctx, msg)
-            556 -> handleEew(ctx, msg)
-            552 -> handleTsunami(ctx, msg)
+            551 -> { lastDataAt = System.currentTimeMillis(); handleQuake(ctx, msg) }
+            556 -> { lastDataAt = System.currentTimeMillis(); handleEew(ctx, msg) }
+            552 -> { lastDataAt = System.currentTimeMillis(); handleTsunami(ctx, msg) }
         }
     }
 
@@ -203,6 +208,7 @@ object P2P {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 connected = true
                 lastMsgAt = System.currentTimeMillis()
+                lastDataAt = System.currentTimeMillis()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {

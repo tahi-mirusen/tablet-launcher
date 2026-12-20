@@ -52,6 +52,7 @@ class ServerService : Service() {
     private val quakeSeen = HashSet<String>()
     private val quakeDetailSent = HashSet<String>()
     @Volatile private var quakeSeeded = false
+    @Volatile private var lastQuakePollAt = 0L
 
     // ---- 簡易地震計（加速度センサー） ----
     private var sensorMgr: android.hardware.SensorManager? = null
@@ -391,10 +392,16 @@ class ServerService : Service() {
                 try {
                     if (!Prefs.quakeEnabled(this)) {
                         quakeSeeded = false
-                    } else if (!P2P.connected || P2P.stale()) {
-                        // WebSocket切断時、または接続中でも10分無通信なら
-                        // 気象庁ポーリングにフォールバック（P2P復帰後も新着は通知される）
-                        pollQuake()
+                    } else {
+                        // WS切断時・無通信時に加え、P2Pが正常でも10分毎に
+                        // ヘルスチェックとしてポーリング（接続は生きているが
+                        // データが来ないケースを拾う）
+                        val needPoll = !P2P.connected || P2P.stale() ||
+                            System.currentTimeMillis() - lastQuakePollAt > 10 * 60_000L
+                        if (needPoll) {
+                            pollQuake()
+                            lastQuakePollAt = System.currentTimeMillis()
+                        }
                     }
                 } catch (e: Exception) { }
                 try { Thread.sleep(30_000) } catch (e: InterruptedException) { break }
@@ -433,6 +440,26 @@ class ServerService : Service() {
                     n++
                 }
             }
+            // 前回記録以降に発生した地震を無通知で履歴に補完（停止中の分を拾う）
+            var maxAt = ""
+            for (i in 0 until Quake.recentReports.length()) {
+                val r = Quake.recentReports.optJSONObject(i) ?: continue
+                val k = r.optString("at").filter { it.isDigit() }.take(12)
+                if (k > maxAt) maxAt = k
+            }
+            if (maxAt.isNotEmpty()) {
+                for (i in 0 until arr.length()) {
+                    val e = arr.optJSONObject(i) ?: continue
+                    val atKey = e.optString("at").filter { it.isDigit() }.take(12)
+                    val maxi = e.optString("maxi")
+                    if (atKey.isEmpty() || maxi.isEmpty() || atKey <= maxAt) continue
+                    Quake.record(JSONObject()
+                        .put("at", e.optString("at")).put("anm", e.optString("anm"))
+                        .put("mag", e.optString("mag"))
+                        .put("maxi", Quake.intensityText(maxi))
+                        .put("ttl", e.optString("ttl")).put("src", "catchup"))
+                }
+            }
             quakeSeeded = true
             return
         }
@@ -457,7 +484,15 @@ class ServerService : Service() {
             }
             if (!quakeSeen.contains(eid)) {
                 quakeSeen.add(eid)
-                val shindo = I18n.intensity(this, Quake.intensityText(maxi))
+                // P2P等で既に記録済みの同一地震はスキップ（速報→詳細の昇格は許可）
+                val maxiTxt = Quake.intensityText(maxi)
+                val prev = Quake.findReported(at, maxiTxt)
+                if (prev != null &&
+                    !(isDetail && !prev.optString("ttl").contains("震源・震度情報"))) {
+                    if (isDetail) quakeDetailSent.add(eid)
+                    continue
+                }
+                val shindo = I18n.intensity(this, maxiTxt)
                 if (isDetail) {
                     quakeDetailSent.add(eid)
                     val anm = e.optString("anm")
@@ -481,6 +516,9 @@ class ServerService : Service() {
                 }
             } else if (isDetail && !quakeDetailSent.contains(eid)) {
                 quakeDetailSent.add(eid)
+                // P2P側で詳細が記録済みならスキップ
+                val prev2 = Quake.findReported(at, Quake.intensityText(maxi))
+                if (prev2 != null && prev2.optString("ttl").contains("震源・震度情報")) continue
                 val anm = e.optString("anm")
                 val mag = e.optString("mag")
                 Quake.record(JSONObject()

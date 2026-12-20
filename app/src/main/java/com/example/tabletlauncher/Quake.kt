@@ -49,6 +49,15 @@ object Quake {
                 }
             }
             while (recentReports.length() > 200) recentReports.remove(0)
+            // 最終検知表示用に最新レポートを復元
+            var best: JSONObject? = null
+            var bestKey = ""
+            for (i in 0 until recentReports.length()) {
+                val r = recentReports.optJSONObject(i) ?: continue
+                val k = r.optString("at").filter { it.isDigit() }.take(12)
+                if (k > bestKey) { bestKey = k; best = r }
+            }
+            lastReport = best
         } catch (e: Exception) { }
     }
 
@@ -170,6 +179,11 @@ object Quake {
         ctx.getSystemService(NotificationManager::class.java).notify(4, n)
     }
 
+    /** ポーリング診断用（/api/quake で公開） */
+    @Volatile var lastFetchAt = 0L
+    @Volatile var lastFetchErr: String? = null
+    @Volatile var lastFetchCount = -1
+
     /** 気象庁 list.json を取得。失敗時 null */
     fun fetch(): JSONArray? {
         var conn: HttpURLConnection? = null
@@ -179,14 +193,37 @@ object Quake {
             conn.readTimeout = 20_000
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("User-Agent", "TabletLauncher/1.0")
-            if (conn.responseCode != 200) return null
+            if (conn.responseCode != 200) {
+                lastFetchErr = "HTTP ${conn.responseCode}"
+                android.util.Log.w("SevTabOS", "quake fetch: HTTP ${conn.responseCode}")
+                return null
+            }
             val text = conn.inputStream.bufferedReader().readText()
-            JSONArray(text)
+            val arr = JSONArray(text)
+            lastFetchAt = System.currentTimeMillis()
+            lastFetchErr = null
+            lastFetchCount = arr.length()
+            arr
         } catch (e: Exception) {
+            lastFetchErr = "${e.javaClass.simpleName}: ${e.message}"
+            android.util.Log.w("SevTabOS", "quake fetch failed", e)
             null
         } finally {
             conn?.disconnect()
         }
+    }
+
+    /** 同一地震（発生時刻+最大震度）が既に記録済みならそのレコードを返す（P2P/ポーリング重複防止） */
+    fun findReported(at: String, maxi: String): JSONObject? {
+        val atKey = at.filter { it.isDigit() }.take(12)
+        if (atKey.isEmpty()) return null
+        val n = minOf(recentReports.length(), 30)
+        for (i in recentReports.length() - 1 downTo recentReports.length() - n) {
+            val r = recentReports.optJSONObject(i) ?: continue
+            val rat = r.optString("at").filter { it.isDigit() }.take(12)
+            if (rat == atKey && r.optString("maxi") == maxi) return r
+        }
+        return null
     }
 
     /** "5-"→"5弱" 等に整形 */

@@ -4650,7 +4650,10 @@ async function refreshQuake(){
       if (er) { er.disabled = !isJP; if (document.activeElement !== er) er.value = j.eewRegions || ""; }
     }
     const l = j.last;
-    const ws = j.ws ? T("WebSocket接続中") : T("WebSocket未接続（ポーリング監視中）");
+    let ws = j.ws ? T("WebSocket接続中") : T("WebSocket未接続（ポーリング監視中）");
+    if (j.wsStale) ws += " " + T("（データ無通信）");
+    if (j.pollAt) ws += " / " + T("気象庁") + " " + new Date(j.pollAt).toLocaleTimeString();
+    else if (j.pollErr) ws += " / " + T("気象庁") + " ERR: " + j.pollErr;
     document.getElementById("quakeWs").textContent = ws;
     if (l && l.anm !== undefined) {
       const maxi = l.maxi ? (T("震度") + l.maxi) : "";
@@ -4884,8 +4887,13 @@ function toggleQkSort(){ qkAsc = !qkAsc; loadQuake(); }
 async function loadQuake(){
   try{
     const j = await (await api("/api/quake")).json();
-    document.getElementById("qkWs").textContent = j.ws
+    let wsTxt = j.ws
       ? T("WebSocket: 接続中（リアルタイム監視）") : T("WebSocket: 未接続（30秒ポーリング監視中）");
+    if (j.wsStale) wsTxt += " " + T("（データ無通信）");
+    if (j.pollAt) wsTxt += " / " + T("気象庁") + " " + new Date(j.pollAt).toLocaleTimeString() +
+      (j.pollCount >= 0 ? " (" + j.pollCount + ")" : "");
+    else if (j.pollErr) wsTxt += " / " + T("気象庁") + " ERR: " + j.pollErr;
+    document.getElementById("qkWs").textContent = wsTxt;
     const b = document.getElementById("qkBtn");
     b.textContent = j.enabled ? T("地震通知: ON（タップでOFF）") : T("地震通知: OFF（タップでON）");
     b.style.color = j.enabled ? "#c62828" : "";

@@ -2182,8 +2182,12 @@ async function send(){
                 .put("eewRegions", Prefs.quakeEewRegions(ctx))
                 .put("region", Prefs.region(ctx))
                 .put("ws", P2P.connected)
+                .put("wsStale", P2P.stale())
                 .put("last", Quake.lastReport ?: JSONObject.NULL)
                 .put("recent", Quake.recentReports)
+                .put("pollAt", Quake.lastFetchAt)
+                .put("pollErr", Quake.lastFetchErr ?: JSONObject.NULL)
+                .put("pollCount", Quake.lastFetchCount)
             return json(j)
         }
         val body = String(readBody(session), utf8)
