@@ -1320,7 +1320,7 @@
       </div>
       <textarea id="pyCode" spellcheck="false" style="flex:1;min-height:160px;font-family:monospace;font-size:12px"></textarea>
       <div style="margin-top:8px">
-        <div style="font-weight:600;font-size:12px;margin-bottom:4px">実行中</div>
+        <div style="font-weight:600;font-size:12px;margin-bottom:4px">${T("実行中")}</div>
         <table style="width:100%;border-collapse:collapse;font-size:12px">
           <tbody id="pyList"></tbody>
         </table>
@@ -1633,9 +1633,9 @@
     <select id="ivScale" class="mini" style="padding:4px" title="保存サイズ">
       <option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option>
     </select>
-    <button class="mini" onclick="ivEditClear()">消去</button>
+    <button class="mini" onclick="ivEditClear()">${T("消去")}</button>
     <button class="mini" onclick="ivEditEnd(false)">キャンセル</button>
-    <button class="mini" style="background:#2e7d32;color:#fff" onclick="ivEditEnd(true)">💾 保存</button>
+    <button class="mini" style="background:#2e7d32;color:#fff" onclick="ivEditEnd(true)">${T("💾 保存")}</button>
   </div>
 </div>
 
@@ -1653,7 +1653,7 @@
           <span class="meta" style="font-weight:normal">（引数: w=要素, api(), T(), wGet(), wSet()）</span></label>
         <textarea id="cwJs" rows="9" style="width:100%;font-family:Consolas,monospace;font-size:12px;padding:6px"></textarea>
         <div class="row" style="margin-top:8px">
-          <button class="act" onclick="cwSave()">💾 保存</button>
+          <button class="act" onclick="cwSave()">${T("💾 保存")}</button>
           <button class="ghost" onclick="cwPreview()">👁 プレビュー更新</button>
           <button class="ghost" onclick="closeCwEditor()">閉じる</button>
         </div>
@@ -1684,7 +1684,7 @@
         <div id="wmPalette" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px"></div>
         <div id="wmProps" style="margin-top:10px"></div>
         <div class="row" style="margin-top:10px">
-          <button class="act" onclick="wmSave()">💾 保存</button>
+          <button class="act" onclick="wmSave()">${T("💾 保存")}</button>
           <button class="ghost" onclick="wmPreview()">👁 プレビュー更新</button>
           <button class="ghost" id="wmDelBtn" onclick="wmDelete()" style="display:none">🗑 削除</button>
           <button class="ghost" onclick="closeWidgetMaker()">閉じる</button>
@@ -2026,7 +2026,7 @@ function applyFeView(){
   document.getElementById("feListWrap").style.display = tiles ? "none" : "";
   document.getElementById("tileView").style.display = tiles ? "grid" : "none";
   const b = document.getElementById("feViewBtn");
-  if(b) b.innerHTML = `<span class="fe-ico">${tiles?"☰":"▦"}</span>${tiles?"詳細表示":"タイル表示"}`;
+  if(b) b.innerHTML = `<span class="fe-ico">${tiles?"☰":"▦"}</span>${tiles?T("詳細表示"):T("タイル表示")}`;
   renderFileRows();
 }
 function renderTiles(){
@@ -2198,7 +2198,7 @@ function bindLongPress(el, fn){
   ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,cancel));
 }
 async function renameFile(path, oldName){
-  const n = prompt("新しい名前:", oldName);
+  const n = prompt(T("新しい名前:"), oldName);
   if(!n || n === oldName) return;
   await api("/api/rename?path="+encodeURIComponent(path)+"&name="+encodeURIComponent(n),{method:"POST"});
   loadFiles(currentPath);
@@ -2436,7 +2436,7 @@ async function convertSelected(){
       headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
     const j = await r.json().catch(()=>({}));
     if(!r.ok){ alert(j.error||T("変換に失敗しました")); return; }
-    alert(`${T("変換完了")}: ${j.done}件${j.failed?`（${T("失敗")} ${j.failed}件）`:""}`);
+    alert(`${T("変換完了")}: ${j.done}${T("件")}${j.failed?`（${T("失敗")} ${j.failed}${T("件")}）`:""}`);
     loadFiles(currentPath);
   }catch(e){ alert(T("変換に失敗しました")+": "+e.message); }
 }
@@ -2452,14 +2452,14 @@ async function mcExec(cmd){
 }
 async function mcRefresh(){
   const st = (await mcExec("sh /root/mcctl.sh status")).trim();
-  document.getElementById("mcStatus").textContent = "状態: " + (st || "?");
+  document.getElementById("mcStatus").textContent = T("状態: ") + (st || "?");
   const log = await mcExec("sh /root/mcctl.sh log 100");
   const el = document.getElementById("mcLog");
   el.textContent = log;
   el.scrollTop = el.scrollHeight;
 }
 async function mcDo(action){
-  document.getElementById("mcStatus").textContent = "状態: " + action + " 中...";
+  document.getElementById("mcStatus").textContent = T("状態: ") + action + T(" 中...");
   await mcExec("sh /root/mcctl.sh " + action);
   setTimeout(mcRefresh, action === "start" ? 3000 : 800);
 }
@@ -2514,17 +2514,17 @@ async function addShare(path){
   loadFolders();
 }
 async function removeShare(path){
-  if(!confirm("共有を解除しますか？\n" + path)) return;
+  if(!confirm(T("共有を解除しますか？\n") + path)) return;
   await api("/api/folders", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({remove: path})});
   loadFolders();
 }
 async function addSharePrompt(){
-  const p = prompt("共有するフォルダのパスを入力\n（例: /sdcard/Download, /sdcard/mcserver）");
+  const p = prompt(T("共有するフォルダのパスを入力\n（例: /sdcard/Download, /sdcard/mcserver）"));
   if(!p) return;
   const r = await api("/api/folders", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({add: p.trim()})});
-  if(!r.ok){ alert("フォルダが見つかりません: " + p); return; }
+  if(!r.ok){ alert(T("フォルダが見つかりません: ") + p); return; }
   loadFolders();
 }
 
@@ -2648,7 +2648,7 @@ async function renameSelected(){
 }
 
 async function newFolder(){
-  const n = prompt("フォルダ名:");
+  const n = prompt(T("フォルダ名:"));
   if(!n) return;
   await api("/api/mkdir?path="+encodeURIComponent(currentPath)+"&name="+encodeURIComponent(n),{method:"POST"});
   loadFiles(currentPath);
@@ -2684,7 +2684,7 @@ function uploadFiles(input){
       if(e.lengthComputable){
         const pct = Math.round((doneBytes + e.loaded) / totalBytes * 100);
         fill.style.width = pct + "%";
-        label.textContent = "アップロード中: " + f.name + " " + pct + "% (" +
+        label.textContent = T("アップロード中: ") + f.name + " " + pct + "% (" +
           fmtSize(doneBytes + e.loaded) + " / " + fmtSize(totalBytes) + ")";
       }
     };
@@ -2692,14 +2692,14 @@ function uploadFiles(input){
       if(xhr.status >= 200 && xhr.status < 300){
         doneBytes += f.size;
         fill.style.width = Math.round(doneBytes/totalBytes*100) + "%";
-        label.textContent = f.name + " 完了 (" + (idx) + "/" + files.length + ")";
+        label.textContent = f.name + T(" 完了 (") + (idx) + "/" + files.length + ")";
         sendNext();
       } else {
-        label.textContent = f.name + " 失敗 (HTTP " + xhr.status + ")";
+        label.textContent = f.name + T(" 失敗 (HTTP ") + xhr.status + ")";
         sendNext();
       }
     };
-    xhr.onerror = () => { label.textContent = f.name + " 通信エラー"; sendNext(); };
+    xhr.onerror = () => { label.textContent = f.name + T(" 通信エラー"); sendNext(); };
     label.style.display = "block";
     xhr.send(fd);
   }
@@ -2717,7 +2717,7 @@ async function openEditor(path){
 
 async function saveFile(){
   const st = document.getElementById("editStatus");
-  st.textContent = "保存中...";
+  st.textContent = T("保存中...");
   const r = await api("/api/file?path="+encodeURIComponent(editingPath),{
     method:"POST", body: document.getElementById("editText").value
   });
@@ -2746,13 +2746,13 @@ async function loadClip(force){
 function flashClipSync(){
   const el = clipEl();
   el.classList.add("synced");
-  document.getElementById("clipStatus").textContent = "同期: " + new Date().toLocaleTimeString();
+  document.getElementById("clipStatus").textContent = T("同期: ") + new Date().toLocaleTimeString();
   setTimeout(()=>el.classList.remove("synced"), 1200);
 }
 async function saveClip(){
   await api("/api/clipboard",{method:"POST",body:clipEl().value});
   clipDirty = false;
-  document.getElementById("clipStatus").textContent = "保存しました " + new Date().toLocaleTimeString();
+  document.getElementById("clipStatus").textContent = T("保存しました ") + new Date().toLocaleTimeString();
   setTimeout(()=>loadClip(true), 500);
 }
 function copyClip(){
@@ -2768,7 +2768,7 @@ async function loadClipHist(){
   try{
     const d = await (await api("/api/clipboard")).json();
     const hist = d.history || [];
-    document.getElementById("clipHistNote").textContent = hist.length + "件";
+    document.getElementById("clipHistNote").textContent = hist.length + T("件");
     list.innerHTML = hist.map((h,i)=>{
       const t = h.t ? new Date(h.t).toLocaleString() : "";
       if(h.img){
@@ -3289,7 +3289,7 @@ async function loadProcs(){
 async function showHash(path, name){
   const ov = document.getElementById("procDetail");
   document.getElementById("pdTitle").textContent = "SHA-256: " + name;
-  document.getElementById("pdBody").textContent = "計算中...";
+  document.getElementById("pdBody").textContent = T("計算中...");
   ov.style.display = "flex";
   try{
     const j = await (await api("/api/filehash?path="+encodeURIComponent(path))).json();
@@ -3297,32 +3297,32 @@ async function showHash(path, name){
       (j.sha256||"-") + "\n\n" + T("サイズ") + ": " +
       ((j.size||0)/1048576).toFixed(2) + " MB";
   }catch(e){
-    document.getElementById("pdBody").textContent = "取得失敗: " + e.message;
+    document.getElementById("pdBody").textContent = T("取得失敗: ") + e.message;
   }
 }
 async function procDetail(pid){
   const ov = document.getElementById("procDetail");
   document.getElementById("pdTitle").textContent = "PID " + pid;
-  document.getElementById("pdBody").textContent = "読み込み中...";
+  document.getElementById("pdBody").textContent = T("読み込み中...");
   ov.style.display = "flex";
   try{
     const j = await (await api("/api/proc?pid="+pid)).json();
     document.getElementById("pdTitle").textContent =
       (j.name||"?") + " (PID " + pid + ")";
     document.getElementById("pdBody").textContent =
-      `状態: ${j.state||"-"}\nスレッド: ${j.threads??"-"}\n`+
+      `${T("状態:")} ${j.state||"-"}\n${T("スレッド:")} ${j.threads??"-"}\n`+
       `VmSize: ${j.vmSize||"-"}\nVmRSS: ${j.vmRss||"-"}\n`+
       `PPID: ${j.ppid??"-"}\ncmdline: ${j.cmdline||"-"}`;
   }catch(e){
-    document.getElementById("pdBody").textContent = "取得失敗: " + e.message;
+    document.getElementById("pdBody").textContent = T("取得失敗: ") + e.message;
   }
 }
 async function killProc(pid){
-  if(!confirm("PID "+pid+" を終了しますか？")) return;
+  if(!confirm("PID "+pid+T(" を終了しますか？"))) return;
   try{
     await api("/api/kill?pid="+pid, {method:"POST"});
     setTimeout(loadProcs, 800);
-  }catch(e){ alert("kill失敗: "+e.message); }
+  }catch(e){ alert(T("kill失敗: ")+e.message); }
 }
 const _origOpenWin = openWin;
 openWin = function(id){
@@ -3607,7 +3607,7 @@ async function buildWeatherWidget(key="weather"){
       "https://geocoding-api.open-meteo.com/v1/search?name="+
       encodeURIComponent(city)+"&count=1&language=ja")).json();
     const loc = g.results && g.results[0];
-    if(!loc){ w.querySelector(".w-big").textContent = "都市が見つかりません"; return w; }
+    if(!loc){ w.querySelector(".w-big").textContent = T("都市が見つかりません"); return w; }
     const f = await (await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}`+
       `&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m`+
@@ -3621,8 +3621,8 @@ async function buildWeatherWidget(key="weather"){
       `<div class="w-title">${ic} ${esc(loc.name)}${loc.admin1?" "+esc(loc.admin1):""}</div>`+
       `<div class="w-big">${Math.round(cur.temperature_2m??0)}°C `+
       `<span style="font-size:12px;color:#78909c">${(WMO[cur.weather_code]||["",""])[1]}</span></div>`+
-      `<div class="w-row"><span>最高/最低</span><span>${tmax!=null?Math.round(tmax):"-"}° / ${tmin!=null?Math.round(tmin):"-"}°</span></div>`+
-      `<div class="w-row"><span>湿度/風速</span><span>${cur.relative_humidity_2m??"-"}% / ${cur.wind_speed_10m??"-"}km/h</span></div>`;
+      `<div class="w-row"><span>${T("最高/最低")}</span><span>${tmax!=null?Math.round(tmax):"-"}° / ${tmin!=null?Math.round(tmin):"-"}°</span></div>`+
+      `<div class="w-row"><span>${T("湿度/風速")}</span><span>${cur.relative_humidity_2m??"-"}% / ${cur.wind_speed_10m??"-"}km/h</span></div>`;
     // 1時間毎予報（直近6時間）
     const ht = f.hourly?.time||[], hc = f.hourly?.temperature_2m||[], hw = f.hourly?.weather_code||[];
     if(ht.length){
@@ -3633,12 +3633,12 @@ async function buildWeatherWidget(key="weather"){
       for(let i=start;i<Math.min(start+6,ht.length);i++){
         const d = new Date(ht[i]);
         const ic2 = (WMO[hw[i]]||["🌡",""])[0];
-        rows += `<div class="w-row"><span>${String(d.getHours()).padStart(2,"0")}時</span>`+
+        rows += `<div class="w-row"><span>${String(d.getHours()).padStart(2,"0")}${T("時")}</span>`+
           `<span>${ic2} ${Math.round(hc[i]??0)}°</span></div>`;
       }
       w.innerHTML += `<div style="margin-top:4px;border-top:1px solid #e0e0e0;padding-top:3px">${rows}</div>`;
     }
-  }catch(e){ w.querySelector(".w-big").textContent = "取得失敗"; }
+  }catch(e){ w.querySelector(".w-big").textContent = T("取得失敗"); }
   return w;
 }
 /* カレンダー */
@@ -3648,25 +3648,25 @@ function buildCalWidget(key="cal"){
   const first = new Date(y,m,1).getDay();
   const days = new Date(y,m+1,0).getDate();
   const today = now.getDate();
-  const names = ["日","月","火","水","木","金","土"];
+  const names = [T("日"),T("月"),T("火"),T("水"),T("木"),T("金"),T("土")];
   let cells = names.map(n=>`<span style="color:#9e9e9e;font-size:9px">${n}</span>`).join("");
   for(let i=0;i<first;i++) cells += "<span></span>";
   for(let d=1;d<=days;d++){
     cells += `<span style="font-size:10px;padding:1px 0;${d===today?
       "background:var(--acc);color:#fff;border-radius:50%;font-weight:600":""}">${d}</span>`;
   }
-  return mkWidget(key,`📅 ${y}年${m+1}月`,
+  return mkWidget(key,`📅 ${y}${T("年")}${m+1}${T("月")}`,
     `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center">${cells}</div>`);
 }
 /* フォトフレーム */
 async function buildPhotoWidget(key="photo"){
   const dir = wGet("tbl_w_photo_path","/sdcard/DCIM/Camera");
-  const w = mkWidget(key,"🖼 フォトフレーム", `<div class="w-big" style="font-size:13px">読込中…</div>`);
+  const w = mkWidget(key,"🖼 フォトフレーム", `<div class="w-big" style="font-size:13px">${T("読込中…")}</div>`);
   try{
     const j = await (await api("/api/files?path="+encodeURIComponent(dir))).json();
     photoList = (j.entries||[]).filter(e=>!e.dir && isImgExt(e.name));
     if(!photoList.length){
-      w.innerHTML = `<div class="w-title">🖼 フォトフレーム</div><div class="w-big" style="font-size:12px">画像なし: ${esc(dir)}</div>`;
+      w.innerHTML = `${T("🖼 フォトフレーム")}<div class="w-big" style="font-size:12px">${T("画像なし: ")}${esc(dir)}</div>`;
       return w;
     }
     const show = ()=>{
@@ -3681,7 +3681,7 @@ async function buildPhotoWidget(key="photo"){
     photoIdx = (photoIdx+1) % photoList.length;
     clearInterval(photoTimer);
     photoTimer = setInterval(()=>{ photoIdx=(photoIdx+1)%photoList.length; show(); }, 10000);
-  }catch(e){ w.querySelector(".w-big").textContent = "フォルダを開けません"; }
+  }catch(e){ w.querySelector(".w-big").textContent = T("フォルダを開けません"); }
   return w;
 }
 /* メモウィジェット */
@@ -3758,11 +3758,11 @@ function renderBms(){
 }
 function addBm(){
   const url = document.getElementById("browserUrl").value.trim();
-  if(!url || url==="about:blank"){ alert("先にページを開いてください"); return; }
-  const name = prompt("ブックマーク名", url);
+  if(!url || url==="about:blank"){ alert(T("先にページを開いてください")); return; }
+  const name = prompt(T("ブックマーク名"), url);
   if(!name) return;
   const a = getBms();
-  if(a.some(b=>b.url===url)){ alert("すでに登録されています"); return; }
+  if(a.some(b=>b.url===url)){ alert(T("すでに登録されています")); return; }
   a.push({name:name, url:url});
   setBms(a);
 }
@@ -3808,7 +3808,7 @@ async function loadDevices(withStatus){
           `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delDevice(${i});return false">×</a></td></tr>`;
       }).join("") + `</tbody></table>`;
     if(withStatus){
-      document.getElementById("devMsg").textContent = "状態を確認中...";
+      document.getElementById("devMsg").textContent = T("状態を確認中...");
       const sj = await (await api("/api/devices",{method:"POST",
         headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status"})})).json();
       (sj.devices||[]).forEach(st=>{
@@ -3899,7 +3899,7 @@ async function loadUsers(){
     const a = await (await api("/api/auth")).json();
     ME = a.user || null;
     document.getElementById("userMe").textContent =
-      "ログイン: " + (ME ? ME + (a.role === "admin" ? "（管理者）" : "（ユーザー）") : "なし（認証OFFまたは未ログイン）");
+      T("ログイン: ") + (ME ? ME + (a.role === "admin" ? T("（管理者）") : T("（ユーザー）")) : T("なし（認証OFFまたは未ログイン）"));
     const r = await api("/api/users");
     const tb = document.getElementById("userList");
     if(r.status === 403){
@@ -3910,7 +3910,7 @@ async function loadUsers(){
     G_ENABLED = !!a.google;
     tb.innerHTML = (d.users||[]).map(u=>
       `<tr><td>${esc(u.name)}${u.name===ME?"（自分）":""}</td>`+
-      `<td style="width:70px">${u.role==="admin"?"管理者":"ユーザー"}</td>`+
+      `<td style="width:70px">${u.role==="admin"?T("管理者"):T("ユーザー")}</td>`+
       `<td style="font-size:11px">${u.google
         ? `<span title="${esc(u.google)}">🔗 ${esc(u.google)}</span> `+
           `<a href="#" style="color:#e53935" onclick="ungoogleUser('${esc(u.name)}');return false">${T("連携解除")}</a>`
@@ -3924,28 +3924,28 @@ async function addUser(){
   const name = document.getElementById("uName").value.trim();
   const pass = document.getElementById("uPass").value;
   const role = document.getElementById("uRole").value;
-  if(!name || !pass){ alert("ユーザー名とパスワードを入力してください"); return; }
+  if(!name || !pass){ alert(T("ユーザー名とパスワードを入力してください")); return; }
   const r = await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({action:"add", name:name, pass:pass, role:role})});
-  if(!r.ok){ const j=await r.json().catch(()=>({})); alert(j.error||"追加に失敗しました"); return; }
+  if(!r.ok){ const j=await r.json().catch(()=>({})); alert(j.error||T("追加に失敗しました")); return; }
   document.getElementById("uName").value = ""; document.getElementById("uPass").value = "";
   loadUsers();
 }
 async function delUser(name){
-  if(!confirm(name + " を削除しますか？")) return;
+  if(!confirm(name + T(" を削除しますか？"))) return;
   const r = await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({action:"remove", name:name})});
-  if(!r.ok){ const j=await r.json().catch(()=>({})); alert(j.error||"削除に失敗しました"); }
+  if(!r.ok){ const j=await r.json().catch(()=>({})); alert(j.error||T("削除に失敗しました")); }
   loadUsers();
 }
 async function changeMyPass(){
   const pass = document.getElementById("uNewPass").value;
-  if(!ME){ alert("ログインしていません"); return; }
-  if(!pass){ alert("新しいパスワードを入力してください"); return; }
+  if(!ME){ alert(T("ログインしていません")); return; }
+  if(!pass){ alert(T("新しいパスワードを入力してください")); return; }
   const r = await api("/api/users", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({action:"pass", name:ME, pass:pass})});
-  if(r.ok){ document.getElementById("uNewPass").value = ""; alert("パスワードを変更しました"); }
-  else { const j=await r.json().catch(()=>({})); alert(j.error||"変更に失敗しました"); }
+  if(r.ok){ document.getElementById("uNewPass").value = ""; alert(T("パスワードを変更しました")); }
+  else { const j=await r.json().catch(()=>({})); alert(j.error||T("変更に失敗しました")); }
 }
 let G_ENABLED = false;
 let G_FLOW = null, G_TIMER = null, G_TARGET = null;
@@ -4033,7 +4033,7 @@ async function loadWallpaper(){
   try{
     const j = await (await api("/api/wallpaper")).json();
     document.getElementById("wallState").textContent =
-      j.hasImage ? "壁紙: 画像あり（Web＋タブレット共通）" : "壁紙: なし";
+      j.hasImage ? T("壁紙: 画像あり（Web＋タブレット共通）") : T("壁紙: なし");
     if(j.hasImage){
       const r = await api("/api/wallpaper?img=1");
       const b = await r.blob();
@@ -4050,10 +4050,10 @@ async function uploadWallpaper(input){
   try{
     const r = await api("/api/wallpaper", {method:"POST",
       headers:{"Content-Type": f.type || "image/jpeg"}, body: f});
-    if(!r.ok){ alert("壁紙の設定に失敗しました"); return; }
+    if(!r.ok){ alert(T("壁紙の設定に失敗しました")); return; }
     await loadWallpaper();
-    alert("壁紙を設定しました（Web＋タブレット）");
-  }catch(e){ alert("壁紙の設定に失敗しました"); }
+    alert(T("壁紙を設定しました（Web＋タブレット）"));
+  }catch(e){ alert(T("壁紙の設定に失敗しました")); }
 }
 async function clearWallpaper(){
   await api("/api/wallpaper", {method:"POST",
@@ -4114,7 +4114,7 @@ function applyTbLayout(){
     frag.appendChild(el);
   });
   custom.innerHTML = (l.custom||[]).map((c,i)=>
-    `<button class="tb-btn" data-ci="${i}" data-url="${esc(c.url)}" onclick="openBrowser('${String(c.url).replace(/'/g,"\\'")}')"><img class="tbi" src="icons/apps.svg" alt=""><span class="tb-lbl">${esc(c.label)}</span></button>`+
+    `<button class="tb-btn" data-ci="${i}" data-url="${esc(c.url)}" onclick="openBrowser('${String(c.url).replace(/'/g,"\\'")}')"><img class="tbi" src="icons/apps.svg" alt=""><span class="tb-lbl">${esc(T(c.label))}</span></button>`+
     `<button class="tb-btn" data-ci="${i}" style="padding:0 8px;font-size:14px" title="削除" onclick="delTbCustom(${i})">×</button>`
   ).join("");
   frag.appendChild(custom);
@@ -4288,7 +4288,7 @@ function fillSmUser(){
   document.getElementById("smUserName").textContent = n;
 }
 async function smLogout(){
-  if(!confirm("ログアウトしますか？")) return;
+  if(!confirm(T("ログアウトしますか？"))) return;
   try{ await api("/api/logout", {method:"POST"}); }catch(e){}
   location.href = "/login";
 }
@@ -4308,7 +4308,7 @@ function buildSmGrid(){
   ).join("") + customs.map((c,i)=>
     `<button class="sm-tile" data-name="${esc(c.label)}">`+
     `<img src="icons/browser.svg" alt="">`+
-    `<span>${esc(c.label)}</span></button>`
+    `<span>${esc(T(c.label))}</span></button>`
   ).join("");
   grid.querySelectorAll(".sm-tile").forEach((t,i)=>{
     t.onclick = ()=>{
@@ -4415,23 +4415,23 @@ applyTheme();
 
 /* ===== schedule power ===== */
 let SCHED_JOBS = [];
-const JOB_NAMES = {collectorUpload:"収集データを送信", collectorSample:"メトリクスを記録",
-  notifClear:"通知履歴をクリア", emptyTrash:"ゴミ箱を空にする",
-  reboot:"再起動", shutdown:"シャットダウン"};
-const EVERY_NAMES = {day:"毎日", hour:"毎時", week:"毎週"};
-const DOW_NAMES = ["日","月","火","水","木","金","土"];
+const JOB_NAMES = {collectorUpload:T("収集データを送信"), collectorSample:T("メトリクスを記録"),
+  notifClear:T("通知履歴をクリア"), emptyTrash:T("ゴミ箱を空にする"),
+  reboot:T("再起動"), shutdown:T("シャットダウン")};
+const EVERY_NAMES = {day:T("毎日"), hour:T("毎時"), week:T("毎週")};
+const DOW_NAMES = [T("日"),T("月"),T("火"),T("水"),T("木"),T("金"),T("土")];
 function renderSchedJobs(){
   const el = document.getElementById("schedJobs");
   if(!el) return;
   el.innerHTML = SCHED_JOBS.map((j,i)=>{
     const ev = j.every||"day";
-    const label = ev==="hour" ? `毎時 ${(j.time||"").split(":")[1]||"00"}分`
-      : ev==="week" ? `毎週${DOW_NAMES[j.dow??0]||""}曜 ${j.time||""}`
+    const label = ev==="hour" ? `${T("毎時")} ${(j.time||"").split(":")[1]||"00"}${T("分")}`
+      : ev==="week" ? `${T("毎週")}${DOW_NAMES[j.dow??0]||""}${T("曜")} ${j.time||""}`
       : `${j.time||""}`;
     return `<div style="display:flex;gap:6px;align-items:center;padding:3px 0">`+
     `<b style="width:110px">${esc(label)}</b>`+
     `<span style="flex:1">${esc(JOB_NAMES[j.action]||j.action)}</span>`+
-    `<label class="meta"><input type="checkbox" ${j.enabled!==false?"checked":""} onchange="SCHED_JOBS[${i}].enabled=this.checked;saveSchedJobs()"> 有効</label>`+
+    `<label class="meta"><input type="checkbox" ${j.enabled!==false?"checked":""} onchange="SCHED_JOBS[${i}].enabled=this.checked;saveSchedJobs()"> ${T("有効")}</label>`+
     `<button class="mini danger" onclick="SCHED_JOBS.splice(${i},1);renderSchedJobs();saveSchedJobs()">×</button></div>`;
   }).join("") || `<div class="meta">定期タスクはありません</div>`;
 }
@@ -4478,7 +4478,7 @@ async function saveSchedule(){
   const dim = (s && e) ? (s + "-" + e) : "";
   await api("/api/schedule", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({reboot: rb, dim: dim})});
-  alert("保存しました");
+  alert(T("保存しました"));
 }
 async function clearReboot(){
   document.getElementById("schedReboot").value = "";
@@ -4491,14 +4491,14 @@ async function loadBackup(){
   try{
     const j = await (await api("/api/backup")).json();
     const b = document.getElementById("backupBtn");
-    b.textContent = j.enabled ? "バックアップ: ON（タップでOFF）" : "バックアップ: OFF（タップでON）";
+    b.textContent = j.enabled ? T("バックアップ: ON（タップでOFF）") : T("バックアップ: OFF（タップでON）");
     b.style.color = j.enabled ? "#2e7d32" : "";
     document.getElementById("backupInt").value = j.intervalMin;
     if (document.activeElement.id !== "backupSrc")
       document.getElementById("backupSrc").value = (j.sources||[]).join("\n");
-    const last = j.lastMsg ? (" / 最終: " + j.lastMsg) : "";
+    const last = j.lastMsg ? (T(" / 最終: ") + j.lastMsg) : "";
     document.getElementById("backupInfo").textContent =
-      "USB: " + (j.usb || "未接続") + last;
+      T("USB: ") + (j.usb || T("未接続")) + last;
   }catch(e){}
 }
 async function toggleBackup(){
@@ -4513,14 +4513,14 @@ async function saveBackup(){
   const sources = document.getElementById("backupSrc").value;
   await api("/api/backup", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({intervalMin: intervalMin, sources: sources})});
-  alert("保存しました");
+  alert(T("保存しました"));
   loadBackup();
 }
 async function runBackup(){
   const r = await api("/api/backup", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({run: true})});
   const j = await r.json();
-  alert("結果: " + (j.result || ""));
+  alert(T("結果: ") + (j.result || ""));
   loadBackup();
 }
 /* ===== data collector ===== */
@@ -4706,7 +4706,7 @@ async function loadNotif(){
     document.getElementById("nfGrant").style.display = en ? "none" : "block";
     const list = (j.list || []).slice().reverse();
     NF_ALL = list;
-    document.getElementById("nfCount").textContent = list.length + "件";
+    document.getElementById("nfCount").textContent = list.length + T("件");
     renderNotif();
   }catch(e){}
 }
@@ -4741,8 +4741,8 @@ function renderNotif(){
       const body = n.big || n.text || "";
       const unread = (n.time||0) > readAt;
       return `<div style="padding:6px 0;border-bottom:1px solid #eee;${unread?"border-left:3px solid #1e88e5;padding-left:6px;background:#f5f9ff":""}">`+
-        `<div><b>${esc(n.title||"(タイトルなし)")}</b> `+
-        `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" ・常駐":""}</span></div>`+
+        `<div><b>${esc(n.title||T("(タイトルなし)"))}</b> `+
+        `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" "+T("常駐"):""}</span></div>`+
         (body ? `<div style="margin-top:2px;white-space:pre-wrap">${esc(body)}</div>` : "")+
         (n.sub ? `<div class="meta">${esc(n.sub)}</div>` : "")+
         ((n.actions||[]).length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">`+
@@ -4912,7 +4912,7 @@ async function loadQuake(){
     if(!qkAsc) rec.reverse();
     document.getElementById("qkSortBtn").textContent = qkAsc ? T("古い順") : T("新しい順");
     document.getElementById("qkRecent").innerHTML = rec.map(r=>{
-      const sh = r.maxi ? "震度"+esc(String(r.maxi)) : "";
+      const sh = r.maxi ? T("震度")+esc(String(r.maxi)) : "";
       const mg = (r.mag !== "" && r.mag != null) ? " M"+esc(String(r.mag)) : "";
       return `<div style="padding:4px 0;border-bottom:1px solid #eee">`+
         `<b>${esc(r.ttl||"")}</b> ${sh} ${esc(r.anm||"")}${mg}`+
@@ -4956,7 +4956,7 @@ async function drawQuakeMap(){
         "width:"+(10+Math.min(m,9)*3)+"px;height:"+(10+Math.min(m,9)*3)+"px;opacity:.85";
       const mk = L.marker([r.lat,r.lon],{icon:L.divIcon({html:c,iconSize:[30,30],iconAnchor:[15,15],className:""})})
         .addTo(qkMarkers)
-        .bindPopup(`<b>${esc(r.ttl||"")}</b><br>${r.maxi?"震度"+esc(String(r.maxi))+" ":""}M${esc(String(r.mag??"-"))}<br>${esc(fmtQakeTime(r.at))}`);
+        .bindPopup(`<b>${esc(r.ttl||"")}</b><br>${r.maxi?T("震度")+esc(String(r.maxi))+" ":""}M${esc(String(r.mag??"-"))}<br>${esc(fmtQakeTime(r.at))}`);
       bounds.push([r.lat,r.lon]);
     });
     if(bounds.length) qkMapObj.fitBounds(bounds,{padding:[20,20],maxZoom:8});
@@ -4970,7 +4970,7 @@ async function refreshBatt(){
     const v = j.voltage >= 0 ? j.voltage.toFixed(2)+"V" : "-";
     const t = j.temp >= 0 ? j.temp.toFixed(1)+"°C" : "-";
     document.getElementById("battInfo").textContent =
-      "バッテリー: " + (j.level >= 0 ? j.level + "%" : "-") +
+      T("バッテリー: ") + (j.level >= 0 ? j.level + "%" : "-") +
       " / " + (j.status || "-") + " / " + v + " / " + t + " / " + (j.health || "-");
   }catch(e){}
 }
@@ -4984,7 +4984,7 @@ async function refreshPowerBtn(){
   try{
     const j = await (await api("/api/power")).json();
     const b = document.getElementById("powerBtn");
-    b.textContent = j.saver ? "省電力: ON（タップで解除）" : "省電力: OFF（タップで有効化）";
+    b.textContent = j.saver ? T("省電力: ON（タップで解除）") : T("省電力: OFF（タップで有効化）");
     b.style.color = j.saver ? "#e65100" : "";
   }catch(e){}
 }
@@ -4997,7 +4997,7 @@ async function togglePower(){
 }
 function saveSettings(){
   localStorage.setItem(START_KEY, document.getElementById("setStartUrl").value.trim());
-  alert("保存しました");
+  alert(T("保存しました"));
 }
 
 /* ===== browser ===== */
@@ -5077,27 +5077,27 @@ async function pyCheck(){
   try{
     const j = await (await api("/api/py/check")).json();
     el.textContent = j.installed
-      ? (j.ok ? "Python: " + j.version + " (" + j.linux + ")" : "Python未導入 — 「Python3+pip導入」を押してください")
-      : "Alpine Linux が未インストールです（設定→Linux環境でインストール）";
-  }catch(e){ el.textContent = "確認失敗: " + e.message; }
+      ? (j.ok ? "Python: " + j.version + " (" + j.linux + ")" : T("Python未導入 — 「Python3+pip導入」を押してください"))
+      : T("Alpine Linux が未インストールです（設定→Linux環境でインストール）");
+  }catch(e){ el.textContent = T("確認失敗: ") + e.message; }
 }
 async function pySetup(pkg, mode, btn){
   btn.disabled = true;
-  pyOut((mode==="pip"?"pip ":"apk ") + "実行中... " + pkg + "（数分かかることがあります）");
+  pyOut((mode==="pip"?"pip ":"apk ") + T("実行中... ") + pkg + "（数分かかることがあります）");
   try{
     const r = await api("/api/py/setup", {method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify({pkg:pkg, mode:mode})});
     const j = await r.json();
-    pyOut((j.ok?"成功\n":"失敗(code="+j.code+")\n") + (j.out||""), !j.ok);
+    pyOut((j.ok?T("成功\n"):T("失敗(code=")+j.code+T(")\n")) + (j.out||""), !j.ok);
     pyCheck();
-  }catch(e){ pyOut("エラー: "+e.message, true); }
+  }catch(e){ pyOut(T("エラー: ")+e.message, true); }
   btn.disabled = false;
 }
 async function pyRun(){
   let name = document.getElementById("pyName").value.trim();
   if(!name.endsWith(".py")) name += ".py";
-  if(name.includes("..") || name.includes("/")){ alert("ファイル名のみ指定してください"); return; }
+  if(name.includes("..") || name.includes("/")){ alert(T("ファイル名のみ指定してください")); return; }
   const code = document.getElementById("pyCode").value;
   const dir = "python";
   // ディレクトリ作成（既存ならOK）
@@ -5105,17 +5105,17 @@ async function pyRun(){
   // 保存
   const sr = await api("/api/file?path="+encodeURIComponent(dir+"/"+name),
     {method:"POST", body:code});
-  if(!sr.ok){ alert("保存失敗"); return; }
+  if(!sr.ok){ alert(T("保存失敗")); return; }
   // 実行
   try{
     const r = await api("/api/py/run", {method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify({file: dir+"/"+name})});
     const j = await r.json();
-    if(j.ok){ pyOut(name+" を起動しました。ログ: "+j.log+"\nブラウザで http://"+location.hostname+":ポート/ を開いてください"); loadPyList(); }
-    else if(j.running){ alert(name+" はすでに実行中です"); }
-    else { pyOut("起動失敗: "+JSON.stringify(j), true); }
-  }catch(e){ pyOut("起動エラー: "+e.message, true); }
+    if(j.ok){ pyOut(name+T(" を起動しました。ログ: ")+j.log+T("\nブラウザで http://")+location.hostname+T(":ポート/ を開いてください")); loadPyList(); }
+    else if(j.running){ alert(name+T(" はすでに実行中です")); }
+    else { pyOut(T("起動失敗: ")+JSON.stringify(j), true); }
+  }catch(e){ pyOut(T("起動エラー: ")+e.message, true); }
 }
 async function loadPyList(){
   const tb = document.getElementById("pyList");
@@ -5137,13 +5137,13 @@ async function pyRunFile(path){
   if(j.error) alert(j.error);
 }
 async function pyStop(name){
-  if(!confirm(name+" を停止しますか？")) return;
+  if(!confirm(name+T(" を停止しますか？"))) return;
   await api("/api/py/stop", {method:"POST",
     headers:{"Content-Type":"application/json"}, body: JSON.stringify({name:name})});
   setTimeout(loadPyList, 800);
 }
 function pyOpenBrowser(){
-  const port = prompt("アプリが待ち受けているポート番号", "5000");
+  const port = prompt(T("アプリが待ち受けているポート番号"), "5000");
   if(!port) return;
   openBrowser("http://" + location.hostname + ":" + port + "/");
 }
@@ -5186,7 +5186,7 @@ async function loadScList(){
     SC = sc;
     tb.innerHTML = sc.map((s,i)=>
       `<tr><td>${esc(s.label)}</td>`+
-      `<td style="width:60px">${s.type==="py"?"Python":s.type==="quake"?"地震監視":"コマンド"}</td>`+
+      `<td style="width:60px">${s.type==="py"?"Python":s.type==="quake"?T("地震監視"):T("コマンド")}</td>`+
       `<td class="meta" style="font-family:monospace;font-size:11px">${esc(s.target)}</td>`+
       `<td style="width:30px"><a href="#" style="color:#e53935" onclick="delShortcut(${i});return false">×</a></td></tr>`
     ).join("") || `<tr><td class="meta">ショートカットはありません</td></tr>`;
@@ -5197,12 +5197,12 @@ async function addShortcut(){
   const label = document.getElementById("scLabel").value.trim();
   const type = document.getElementById("scType").value;
   const target = document.getElementById("scTarget").value.trim();
-  if(!label || (!target && type!=="quake")){ alert("名前と対象を入力してください"); return; }
+  if(!label || (!target && type!=="quake")){ alert(T("名前と対象を入力してください")); return; }
   const r = await api("/api/shortcut", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({label:label, type:type, target:target})});
   const j = await r.json();
   if(j.ok){ document.getElementById("scLabel").value=""; document.getElementById("scTarget").value=""; }
-  else alert(j.error || "追加失敗");
+  else alert(j.error || T("追加失敗"));
   loadScList();
 }
 async function delShortcut(i){
@@ -5262,7 +5262,7 @@ async function updateTbInfo(){
     const b = j.battery;
     if(b && b.level != null && b.level >= 0){
       el.textContent = "🔋" + b.level + "%" + (b.temp>0?` ${Math.round(b.temp)}°C`:"");
-      el.title = "バッテリー " + b.level + "%";
+      el.title = T("バッテリー ") + b.level + "%";
     }
   }catch(e){}
 }
@@ -5341,7 +5341,7 @@ async function pollInbox(){
     }
     list.forEach(m=>{
       inboxLast = Math.max(inboxLast, m.id||0);
-      toast("テキスト受信", (m.text||"").slice(0,80));
+      toast(T("テキスト受信"), (m.text||"").slice(0,80));
       if(document.getElementById("winInbox").style.display !== "none") loadInbox();
     });
   }catch(e){}
@@ -5367,7 +5367,7 @@ async function pollPush(){
       if(pushSeen.notif === 0){ pushSeen.notif = t; }
       else if(t > pushSeen.notif){
         pushSeen.notif = t;
-        toast("通知", (l.title||"") + " — " + (l.text||l.sub||"").slice(0,80));
+        toast(T("通知"), (l.title||"") + " — " + (l.text||l.sub||"").slice(0,80));
       }
     }
   }catch(e){}
@@ -5378,9 +5378,9 @@ async function pollPush(){
       if(!pushSeen.quake){ pushSeen.quake = h.at; }
       else if(h.at !== pushSeen.quake){
         pushSeen.quake = h.at;
-        toast("地震情報",
+        toast(T("地震情報"),
           (h.ttl||"") + " " + (h.anm||"") +
-          (h.maxi ? " 震度"+h.maxi : "") + (h.mag ? " M"+h.mag : ""));
+          (h.maxi ? " "+T("震度")+h.maxi : "") + (h.mag ? " M"+h.mag : ""));
       }
     }
   }catch(e){}
@@ -5716,8 +5716,8 @@ function buildBoardWidget(key="board"){
     `<canvas class="bd-cv" width="360" height="180" style="width:100%;height:110px;background:#fff;border-radius:6px;touch-action:none;cursor:crosshair"></canvas>`+
     `<div style="display:flex;gap:4px;margin-top:4px;justify-content:center">`+
     `<input class="bd-color" type="color" value="#111111" style="width:30px;height:22px;padding:0;border:none">`+
-    `<button class="ghost bd-clr" style="padding:1px 8px;font-size:10px">消去</button>`+
-    `<button class="ghost bd-save" style="padding:1px 8px;font-size:10px">💾 保存</button></div>`);
+    `<button class="ghost bd-clr" style="padding:1px 8px;font-size:10px">${T("消去")}</button>`+
+    `<button class="ghost bd-save" style="padding:1px 8px;font-size:10px">${T("💾 保存")}</button></div>`);
   const cv=w.querySelector(".bd-cv"), ctx=cv.getContext("2d");
   ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height);
   ctx.lineCap="round"; ctx.lineJoin="round"; ctx.lineWidth=3;
@@ -5751,9 +5751,9 @@ function weatherAlertCheck(cur, city){
   if(wGet(ALERT_DONE_KEY,"")===today) return;
   const code = cur.weather_code||0, t = cur.temperature_2m||0;
   let msg = "";
-  if([51,53,55,61,63,65,66,67,80,81,82,95,96,99].includes(code)) msg = "雨・雷の予報です。傘をご用意ください";
-  else if(t>=35) msg = "猛暑注意（"+Math.round(t)+"°C）";
-  else if(t<=0) msg = "氷点下の寒さ（"+Math.round(t)+"°C）";
+  if([51,53,55,61,63,65,66,67,80,81,82,95,96,99].includes(code)) msg = T("雨・雷の予報です。傘をご用意ください");
+  else if(t>=35) msg = T("猛暑注意（")+Math.round(t)+"°C）";
+  else if(t<=0) msg = T("氷点下の寒さ（")+Math.round(t)+"°C）";
   if(msg){ wSet(ALERT_DONE_KEY,today); try{ toast("🌤 "+T("天気アラート"), city+": "+msg); }catch(e){} }
 }
 
@@ -5796,7 +5796,7 @@ function muPrev(){ if(muList.length) muPlay((muIdx-1+muList.length)%muList.lengt
     a.addEventListener("ended",()=>{
       if(document.getElementById("muLoop").checked) muNext();
     });
-    a.addEventListener("error",()=>{ document.getElementById("muNow").textContent="再生できません（形式非対応の可能性）"; });
+    a.addEventListener("error",()=>{ document.getElementById("muNow").textContent=T("再生できません（形式非対応の可能性）"); });
   }
 })();
 
@@ -5826,20 +5826,20 @@ function qrWifiMake(){
 let qrStream=null;
 async function qrScanStart(){
   const v = document.getElementById("qrVideo"), out = document.getElementById("qrScanResult");
-  out.textContent = "カメラ起動中…";
+  out.textContent = T("カメラ起動中…");
   try{
     qrStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
     v.srcObject = qrStream; await v.play();
-    if(!("BarcodeDetector" in window)){ out.textContent="このブラウザはQR読み取り非対応です（Chrome推奨）"; return; }
+    if(!("BarcodeDetector" in window)){ out.textContent=T("このブラウザはQR読み取り非対応です（Chrome推奨）"); return; }
     const det = new BarcodeDetector({formats:["qr_code"]});
-    out.textContent = "QRコードをかざしてください…";
+    out.textContent = T("QRコードをかざしてください…");
     const loop = async ()=>{
       if(!qrStream) return;
       try{
         const codes = await det.detect(v);
         if(codes.length){
           const txt = codes[0].rawValue;
-          out.innerHTML = "検出: <b>"+esc(txt)+"</b> "+
+          out.innerHTML = T("検出: ") + "<b>"+esc(txt)+"</b> "+
             `<button class="ghost" style="padding:1px 8px;font-size:11px" onclick="copyText('${txt.replace(/'/g,"\\'")}')">コピー</button>`;
           qrScanStop(); return;
         }
@@ -5847,7 +5847,7 @@ async function qrScanStart(){
       setTimeout(loop, 400);
     };
     loop();
-  }catch(e){ out.textContent = "カメラを起動できません: "+e.message; }
+  }catch(e){ out.textContent = T("カメラを起動できません: ")+e.message; }
 }
 function qrScanStop(){
   if(qrStream){ qrStream.getTracks().forEach(t=>t.stop()); qrStream=null; }
@@ -5915,7 +5915,7 @@ async function dlLoad(){
   }catch(e){ box.innerHTML='<div class="meta" style="padding:10px">フォルダを開けません</div>'; }
 }
 async function dlDel(path){
-  if(!confirm("削除しますか？")) return;
+  if(!confirm(T("削除しますか？"))) return;
   await api("/api/delete?path="+encodeURIComponent(path),{method:"POST"});
   dlLoad();
 }
@@ -5978,12 +5978,12 @@ async function dbQuake(){
     const list = j.recent||[];
     if(!list.length){
       const last = j.last;
-      el.textContent = last && last.anm ? `${last.anm}（震度${last.maxi||"?"}）` : "最新情報なし";
+      el.textContent = last && last.anm ? `${last.anm}（${T("震度")}${last.maxi||"?"}）` : T("最新情報なし");
       return;
     }
     const q = list[list.length-1];
-    el.innerHTML = `${esc(q.anm||"?")}　M${esc(q.mag||"-")}　震度${esc(q.maxi||"-")}　${esc(q.at||"")}`;
-  }catch(e){ document.getElementById("dbQuake").textContent="取得失敗"; }
+    el.innerHTML = `${esc(q.anm||"?")}　M${esc(q.mag||"-")}　${T("震度")}${esc(q.maxi||"-")}　${esc(q.at||"")}`;
+  }catch(e){ document.getElementById("dbQuake").textContent=T("取得失敗"); }
 }
 function dbMemo(){
   const ta = document.getElementById("dbMemo");
@@ -6311,8 +6311,8 @@ function renderNotif(){
       const body = n.big || n.text || "";
       const unread = !isRead(n);
       return `<div style="padding:6px 0;border-bottom:1px solid #eee;${unread?"border-left:3px solid #1e88e5;padding-left:6px;background:#f5f9ff":""}">`+
-        `<div><b>${esc(n.title||"(タイトルなし)")}</b> `+
-        `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" ・常駐":""}</span>`+
+        `<div><b>${esc(n.title||T("(タイトルなし)"))}</b> `+
+        `<span class="meta">${esc(n.pkg||"")}${n.ongoing?" "+T("常駐"):""}</span>`+
         (unread?`<button class="mini" style="font-size:9px;margin-left:4px" onclick="notifReadOne(${JSON.stringify(n.key)})">${T("既読")}</button>`:"")+
         `</div>`+
         (body ? `<div style="margin-top:2px;white-space:pre-wrap">${esc(body)}</div>` : "")+
@@ -6341,7 +6341,7 @@ async function loadXfer(){
         const t = x.ts?new Date(x.ts).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
         const names = (x.from||[]).map(f=>f.split("/").pop()).join(", ");
         return `<tr><td style="padding:2px 4px;vertical-align:top">${t}</td>`+
-          `<td style="padding:2px 4px">${x.op==="copy"?"📄コピー":"✂移動"} ${esc(names)}${(x.from||[]).length>2?` 他${x.from.length-2}件`:""}<br>`+
+          `<td style="padding:2px 4px">${x.op==="copy"?T("📄コピー"):T("✂移動")} ${esc(names)}${(x.from||[]).length>2?` ${T("他")}${x.from.length-2}${T("件")}`:""}<br>`+
           `<span class="meta" style="font-size:10px">→ ${esc(x.to||"")}</span></td>`+
           `<td style="width:36px"><a href="#" onclick="xferReRun(${i});return false">↻</a></td></tr>`;
       }).join("") + `</table>`;

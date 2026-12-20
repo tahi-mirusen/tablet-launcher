@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SevTabOS User Manual</title>
+<style>
+  @page { size:A4; margin:18mm 16mm; }
+  * { box-sizing:border-box; }
+  body {
+    font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    color:#222; font-size:10.5pt; line-height:1.75; margin:0;
+  }
+  h1 { font-size:22pt; color:#0D47A1; border-bottom:3px solid #1E88E5; padding-bottom:8px; }
+  h2 { font-size:15pt; color:#1565C0; margin-top:26px; border-left:5px solid #1E88E5; padding-left:10px; page-break-after:avoid; }
+  h3 { font-size:12pt; color:#37474F; margin-top:18px; page-break-after:avoid; }
+  p { margin:6px 0; }
+  ul,ol { margin:6px 0 6px 22px; }
+  li { margin:3px 0; }
+  table { width:100%; border-collapse:collapse; margin:10px 0; font-size:9.5pt; }
+  th,td { border:1px solid #bbb; padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:#E3F2FD; }
+  code, .mono { font-family:Consolas,monospace; background:#f0f4f8; padding:1px 5px; border-radius:3px; font-size:9pt; }
+  .note { background:#FFF8E1; border:1px solid #F0C36D; border-radius:6px; padding:10px 14px; margin:12px 0; }
+  .warn { background:#FFEBEE; border:1px solid #E57373; border-radius:6px; padding:10px 14px; margin:12px 0; }
+  .ok { background:#E8F5E9; border:1px solid #81C784; border-radius:6px; padding:10px 14px; margin:12px 0; }
+  .cover { text-align:center; padding-top:120px; page-break-after:always; }
+  .cover img { width:90px; height:90px; border-radius:20px; }
+  .cover h1 { border:none; font-size:30pt; margin:20px 0 6px; }
+  .cover .sub { font-size:14pt; color:#546E7A; }
+  .cover .ver { margin-top:40px; font-size:11pt; color:#78909C; }
+  .toc { page-break-after:always; }
+  .toc ol { font-size:11pt; }
+  .pagebreak { page-break-before:always; }
+  .small { font-size:9pt; color:#546E7A; }
+  .kbd { border:1px solid #999; border-bottom-width:2px; border-radius:4px; padding:0 6px; font-size:9pt; background:#fff; }
+</style>
+</head>
+<body>
+
+<!-- ============ Cover ============ -->
+<div class="cover">
+  <img src="icon-192.png" alt="SevTabOS">
+  <h1>SevTabOS</h1>
+  <div class="sub">User Manual</div>
+  <div class="ver">Version 2.8 / For: Android 7.0+ (arm64) / root required</div>
+</div>
+
+<!-- ============ TOC ============ -->
+<div class="toc">
+  <h1 style="font-size:20pt">Contents</h1>
+  <ol>
+    <li>Introduction</li>
+    <li>Requirements</li>
+    <li>Installation &amp; Initial Setup</li>
+    <li>Basic Operations (Web UI)</li>
+    <li>Desktop &amp; Windows</li>
+    <li>Taskbar &amp; Start Menu</li>
+    <li>File Explorer</li>
+    <li>Task Manager</li>
+    <li>Apps, Screen Sharing &amp; VNC</li>
+    <li>Terminal, Linux &amp; Python</li>
+    <li>Minecraft Server Management</li>
+    <li>Earthquake Monitoring</li>
+    <li>Notifications &amp; INBOX</li>
+    <li>User Management &amp; Login (incl. Google)</li>
+    <li>Language, Time Zone &amp; Region</li>
+    <li>Data Collection</li>
+    <li>Settings Reference</li>
+    <li>Factory Reset</li>
+    <li>Troubleshooting</li>
+    <li>API Reference (overview)</li>
+    <li>Appendix: Shortcuts &amp; Glossary</li>
+    <li>License &amp; Credits</li>
+  </ol>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1. Introduction</h2>
+<p>SevTabOS is a launcher app that turns a rooted Android tablet into a <b>Windows-like desktop OS</b>.</p>
+<p>In addition to Android apps running on the tablet, the built-in HTTP server (port 8080) lets you operate the same desktop environment from a PC or smartphone browser.</p>
+<ul>
+  <li>Web UI with desktop, windows, taskbar and start menu</li>
+  <li>File management, task manager, app launching, screen sharing</li>
+  <li>Alpine Linux (proot) and Python runtime</li>
+  <li>Minecraft server management, earthquake monitoring, notification aggregation</li>
+  <li>Multiple users, permission management, Google sign-in</li>
+  <li>5 languages, all time zones, anonymous data collection</li>
+</ul>
+<div class="note">This manual covers SevTabOS v2.8 features. Upgrades from older versions (Tablet Launcher / Tablet Server) work as-is.</div>
+<h3>Highlights since v2.6</h3>
+<ul>
+  <li>Trash management UI (restore, delete permanently, empty, auto-delete after N days)</li>
+  <li>Batch rename (sequence/prefix/suffix) and batch move</li>
+  <li>Shared folder storage usage and quick access (pinning)</li>
+  <li>Image viewer editor (pen/marker/text/rectangle/arrow, rotate, undo, resize)</li>
+  <li>Full-text search inside file contents (Start menu "search contents")</li>
+  <li>Notification read/unread management, quick replies, period reports</li>
+  <li>Clipboard history (auto-recorded, re-copy from Web)</li>
+  <li>Task scheduler and multi-device status list</li>
+  <li>Offline send queue, auto-lock, PWA install banner</li>
+  <li>Extended widgets (size/opacity/second instance/hourly forecast), memo widget</li>
+  <li>Task manager: per-process CPU%, detailed info view</li>
+  <li>Web-based Alpine Linux install, password-protected ZIP extraction</li>
+  <li>PC installer/uninstaller (tools/ folder)</li>
+  <li>Copy/cut/paste in the file explorer, iOS-style file list on smartphones</li>
+  <li>No-code Widget Maker and custom widget editor</li>
+  <li>Music player, QR tools, To-do list with multi-device sync, dashboard mode</li>
+</ul>
+
+<!-- ============ 2 ============ -->
+<h2>2. Requirements</h2>
+<table>
+  <tr><th>Item</th><th>Description</th></tr>
+  <tr><td>OS</td><td>Android 7.0 or later (API 24+) / arm64</td></tr>
+  <tr><td>root</td><td><b>Required</b> (e.g. Magisk). su is used for power saving, Alpine management and some settings</td></tr>
+  <tr><td>Network</td><td>Wi-Fi recommended (same LAN as PC/smartphone)</td></tr>
+  <tr><td>Storage</td><td>Read/write permission under /sdcard (Android standard)</td></tr>
+  <tr><td>Recommended</td><td>2GB+ RAM, 8GB+ storage (more is better when using the Linux environment)</td></tr>
+</table>
+<div class="warn">Some features (power saving mode, Alpine, opening the notification settings screen, etc.) will not work on non-rooted devices.</div>
+
+<!-- ============ 3 ============ -->
+<h2>3. Installation &amp; Initial Setup</h2>
+<h3>3.1 Installation</h3>
+<ol>
+  <li>Download <code>sevtabos-x.x.x.apk</code> from GitHub Releases</li>
+  <li>Transfer it to the tablet and install from a file manager (allow "install from unknown sources")</li>
+  <li>Set it as the home app so it runs at all times (Settings → "Set as home app")</li>
+</ol>
+<h3>3.2 Initial setup (via the official site)</h3>
+<p>SevTabOS initial setup can only be performed <b>from the setup page on the official website</b>. If you access the device directly, no setup screen is shown — you will see guidance pointing to the official site instead.</p>
+<ol>
+  <li>Open the <a href="setup.html">setup page</a> on the official site</li>
+  <li>Enter the tablet's IP address and press "Start setup"</li>
+  <li>Follow the setup wizard on the device (<code>http://&lt;IP&gt;:8080/setup</code>)</li>
+  <li>The desktop appears automatically when finished</li>
+</ol>
+<div class="note">The first account you create becomes the <b>administrator (admin)</b>. Additional users can be created later in Settings.</div>
+<h3>3.3 Setup wizard</h3>
+<p>Setup is a 7-step full-screen wizard. Progress is shown by dots at the top, and each step has a "Back" button.</p>
+<table>
+  <tr><th>Step</th><th>Content</th></tr>
+  <tr><td>1. Welcome</td><td>Overview and feature introduction of SevTabOS</td></tr>
+  <tr><td>2. Language</td><td>Pick a language with large flag buttons (applies instantly. 日本語 / English / 中文 / 한국어 / Русский)</td></tr>
+  <tr><td>3. Create account</td><td>Enter a username, or choose "Create with Google account"</td></tr>
+  <tr><td>4. Password</td><td>Enter password and confirmation (skipped when using Google)</td></tr>
+  <tr><td>5. Time zone &amp; region</td><td>Select time zone (all IANA regions) and residence region (Japan / Outside Japan)</td></tr>
+  <tr><td>6. Display &amp; notifications</td><td>Theme (auto/light/dark), display mode (auto/PC/smartphone), earthquake alerts on/off, EEW alarm sound on/off. EEW sound is auto-disabled and locked when region is outside Japan</td></tr>
+  <tr><td>7. Data collection</td><td>Anonymous data collection on/off, interval, destination URL (blank = stored on the tablet only)</td></tr>
+</table>
+<div class="warn"><b>Choosing "Outside Japan" disables EEW (Earthquake Early Warning)</b>. EEW is a Japan-only service, so notifications and the alarm sound are automatically turned off for overseas use (you can change it back later in Settings).</div>
+<h3>3.4 Initial setup with a Google account</h3>
+<p>Choosing "Create with Google account" on the account step lets you create an admin account using your Google account name.</p>
+<ul>
+  <li><b>Via the website (recommended)</b>: a normal Google sign-in page via the official site button. No code entry needed</li>
+  <li><b>Device code flow</b>: enter the displayed code at <code>google.com/device</code> on another device to authorize</li>
+</ul>
+<div class="note">Using Google sign-in requires the device administrator to configure an OAuth client in Google Cloud and build it into the app. After account creation, regular users can link their own Google account via Settings → Account → "Link Google".</div>
+<h3>3.5 Blocking until setup completes</h3>
+<p>Until initial setup (<code>setup_done</code>) completes, the tablet's desktop, windows and app list are covered by a <b>full-screen block page</b>.</p>
+<ul>
+  <li>The block page shows the logo, description, setup URL and a "Start setup" button</li>
+  <li>The server keeps running, so the setup page remains accessible</li>
+  <li>When setup completion is detected, the <b>block is automatically lifted</b> and the desktop becomes usable</li>
+</ul>
+
+<!-- ============ 4 ============ -->
+<h2>4. Basic Operations (Web UI)</h2>
+<h3>4.1 Access</h3>
+<p>Open <code>http://&lt;tablet IP address&gt;:8080</code> in a browser. Example: <code>http://192.168.2.100:8080</code></p>
+<ul>
+  <li><b>PC</b>: width ≥ 720px → Windows 11-style desktop</li>
+  <li><b>Smartphone</b>: width &lt; 720px → iOS-style compact UI (can also be switched manually in Settings)</li>
+  <li><b>PWA</b>: "Add to Home Screen" in a smartphone browser makes it usable like an app</li>
+</ul>
+<h3>4.2 Login</h3>
+<ol>
+  <li>Enter username → "Next"</li>
+  <li>Enter password → "Sign in"</li>
+</ol>
+<p>The session is kept in a Cookie for 7 days. "← Different user" returns to the username step.</p>
+<h3>4.3 Sign in with Google</h3>
+<p>You can sign in with a Google account from "Sign in with Google" on the login screen (the user must be linked to a Google account beforehand → Chapter 14).</p>
+<ul>
+  <li><b>Via the website</b>: go through the official site to Google's sign-in page. Easiest — no code entry</li>
+  <li><b>Device code flow</b>: enter the displayed code at <code>google.com/device</code> on another device</li>
+</ul>
+<p class="small">You can switch the display language on the login and setup screens via the language links, even before logging in.</p>
+
+<!-- ============ 5 ============ -->
+<h2>5. Desktop &amp; Windows</h2>
+<h3>5.1 Desktop</h3>
+<ul>
+  <li>Default wallpaper: blue aurora gradient. Can be changed to an image wallpaper in Settings (applies to both Web UI and tablet)</li>
+  <li>Clock and date widget at bottom-right</li>
+  <li>Icons: Files / Shared Memo / Terminal / Linux / QR Code / Apps / Screen / VNC / Tasks / Browser / INBOX / Settings / Python / Console + custom shortcuts</li>
+</ul>
+<h3>5.2 Reordering icons</h3>
+<p>Press and hold an icon for <b>about 0.5 seconds</b>, then drag to reorder. The order is saved in the browser.</p>
+<h3>5.3 Right-click menus</h3>
+<table>
+  <tr><th>Location</th><th>Menu items</th></tr>
+  <tr><td>Desktop background</td><td>New folder / Upload files / Change wallpaper</td></tr>
+  <tr><td>Desktop icon</td><td>Open / Delete (shortcut) / Help</td></tr>
+  <tr><td>Window title bar</td><td>Maximize/restore / Close</td></tr>
+</table>
+<h3>5.4 Window operations</h3>
+<ul>
+  <li>Drag the title bar to move; double-click to maximize/restore</li>
+  <li>Buttons <span class="kbd">□</span> <span class="kbd">×</span> at top-right</li>
+</ul>
+
+<!-- ============ 6 ============ -->
+<h2>6. Taskbar &amp; Start Menu</h2>
+<h3>6.1 Taskbar</h3>
+<ul>
+  <li>Far left: <b>Start button</b> (Windows logo)</li>
+  <li>Center-left: pinned feature buttons (icons only)</li>
+  <li>Far right: upload / folder / clock</li>
+</ul>
+<h3>6.2 Start menu</h3>
+<ul>
+  <li>Search box to filter features</li>
+  <li><b>Recent items</b> (up to 6) and <b>all apps</b> list</li>
+  <li>Logged-in user and logout button at the bottom</li>
+</ul>
+<h3>6.3 Customization (Settings → Personalize → Taskbar)</h3>
+<ul>
+  <li><b>Pin/Unpin</b>: toggle button visibility (unpinned items can still be launched from the start menu)</li>
+  <li><b>Reorder</b>: change order with ↑↓ buttons</li>
+  <li><b>Show/Hide</b>: toggle each item with checkboxes</li>
+  <li><b>Custom buttons</b>: register a name + URL to add to the taskbar (opens in browser on click)</li>
+</ul>
+<div class="note">Taskbar settings are saved per browser (localStorage). PC and smartphone can have separate settings.</div>
+
+<!-- ============ 7 ============ -->
+<div class="pagebreak"></div>
+<h2>7. File Explorer</h2>
+<h3>7.1 Shared folders</h3>
+<p>Open shared folders with one click from the bar at the top of the file window.</p>
+<ul>
+  <li><b>👤 Username</b>: per-user folder <code>/sdcard/users/&lt;name&gt;</code> (auto-created)</li>
+  <li><b>★</b>: primary folder / <b>USB</b>: USB drive (auto-shared when inserted)</li>
+  <li>"＋ Add share" adds any folder; "×" removes it</li>
+</ul>
+<h3>7.2 List operations</h3>
+<ul>
+  <li><b>Sort</b>: click column headers (name/size/modified) to toggle ascending⇄descending. Folders always come first</li>
+  <li><b>Multi-select</b>: checkboxes → "ZIP selection" for batch download</li>
+  <li><b>Upload</b>: drag &amp; drop files, or use the "Upload" button</li>
+  <li><b>Copy path</b>: click the path bar to copy the full path</li>
+  <li><b>Copy/Cut/Paste</b>: toolbar buttons, right-click menu, or Ctrl+C/X/V. Cut items are moved on paste; name conflicts get automatic _1, _2 suffixes</li>
+</ul>
+<h3>7.3 Right-click menu (files/folders)</h3>
+<table>
+  <tr><th>Target</th><th>Items</th></tr>
+  <tr><td>Folder</td><td>Open / Download as ZIP / Add to shared folders</td></tr>
+  <tr><td>File</td><td>View / Edit / ▶Run with Python / Download</td></tr>
+  <tr><td>Common</td><td>Rename / Copy path / Delete</td></tr>
+</table>
+<h3>7.4 Other</h3>
+<ul>
+  <li>".." goes to the parent folder (hidden files toggle in Settings)</li>
+  <li>"＋ New folder" creates a folder</li>
+  <li>On smartphones (compact mode), a long-press (0.5s) opens the context menu and the list switches to an iOS Files-style view</li>
+</ul>
+
+<!-- ============ 8 ============ -->
+<h2>8. Task Manager</h2>
+<p>A UI similar to the Windows Task Manager "Performance" tab.</p>
+<h3>8.1 Performance tab</h3>
+<p>Select an item in the left sidebar to see a large value, a real-time graph and details.</p>
+<table>
+  <tr><th>Item</th><th>Shows</th></tr>
+  <tr><td>CPU</td><td>Usage, processor name, core count</td></tr>
+  <tr><td>Memory</td><td>Usage, total/available/used (GB/MB auto)</td></tr>
+  <tr><td>Temperature</td><td>Current, max, min (thermal sensor)</td></tr>
+  <tr><td>Network</td><td>Receive/send/total speed (KB/s)</td></tr>
+</table>
+<h3>8.2 Processes tab</h3>
+<ul>
+  <li>List of process name, PID, memory, priority (auto-refresh every 5s)</li>
+  <li>"Kill" button: force-stop in background + su kill</li>
+  <li>Right-click: kill process / copy PID</li>
+</ul>
+
+<!-- ============ 9 ============ -->
+<h2>9. Apps, Screen Sharing &amp; VNC</h2>
+<h3>9.1 App list</h3>
+<p>Lists all launchable apps installed on the tablet with their real icons. Right-click to copy the package name.</p>
+<h3>9.2 Screen sharing (remote)</h3>
+<ul>
+  <li>Streams the tablet screen into the Web UI (JPEG polling / WebSocket)</li>
+  <li>Remote input such as taps and swipes is supported</li>
+</ul>
+<h3>9.3 VNC</h3>
+<p>You can control the tablet screen from a VNC client (ScreenStreamServer bridges WebSocket↔TCP).</p>
+
+<!-- ============ 10 ============ -->
+<h2>10. Terminal, Linux &amp; Python</h2>
+<h3>10.1 Terminal</h3>
+<p>A terminal window that runs Android shell commands on the tablet.</p>
+<h3>10.2 Linux (Alpine / proot)</h3>
+<ul>
+  <li>Runs Alpine Linux via proot; first launch sets it up automatically</li>
+  <li>"Linux": X11 environment for GUI apps (Xvfb + x11vnc + noVNC)</li>
+  <li>"Console": Alpine shell console</li>
+</ul>
+<h3>10.3 Python</h3>
+<ul>
+  <li>Put .py files in <code>/sdcard/python/</code> to run them</li>
+  <li>"Python Web app": launch a Python script as a web app</li>
+  <li>Also runnable via "▶ Run" in the file list</li>
+</ul>
+
+<!-- ============ 11 ============ -->
+<h2>11. Minecraft Server Management</h2>
+<p>Control a Minecraft server inside Alpine from the Web UI (via <code>/root/mcctl.sh</code>).</p>
+<ul>
+  <li><b>Start / Stop / Restart</b> buttons</li>
+  <li><b>Command input</b>: send commands like <code>say hello</code>, <code>list</code>, <code>op name</code></li>
+  <li><b>Log view</b>: tail of the server log</li>
+  <li>Status display (running/stopped)</li>
+</ul>
+
+<!-- ============ 12 ============ -->
+<h2>12. Earthquake Monitoring</h2>
+<ul>
+  <li>Real-time reception via P2P earthquake WebSocket (falls back to JMA polling; a 10-minute health check also runs while connected)</li>
+  <li>Notifications for intensity 1+, EEW (Earthquake Early Warning) and tsunami warnings</li>
+  <li>EEW alarm on/off and region filter (Settings → Earthquake &amp; Notifications)</li>
+  <li>Reception history saved locally; quakes that occurred while the app was off are backfilled automatically</li>
+</ul>
+<div class="note"><b>If your residence region is "Outside Japan", all EEW features are completely disabled server-side</b>. Even if an EEW message arrives via P2P, no notification or alarm sounds, and the EEW buttons/region input in Settings are greyed out. The EEW test alarm will not sound either. If you use it in Japan, set the residence region back to "Japan" in the initial setup or Settings → Earthquake &amp; Notifications.</div>
+
+<!-- ============ 13 ============ -->
+<h2>13. Notifications &amp; INBOX</h2>
+<h3>13.1 Notifications</h3>
+<ul>
+  <li>Collects and lists notifications from all Android apps (requires "Notification access" permission)</li>
+  <li>Web Push toasts: notifications, earthquakes and received texts pop up at the top-right of the screen</li>
+</ul>
+<h3>13.2 INBOX</h3>
+<ul>
+  <li><b>QR send</b>: scan a QR code with your smartphone → enter text → it arrives in the tablet's INBOX</li>
+  <li>Auto-refresh every 5 seconds + toast notification</li>
+  <li>Right-click to copy text</li>
+</ul>
+<h3>13.3 Shared memo (clipboard)</h3>
+<p>A shared clipboard synced with the tablet. Handy for passing URLs and commands.</p>
+
+<!-- ============ 14 ============ -->
+<div class="pagebreak"></div>
+<h2>14. User Management &amp; Login</h2>
+<h3>14.1 User roles</h3>
+<table>
+  <tr><th>Role</th><th>Permissions</th></tr>
+  <tr><td>Administrator (admin)</td><td>All features + user management, settings changes, factory reset</td></tr>
+  <tr><td>User</td><td>Desktop use + change own password only</td></tr>
+</table>
+<h3>14.2 User management (Settings → Account)</h3>
+<ul>
+  <li>Add users (name, password, role)</li>
+  <li>Change passwords, delete users</li>
+  <li>Yourself and the last administrator cannot be deleted</li>
+</ul>
+<h3>14.3 Google linking</h3>
+<p>Linking a Google account to each user enables "Sign in with Google".</p>
+<ol>
+  <li>In Settings → Account, press "Link Google" for the target user</li>
+  <li>A code appears in the overlay → open <code>google.com/device</code> on another device, enter the code and sign in with Google</li>
+  <li>When linked, the email address is shown and you can "Unlink"</li>
+</ol>
+<div class="warn"><b>The first link requires the SevTabOS username + password for identity verification</b> (anti-impersonation). Users created with a Google account have a random password, so after linking either set a password in Settings or use Google sign-in via the website.</div>
+<h3>14.4 User folders</h3>
+<p><code>/sdcard/users/&lt;username&gt;</code> is auto-created for each user and can be opened as a dedicated folder from the file explorer.</p>
+<h3>14.5 Logout</h3>
+<p>The ⏻ button at the bottom of the start menu, or Settings → Account → "Logout".</p>
+
+<!-- ============ 15 ============ -->
+<div class="pagebreak"></div>
+<h2>15. Language, Time Zone &amp; Region</h2>
+<h3>15.1 Supported languages</h3>
+<p>The SevTabOS Web UI supports 5 languages.</p>
+<table>
+  <tr><th>Language</th><th>Code</th></tr>
+  <tr><td>日本語</td><td>ja (default)</td></tr>
+  <tr><td>English</td><td>en</td></tr>
+  <tr><td>中文（简体）</td><td>zh</td></tr>
+  <tr><td>한국어</td><td>ko</td></tr>
+  <tr><td>Русский</td><td>ru</td></tr>
+</table>
+<ul>
+  <li>Switch via Settings → General → "Language". <b>Applies only to that browser</b> (PC and smartphone can differ)</li>
+  <li>When unset, the browser's language is auto-detected</li>
+  <li>Language links also exist on the login and setup screens, so you can switch before logging in</li>
+  <li>Elements generated dynamically by JavaScript are auto-translated (MutationObserver)</li>
+</ul>
+<div class="note"><b>Data itself is not translated</b>: file names, usernames, API messages, notification bodies, etc. Server-side notification text (earthquake alerts, EEW, tsunami warnings, etc.) is synchronized to the selected language.</div>
+<h3>15.2 Time zone</h3>
+<ul>
+  <li>Settings → General → "Time zone" offers <b>all IANA time zones (~400 regions)</b>, grouped by region</li>
+  <li>"Device time zone (auto)" follows the device's clock setting</li>
+  <li>Applies to both the taskbar clock and the desktop clock widget; the date format also changes with the language</li>
+</ul>
+<h3>15.3 Residence region and EEW</h3>
+<ul>
+  <li>Last step of initial setup, or Settings → Earthquake &amp; Notifications → "Residence region": choose <b>Japan / Outside Japan</b></li>
+  <li><b>Outside Japan</b>: EEW completely disabled (see Chapter 12)</li>
+  <li><b>Japan</b>: EEW available (alarm sound on/off is a separate setting)</li>
+</ul>
+
+<!-- ============ 16 ============ -->
+<h2>16. Data Collection</h2>
+<p>In Settings → 📊 Data collection, you can anonymously record and store the tablet's operational data. <b>Off by default</b>.</p>
+<h3>16.1 Collected data (all anonymous)</h3>
+<table>
+  <tr><th>Type</th><th>Content</th></tr>
+  <tr><td>metric</td><td>Battery level/temp/charging, memory &amp; CPU usage, network traffic, SoC temperature, free storage, uptime, window count</td></tr>
+  <tr><td>accel</td><td>Accelerometer (large movements immediately, tiny changes throttled to 15s)</td></tr>
+  <tr><td>quake</td><td>Earthquake reports (time, intensity, magnitude, region name)</td></tr>
+  <tr><td>notif</td><td>Notification package name and persistent flag only (no title/body sent)</td></tr>
+  <tr><td>app</td><td>App launches (package name), browser launches (URL not sent)</td></tr>
+</table>
+<div class="ok"><b>No personal information is collected</b>: usernames, file names, paths, notification bodies, window titles, URLs and device names are never recorded.</div>
+<h3>16.2 Storage and sending</h3>
+<ol>
+  <li>On the tablet: recorded daily as JSONL in <code>filesDir/collector/d_YYYY-MM-DD.jsonl</code> (<b>auto-deleted after 30 days</b>)</li>
+  <li>When a destination URL is set, unsent data is POSTed as diffs (the sent offset is persisted — no duplicates or gaps)</li>
+  <li>Blank URL = stored on the tablet only</li>
+</ol>
+<h3>16.3 Saving to a PC</h3>
+<table>
+  <tr><th>Method</th><th>Steps</th></tr>
+  <tr><td><b>📥 Save ZIP to PC</b> (recommended)</td><td>One button press saves all data as a ZIP into the browser's download folder. No URL or script needed</td></tr>
+  <tr><td>Auto-download every 10 min</td><td>When checked, a ZIP is auto-downloaded every 10 minutes while the settings page is open (the browser asks permission for multiple downloads once)</td></tr>
+  <tr><td>Set this PC as destination</td><td>The current PC's IP is auto-detected into the URL field. If <code>tools/collector_receiver.py</code> is running on the PC, data is sent automatically (port 8790; received data saved daily under <code>tools/collected-data/</code>)</td></tr>
+</table>
+<h3>16.4 Other operations</h3>
+<ul>
+  <li><b>Interval</b>: 15–3600 seconds (default shown in Settings)</li>
+  <li><b>Record now</b>: immediately records a metrics snapshot</li>
+  <li><b>Send now</b>: uploads unsent data immediately</li>
+  <li><b>Delete all</b>: removes all collected data on the tablet</li>
+  <li>The settings screen shows the file list, sizes, last send time, errors and per-file download</li>
+</ul>
+
+<!-- ============ 17 ============ -->
+<h2>17. Settings Reference</h2>
+<p>The settings screen uses a Windows 11-style two-pane layout (left: categories / right: content). The last opened page is remembered.</p>
+<table>
+  <tr><th>Page</th><th>Items</th></tr>
+  <tr><td>🖥 General</td><td>Browser start URL / Theme (auto, light, dark) / Display mode (auto, PC, smartphone) / Language (5 languages) / Time zone (all IANA)</td></tr>
+  <tr><td>⚡ System</td><td>Power &amp; battery saving / Battery alert threshold / Scheduled power (auto-reboot, power-saving hours) / USB auto backup</td></tr>
+  <tr><td>📊 Data collection</td><td>Collection on/off / interval / destination URL / record &amp; send now / save ZIP to PC &amp; auto-download / delete all (Ch.16)</td></tr>
+  <tr><td>🌊 Earthquake &amp; Notifications</td><td>Residence region (Japan/outside) / earthquake alerts on/off / EEW alarm / region filter / notification access</td></tr>
+  <tr><td>🎨 Personalize</td><td>Wallpaper (image, remove) / Taskbar (pins, order, custom buttons) / Custom widgets (no-code maker &amp; code editor)</td></tr>
+  <tr><td>👤 Account</td><td>User list, add, delete / password change / Google link / logout</td></tr>
+  <tr><td>🧩 Other</td><td>Desktop shortcuts / transfer history / settings backup generations / factory reset</td></tr>
+</table>
+
+<!-- ============ 18 ============ -->
+<h2>18. Factory Reset</h2>
+<p>Settings → Other → "Factory reset" button (double confirmation).</p>
+<table>
+  <tr><th>Removed</th><th>Kept</th></tr>
+  <tr><td>All settings: users, passwords, shared folders, wallpaper, shortcuts, taskbar customization, etc.</td><td><b>Personal files under /sdcard</b> (photos, documents, downloads, etc.) and USB drive contents</td></tr>
+</table>
+<p>After running, all sessions are invalidated and the user count returns to zero. To use it again, redo the initial setup from the official site's setup page.</p>
+<div class="warn">This operation cannot be undone. Back up any needed data beforehand.</div>
+
+<!-- ============ 19 ============ -->
+<h2>19. Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Solution</th></tr>
+  <tr><td>Cannot connect to the Web UI</td><td>Check same Wi-Fi / correct IP in <code>http://&lt;IP&gt;:8080</code> / server running on the tablet (SevTabOS icon in the notification area)</td></tr>
+  <tr><td>Cannot log in</td><td>Check username/password / watch CapsLock and full-width input / ask an admin to reset if forgotten</td></tr>
+  <tr><td>Notifications not showing</td><td>Allow "Notification access" in Settings → Notifications</td></tr>
+  <tr><td>No earthquake info</td><td>Enable it in Settings → Earthquake &amp; Notifications / check the region filter / the quake window shows WebSocket and JMA polling status for diagnosis</td></tr>
+  <tr><td>Files not visible</td><td>Check the folder is added to shared folders / "Show hidden files" setting</td></tr>
+  <tr><td>Alpine/Linux won't start</td><td>Check root (su) is available / wait for first-time setup to finish</td></tr>
+  <tr><td>Screen dim / power saving</td><td>Check power saving mode and scheduled power in Settings → System</td></tr>
+  <tr><td>Icons broken / blank</td><td>Clear browser cache and reload / reboot the tablet</td></tr>
+  <tr><td>Everyone forgot passwords</td><td>If you're not admin, ask an admin to reset. If everyone forgot, factory reset (personal files remain)</td></tr>
+  <tr><td>Setup screen doesn't appear (stuck on block page)</td><td>Initial setup is incomplete. Finish the wizard via "Start setup" on the block page through the official site. Same procedure after a factory reset</td></tr>
+  <tr><td>Google sign-in: "access blocked"</td><td>Your Google account may not be registered as a test user on the OAuth consent screen. Check with the admin</td></tr>
+  <tr><td>Still asked for username/password after linking Google</td><td>That user isn't linked to the Google account. Link it via Settings → Account → "Link Google"</td></tr>
+  <tr><td>Site buttons unresponsive / stale display</td><td>GitHub Pages propagation delay (a few minutes) or browser cache. Force reload with <b>Ctrl+F5</b></td></tr>
+  <tr><td>EEW doesn't sound / settings greyed out</td><td>Residence region is "Outside Japan". Change it to "Japan" in Settings → Earthquake &amp; Notifications → Residence region</td></tr>
+  <tr><td>Collected data not saved</td><td>Check "Collection" is ON in Settings → Data collection. "Record now" verifies it works</td></tr>
+  <tr><td>Some text stays Japanese after switching language</td><td>Force reload with Ctrl+F5. Data itself (file names, usernames, API messages) is not translated</td></tr>
+</table>
+
+<!-- ============ 20 ============ -->
+<h2>20. API Reference (overview)</h2>
+<p>The server exposes an HTTP API at <code>http://&lt;tablet IP&gt;:8080</code>. Authentication is via session Cookie or Basic auth.</p>
+<table>
+  <tr><th>Category</th><th>Main endpoints</th></tr>
+  <tr><td>Auth</td><td><code>/api/auth</code> <code>/api/login</code> <code>/api/logout</code> <code>/api/setup</code> <code>/api/users</code> <code>/api/reset</code> <code>/api/lang</code> <code>/api/auth/google/*</code> (device flow + site-based web flow)</td></tr>
+  <tr><td>Files</td><td><code>/api/files</code> <code>/api/file</code> <code>/api/upload</code> <code>/api/delete</code> <code>/api/rename</code> <code>/api/zip</code> <code>/api/zipmulti</code> <code>/api/folders</code></td></tr>
+  <tr><td>System</td><td><code>/api/system</code> <code>/api/stats</code> <code>/api/procs</code> <code>/api/kill</code> <code>/api/power</code> <code>/api/battery</code> <code>/api/schedule</code></td></tr>
+  <tr><td>Apps/Screen</td><td><code>/api/apps</code> <code>/api/launch</code> <code>/api/screen</code> <code>/api/input</code> <code>/api/windows</code></td></tr>
+  <tr><td>Execution</td><td><code>/api/exec</code> (Alpine) <code>/api/py/*</code> <code>/api/su</code></td></tr>
+  <tr><td>Other</td><td><code>/api/clipboard</code> <code>/api/shortcut</code> <code>/api/quake*</code> <code>/api/notif*</code> <code>/api/inbox</code> <code>/api/wallpaper</code> <code>/api/backup</code> <code>/api/about</code> <code>/api/collector*</code> (collection settings/record/send/export)</td></tr>
+</table>
+<p class="small">See <code>docs/SEVTABOS.md</code> in the repository for the detailed specification.</p>
+
+<!-- ============ 21 ============ -->
+<h2>21. Appendix</h2>
+<h3>21.1 Common operations</h3>
+<table>
+  <tr><th>Action</th><th>How</th></tr>
+  <tr><td>Open a window</td><td>Desktop icon / start menu / taskbar</td></tr>
+  <tr><td>Move a window</td><td>Drag the title bar</td></tr>
+  <tr><td>Maximize a window</td><td>Double-click title bar / □ button</td></tr>
+  <tr><td>Reorder (icons)</td><td>Long-press → drag</td></tr>
+  <tr><td>Upload files</td><td>Drag &amp; drop / upload button</td></tr>
+  <tr><td>Copy a path</td><td>Click the path bar</td></tr>
+  <tr><td>Close the start menu</td><td>Click outside / Esc</td></tr>
+</table>
+<h3>21.2 Glossary</h3>
+<table>
+  <tr><th>Term</th><th>Meaning</th></tr>
+  <tr><td>proot</td><td>User-space emulator that runs Linux on Android</td></tr>
+  <tr><td>su</td><td>Mechanism to run commands with root privileges (Magisk etc.)</td></tr>
+  <tr><td>EEW</td><td>Earthquake Early Warning</td></tr>
+  <tr><td>PWA</td><td>Progressive Web App — technology that makes a browser behave like an app</td></tr>
+  <tr><td>NanoHTTPD</td><td>Lightweight HTTP server library for Android</td></tr>
+</table>
+
+<!-- ============ 22 ============ -->
+<h2>22. License &amp; Credits</h2>
+<h3>22.1 License</h3>
+<p>SevTabOS is released under the <b>MIT License</b>. Commercial use, modification and redistribution are allowed; retaining the copyright notice is the only condition.</p>
+<p>Full text: <code>LICENSE</code> file (repository root)</p>
+<h3>22.2 Open-source libraries</h3>
+<p>SevTabOS uses the following open-source libraries. Their copyrights belong to their respective owners.</p>
+<table>
+  <tr><th>Library</th><th>License</th><th>Use</th></tr>
+  <tr><td>NanoHTTPD</td><td>Apache License 2.0</td><td>HTTP server (API &amp; Web UI delivery)</td></tr>
+  <tr><td>ZXing Core</td><td>Apache License 2.0</td><td>QR code generation</td></tr>
+  <tr><td>OkHttp</td><td>Apache License 2.0</td><td>WebSocket client (earthquake P2P data)</td></tr>
+  <tr><td>AndroidX (Core KTX / AppCompat)</td><td>Apache License 2.0</td><td>Android support libraries</td></tr>
+</table>
+<p class="small">Trademarks and copyrights of Android OS, Kotlin, Gradle etc. belong to their respective owners.</p>
+
+<div class="note" style="margin-top:30px">
+  <b>SevTabOS User Manual</b> — Version 2.8<br>
+  <span class="small">© 2026 tahi-mirusen — MIT License — https://github.com/tahi-mirusen/tablet-launcher</span>
+</div>
+
+</body>
+</html>
