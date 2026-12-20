@@ -1238,8 +1238,11 @@
         <div class="meta" id="totpState" style="margin-bottom:6px">確認中...</div>
         <div id="totpSetup" style="display:none">
           <div class="meta" style="margin-bottom:4px">認証アプリ（Google Authenticator等）でQRコードを読み取るか、シークレットを手入力してください</div>
-          <img id="totpQr" style="width:180px;height:180px;border:1px solid #ccc;border-radius:6px;display:block;margin-bottom:6px" alt="">
-          <div class="meta" style="word-break:break-all;font-family:monospace" id="totpSecret"></div>
+          <button class="ghost" id="totpGenBtn" onclick="totpSetup()" style="margin-bottom:6px">🔑 シークレットを生成</button>
+          <div id="totpCreds" style="display:none">
+            <img id="totpQr" style="width:180px;height:180px;border:1px solid #ccc;border-radius:6px;display:block;margin-bottom:6px" alt="">
+            <div class="meta" style="word-break:break-all;font-family:monospace" id="totpSecret"></div>
+          </div>
           <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
             <input id="totpCode" type="text" inputmode="numeric" maxlength="6" placeholder="6桁コード" style="width:110px;padding:4px;letter-spacing:4px">
             <button class="act" onclick="totpEnable()">有効化</button>
@@ -7027,6 +7030,7 @@ async function loadTotp(){
       : T("状態: 無効");
     document.getElementById("totpSetup").style.display = j.enabled ? "none" : "block";
     document.getElementById("totpOff").style.display = j.enabled ? "block" : "none";
+    document.getElementById("totpCreds").style.display = j.secret ? "block" : "none";
     if(!j.enabled && j.secret){
       document.getElementById("totpSecret").textContent = j.secret;
       document.getElementById("totpQr").src = "/api/qrcode.png?what=custom&data="+encodeURIComponent(j.uri||"");
@@ -7037,8 +7041,10 @@ async function totpSetup(){
   const r = await api("/api/totp",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"action":"setup"}'});
   const j = await r.json().catch(()=>({}));
   if(!r.ok){ alert(j.error||T("失敗しました")); return; }
+  document.getElementById("totpCreds").style.display = "block";
   document.getElementById("totpSecret").textContent = j.secret;
   document.getElementById("totpQr").src = "/api/qrcode.png?what=custom&data="+encodeURIComponent(j.uri||"");
+  document.getElementById("totpCode").focus();
 }
 async function totpEnable(){
   const code = document.getElementById("totpCode").value.trim();

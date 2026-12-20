@@ -2731,18 +2731,19 @@ async function send(){
 
     // ---------- TOTP 2FA ----------
 
-    @Volatile private var totpPendingSecret = ""
+    private fun pendingTotp() = Prefs.totpPending(ctx)
 
     private fun apiTotp(session: IHTTPSession): Response {
         if (!isAdmin(session)) return jsonError(Status.FORBIDDEN, "admin only")
         if (session.method == Method.GET) {
+            val pend = pendingTotp()
             return json(JSONObject()
                 .put("enabled", Prefs.totpEnabled(ctx))
-                .put("pending", totpPendingSecret.isNotEmpty())
-                .put("secret", if (totpPendingSecret.isNotEmpty()) totpPendingSecret
+                .put("pending", pend.isNotEmpty())
+                .put("secret", if (pend.isNotEmpty()) pend
                     else Prefs.totpSecret(ctx).ifEmpty { JSONObject.NULL })
-                .put("uri", if (totpPendingSecret.isNotEmpty())
-                    Totp.provisioningUri(totpPendingSecret, Prefs.authUser(ctx))
+                .put("uri", if (pend.isNotEmpty())
+                    Totp.provisioningUri(pend, Prefs.authUser(ctx))
                     else JSONObject.NULL))
         }
         val body = String(readBody(session), utf8)
@@ -2752,20 +2753,21 @@ async function send(){
                 if (Prefs.totpEnabled(ctx)) {
                     return jsonError(Status.CONFLICT, "already enabled")
                 }
-                totpPendingSecret = Totp.newSecret()
+                val sec = Totp.newSecret()
+                Prefs.setTotpPending(ctx, sec)
                 return json(JSONObject().put("ok", true)
-                    .put("secret", totpPendingSecret)
-                    .put("uri", Totp.provisioningUri(totpPendingSecret, Prefs.authUser(ctx))))
+                    .put("secret", sec)
+                    .put("uri", Totp.provisioningUri(sec, Prefs.authUser(ctx))))
             }
             "enable" -> {
-                val sec = totpPendingSecret.ifEmpty { Prefs.totpSecret(ctx) }
+                val sec = pendingTotp().ifEmpty { Prefs.totpSecret(ctx) }
                 if (sec.isEmpty()) return jsonError(Status.BAD_REQUEST, "run setup first")
                 if (!Totp.verify(sec, j.optString("code"))) {
                     return jsonError(Status.BAD_REQUEST, "invalid code")
                 }
                 Prefs.setTotpSecret(ctx, sec)
                 Prefs.setTotpEnabled(ctx, true)
-                totpPendingSecret = ""
+                Prefs.setTotpPending(ctx, "")
                 return json(JSONObject().put("ok", true).put("enabled", true))
             }
             "disable" -> {
@@ -2774,7 +2776,7 @@ async function send(){
                 }
                 Prefs.setTotpEnabled(ctx, false)
                 Prefs.setTotpSecret(ctx, "")
-                totpPendingSecret = ""
+                Prefs.setTotpPending(ctx, "")
                 return json(JSONObject().put("ok", true).put("enabled", false))
             }
         }

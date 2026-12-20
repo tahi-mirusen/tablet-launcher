@@ -46,6 +46,7 @@ object Prefs {
     private const val KEY_SCHED_JOBS = "sched_jobs_json"
     private const val KEY_TOTP_SECRET = "totp_secret"
     private const val KEY_TOTP_ENABLED = "totp_enabled"
+    private const val KEY_TOTP_PENDING = "totp_pending"
     private const val KEY_QUAKE_ALERT_LVL = "quake_alert_lvl"
     private const val KEY_QUAKE_AUTO_BACKUP = "quake_auto_backup"
 
@@ -406,6 +407,11 @@ object Prefs {
     fun totpEnabled(c: Context) = sp(c).getBoolean(KEY_TOTP_ENABLED, false)
     fun setTotpEnabled(c: Context, v: Boolean) {
         sp(c).edit().putBoolean(KEY_TOTP_ENABLED, v).apply()
+    }
+    // セットアップ済み・未有効化のシークレット（再起動してもQR再表示できるよう永続化）
+    fun totpPending(c: Context) = sp(c).getString(KEY_TOTP_PENDING, "") ?: ""
+    fun setTotpPending(c: Context, v: String) {
+        sp(c).edit().putString(KEY_TOTP_PENDING, v.take(64)).apply()
     }
 
     // 地震アラート閾値（震度。0=無効）と自動バックアップ
