@@ -1144,7 +1144,8 @@
           <div class="meta" style="font-weight:600;color:#37474f">🧩 カスタムウィジェット（開発者向け）</div>
           <div class="meta" style="margin-top:2px">HTML/JSスニペットをデスクトップに配置できます。変数 <code>w</code>（要素）, <code>api()</code>, <code>T()</code>, <code>wGet/wSet</code> が使えます</div>
           <div id="cwList" style="margin-top:6px"></div>
-          <button class="ghost" style="margin-top:4px" onclick="addCustomWidget()">＋ カスタムウィジェットを追加</button>
+          <button class="ghost" style="margin-top:4px" onclick="openWidgetMaker(null)">🧩 メーカーで作成（ノーコード）</button>
+          <button class="ghost" style="margin-top:4px" onclick="addCustomWidget()">＋ コードで作成（上級者）</button>
         </div>
         <label class="meta" style="display:block;margin-top:4px"><input type="checkbox" id="wAlertChk" onchange="wSet('tbl_w_alert',this.checked?'1':'0')"> 天気アラート通知（雨・猛暑など）</label>
         <div class="meta" style="margin-top:8px;font-weight:600">表示設定</div>
@@ -1665,6 +1666,34 @@
     <div style="margin-top:12px;border-top:1px solid #eee;padding-top:8px">
       <div class="meta" style="margin-bottom:4px">登録済み</div>
       <div id="cwOverlayList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ウィジェットメーカー（ノーコード） -->
+<div id="wmOverlay" class="overlay" onclick="if(event.target===this)closeWidgetMaker()">
+  <div class="box" style="width:880px;max-width:96vw">
+    <div class="ttl">🧩 ウィジェットメーカー</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <div style="flex:1;min-width:320px">
+        <label class="meta" style="display:block;margin-bottom:2px">ウィジェット名</label>
+        <input id="wmTitle" type="text" style="width:100%;margin-bottom:8px;padding:6px">
+        <div class="meta" style="margin-bottom:4px">パーツ（クリックで選択）</div>
+        <div id="wmParts"></div>
+        <div class="meta" style="margin:8px 0 4px">パーツを追加:</div>
+        <div id="wmPalette" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px"></div>
+        <div id="wmProps" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="act" onclick="wmSave()">💾 保存</button>
+          <button class="ghost" onclick="wmPreview()">👁 プレビュー更新</button>
+          <button class="ghost" id="wmDelBtn" onclick="wmDelete()" style="display:none">🗑 削除</button>
+          <button class="ghost" onclick="closeWidgetMaker()">閉じる</button>
+        </div>
+      </div>
+      <div style="flex:1;min-width:240px">
+        <div class="meta" style="margin-bottom:4px">プレビュー</div>
+        <div id="wmPreview" style="border:1px solid #ddd;border-radius:8px;min-height:200px;padding:10px;background:#fafafa"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -6508,6 +6537,195 @@ loadSettings = function(){
   loadXfer();
   loadSetHist();
 };
+/* ---------- 9b. widget maker (no-code builder) ---------- */
+const WM_TYPES = {
+  text:{label:"📝 テキスト", fields:[
+    {k:"text",label:"文字",d:"Hello"},
+    {k:"size",label:"サイズ(px)",d:16,t:"num"},
+    {k:"bold",label:"太字",d:false,t:"chk"},
+    {k:"color",label:"色",d:"#263238",t:"color"},
+    {k:"align",label:"揃え",d:"left",t:"sel",opts:[["left","左"],["center","中央"],["right","右"]]}]},
+  clock:{label:"🕐 時計", fields:[
+    {k:"fmt",label:"形式",d:"time",t:"sel",opts:[["time","時刻"],["datetime","日時"],["date","日付"]]},
+    {k:"size",label:"サイズ(px)",d:26,t:"num"},
+    {k:"color",label:"色",d:"#263238",t:"color"}]},
+  battery:{label:"🔋 バッテリー", fields:[]},
+  system:{label:"📊 システム", fields:[
+    {k:"cpu",label:"CPU",d:true,t:"chk"},
+    {k:"mem",label:"メモリ",d:true,t:"chk"},
+    {k:"temp",label:"温度",d:true,t:"chk"},
+    {k:"net",label:"通信量",d:true,t:"chk"}]},
+  weather:{label:"🌤 天気", fields:[
+    {k:"city",label:"都市",d:"Tokyo"}]},
+  bar:{label:"▬ プログレスバー", fields:[
+    {k:"label",label:"ラベル",d:"進捗"},
+    {k:"value",label:"値(0-100)",d:50,t:"num"}]},
+  button:{label:"🔘 ボタン", fields:[
+    {k:"label",label:"ラベル",d:"開く"},
+    {k:"action",label:"動作",d:"url",t:"sel",opts:[["url","URLを開く"],["api","APIを呼ぶ(GET)"]]},
+    {k:"target",label:"URL / APIパス",d:"https://example.com"}]},
+  image:{label:"🖼 画像", fields:[
+    {k:"src",label:"URL / ファイルパス",d:""}]},
+  todo:{label:"✅ ToDo件数", fields:[]},
+  divider:{label:"─ 区切り線", fields:[]}
+};
+let wmParts = [], wmSel = -1, wmId = null;
+function openWidgetMaker(id){
+  wmId = id || null;
+  const c = id ? customWidgets().find(x=>x.id===id) : null;
+  wmParts = (c && c.maker && Array.isArray(c.parts)) ? JSON.parse(JSON.stringify(c.parts)) : [];
+  wmSel = -1;
+  document.getElementById("wmTitle").value = c ? c.title : "";
+  document.getElementById("wmDelBtn").style.display = c ? "" : "none";
+  wmRenderParts(); wmRenderPalette(); wmRenderProps();
+  document.getElementById("wmOverlay").classList.add("open");
+  wmPreview();
+}
+function closeWidgetMaker(){ document.getElementById("wmOverlay").classList.remove("open"); }
+function wmRenderPalette(){
+  document.getElementById("wmPalette").innerHTML = Object.keys(WM_TYPES).map(t=>{
+    const d = WM_TYPES[t];
+    return `<button class="ghost" style="padding:6px 4px;font-size:11px" onclick="wmAddPart('${t}')">${d.label}</button>`;
+  }).join("");
+}
+function wmAddPart(t){
+  const cfg = {};
+  (WM_TYPES[t].fields||[]).forEach(f=>cfg[f.k]=f.d);
+  wmParts.push({type:t, cfg});
+  wmSel = wmParts.length-1;
+  wmRenderParts(); wmRenderProps(); wmPreview();
+}
+function wmDelPart(i){ wmParts.splice(i,1); if(wmSel>=wmParts.length) wmSel=wmParts.length-1; wmRenderParts(); wmRenderProps(); wmPreview(); }
+function wmMovePart(i,d){
+  const j=i+d; if(j<0||j>=wmParts.length) return;
+  [wmParts[i],wmParts[j]]=[wmParts[j],wmParts[i]];
+  wmSel=j; wmRenderParts(); wmRenderProps(); wmPreview();
+}
+function wmRenderParts(){
+  const el = document.getElementById("wmParts");
+  if(!wmParts.length){ el.innerHTML = `<div class="meta">パーツがありません。下から追加してください</div>`; return; }
+  el.innerHTML = wmParts.map((p,i)=>{
+    const sel = i===wmSel;
+    return `<div onclick="wmSel=${i};wmRenderParts();wmRenderProps()" style="display:flex;gap:4px;align-items:center;padding:4px 6px;margin:2px 0;border-radius:6px;cursor:pointer;font-size:12px;${sel?"background:var(--accSoft);border:1px solid var(--acc)":"border:1px solid #eee"}">`+
+      `<span style="flex:1">${WM_TYPES[p.type].label}</span>`+
+      `<button class="mini" onclick="event.stopPropagation();wmMovePart(${i},-1)">↑</button>`+
+      `<button class="mini" onclick="event.stopPropagation();wmMovePart(${i},1)">↓</button>`+
+      `<button class="mini danger" onclick="event.stopPropagation();wmDelPart(${i})">×</button></div>`;
+  }).join("");
+}
+function wmRenderProps(){
+  const el = document.getElementById("wmProps");
+  const p = wmParts[wmSel];
+  if(!p){ el.innerHTML=""; return; }
+  const fields = WM_TYPES[p.type].fields||[];
+  if(!fields.length){ el.innerHTML = `<div class="meta">このパーツに設定項目はありません</div>`; return; }
+  el.innerHTML = fields.map(f=>{
+    const v = p.cfg[f.k];
+    let inp;
+    if(f.t==="chk") inp = `<input type="checkbox" ${v?"checked":""} onchange="wmSetCfg('${f.k}',this.checked)">`;
+    else if(f.t==="num") inp = `<input type="number" value="${v}" style="width:90px;padding:4px" oninput="wmSetCfg('${f.k}',parseFloat(this.value)||0)">`;
+    else if(f.t==="color") inp = `<input type="color" value="${v}" style="width:42px;height:26px;padding:0;border:none" oninput="wmSetCfg('${f.k}',this.value)">`;
+    else if(f.t==="sel") inp = `<select style="padding:4px" onchange="wmSetCfg('${f.k}',this.value)">`+
+      f.opts.map(o=>`<option value="${o[0]}" ${o[0]===v?"selected":""}>${o[1]}</option>`).join("")+`</select>`;
+    else inp = `<input type="text" value="${esc(v)}" style="width:100%;padding:4px" oninput="wmSetCfg('${f.k}',this.value)">`;
+    return `<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span class="meta" style="width:110px;flex:none">${f.label}</span>${inp}</div>`;
+  }).join("");
+}
+function wmSetCfg(k,v){
+  const p = wmParts[wmSel]; if(!p) return;
+  p.cfg[k]=v; wmPreview();
+}
+function wmClockExpr(fmt){
+  if(fmt==="date") return `d.toLocaleDateString("ja-JP",{weekday:"long",month:"long",day:"numeric"})`;
+  if(fmt==="datetime") return `d.toLocaleDateString("ja-JP",{month:"numeric",day:"numeric"})+" "+d.toLocaleTimeString("ja-JP",{hour12:false})`;
+  return `d.toLocaleTimeString("ja-JP",{hour12:false})`;
+}
+function wmBuild(){
+  let html="", js="";
+  wmParts.forEach((p,i)=>{
+    const id="wmp"+i, c=p.cfg||{};
+    const escH = s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    switch(p.type){
+      case "text":
+        html+=`<div id="${id}" style="font-size:${c.size||16}px;${c.bold?"font-weight:700;":""}color:${c.color||"#263238"};text-align:${c.align||"left"};line-height:1.3">${escH(c.text)}</div>`;
+        break;
+      case "clock":
+        html+=`<div id="${id}" style="font-size:${c.size||26}px;font-weight:300;color:${c.color||"#263238"};font-variant-numeric:tabular-nums">--:--</div>`;
+        js+=`(function(){const el=w.querySelector("#${id}");if(!el)return;const f=()=>{const d=new Date();el.textContent=${wmClockExpr(c.fmt)}};f();setInterval(f,1000);})();\n`;
+        break;
+      case "battery":
+        html+=`<div id="${id}" style="font-size:15px">🔋 <span class="wmpv">-</span></div>`;
+        js+=`(async function(){const el=w.querySelector("#${id} .wmpv");if(!el)return;const f=async()=>{try{const j=await(await api("/api/battery")).json();el.textContent=j.level>=0?j.level+"%":"-";}catch(e){}};f();setInterval(f,30000);})();\n`;
+        break;
+      case "system":
+        html+=`<div id="${id}"></div>`;
+        js+=`(async function(){const el=w.querySelector("#${id}");if(!el)return;const show=${JSON.stringify({cpu:!!c.cpu,mem:!!c.mem,temp:!!c.temp,net:!!c.net})};const f=async()=>{try{const st=await(await api("/api/stats")).json();const bt=await(await api("/api/battery")).json().catch(()=>({}));let h="";if(show.cpu)h+='<div class="w-row"><span>CPU</span><span>'+(st.cpu&&st.cpu.pct!=null?st.cpu.pct+"%":"-")+'</span></div>';if(show.mem)h+='<div class="w-row"><span>MEM</span><span>'+(st.mem&&st.mem.pct!=null?st.mem.pct+"%":"-")+'</span></div>';if(show.temp)h+='<div class="w-row"><span>TEMP</span><span>'+(st.tempC!=null?st.tempC+"°C":"-")+'</span></div>';if(show.net)h+='<div class="w-row"><span>NET</span><span>'+((st.net&&st.net.rxKBs||0)+(st.net&&st.net.txKBs||0))+" KB/s</span></div>';if(bt.level>=0)h+='<div class="w-row"><span>🔋</span><span>'+bt.level+"%</span></div>";el.innerHTML=h;}catch(e){}};f();setInterval(f,5000);})();\n`;
+        break;
+      case "weather":
+        html+=`<div id="${id}" style="font-size:15px">🌤 読込中…</div>`;
+        js+=`(async function(){const el=w.querySelector("#${id}");if(!el)return;const city=${JSON.stringify(c.city||"Tokyo")};const WMO={0:["☀️","晴れ"],1:["🌤","晴れ時々曇"],2:["⛅","曇り時々晴れ"],3:["☁️","曇り"],45:["🌫","霧"],48:["🌫","霧"],61:["🌧","雨"],63:["🌧","雨"],65:["🌧","大雨"],71:["🌨","雪"],73:["🌨","雪"],75:["❄️","大雪"],80:["🌦","にわか雨"],81:["🌧","にわか雨"],82:["⛈","豪雨"],95:["⛈","雷雨"],96:["⛈","雷雨"],99:["⛈","雷雨"]};const f=async()=>{try{const g=await(await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(city)+"&count=1&language=ja")).json();const loc=g.results&&g.results[0];if(!loc){el.textContent="都市が見つかりません";return;}const r=await(await fetch("https://api.open-meteo.com/v1/forecast?latitude="+loc.latitude+"&longitude="+loc.longitude+"&current=temperature_2m,weather_code&timezone=auto")).json();const cur=r.current||{};const ic=(WMO[cur.weather_code]||["🌡",""])[0];el.innerHTML=ic+" "+Math.round(cur.temperature_2m??0)+"°C "+((WMO[cur.weather_code]||["",""])[1]||"")+" <span style='font-size:10px;color:#78909c'>"+esc(loc.name)+"</span>";}catch(e){el.textContent="取得失敗";}};f();setInterval(f,600000);})();\n`;
+        break;
+      case "bar":
+        {const v=Math.max(0,Math.min(100,parseFloat(c.value)||0));
+        html+=`<div style="font-size:11px;color:#546e7a;margin-bottom:2px">${escH(c.label)}</div>`+
+          `<div style="height:10px;background:#eceff1;border-radius:5px;overflow:hidden"><div style="width:${v}%;height:100%;background:var(--acc,#0067C0)"></div></div>`+
+          `<div style="font-size:10px;color:#78909c;margin-top:1px">${v}%</div>`;}
+        break;
+      case "button":
+        html+=`<button id="${id}" class="mini" style="width:100%;padding:6px">${escH(c.label)}</button>`;
+        js+=`(function(){const el=w.querySelector("#${id}");if(!el)return;el.addEventListener("click",()=>{try{${c.action==="api"?`api(${JSON.stringify(c.target||"")}).catch(()=>{});`:`window.open(${JSON.stringify(c.target||"about:blank")},"_blank");`}}catch(e){}});})();\n`;
+        break;
+      case "image":
+        if(c.src) html+=`<img src="${escH(c.src)}" style="max-width:100%;max-height:120px;border-radius:6px;object-fit:cover" onerror="this.style.display='none'">`;
+        else html+=`<div class="meta">画像URL未設定</div>`;
+        break;
+      case "todo":
+        html+=`<div id="${id}" style="font-size:14px">✅ <span class="wmpv">-</span></div>`;
+        js+=`(async function(){const el=w.querySelector("#${id} .wmpv");if(!el)return;const f=async()=>{try{const j=await(await api("/api/todo")).json();const list=j.list||j.items||j.todos||[];const n=list.filter(t=>!(t.done||t.checked)).length;el.textContent=n+"件";}catch(e){el.textContent="-";}};f();setInterval(f,30000);})();\n`;
+        break;
+      case "divider":
+        html+=`<hr style="border:none;border-top:1px solid #e0e0e0;margin:4px 0">`;
+        break;
+    }
+  });
+  return {html, js};
+}
+function wmPreview(){
+  const pv = document.getElementById("wmPreview");
+  if(!pv) return;
+  const b = wmBuild();
+  pv.innerHTML = b.html || `<div class="meta">パーツを追加してください</div>`;
+  if(b.js){
+    try{ new Function("w","api","T","wGet","wSet", b.js)(pv, api, T, wGet, wSet); }catch(e){}
+  }
+}
+function wmSave(){
+  const title = document.getElementById("wmTitle").value.trim();
+  if(!wmParts.length){ alert(T("パーツを追加してください")); return; }
+  const b = wmBuild();
+  const a = customWidgets();
+  if(wmId){
+    const c = a.find(x=>x.id===wmId);
+    if(c){ c.title=title||c.title; c.html=b.html; c.js=b.js; c.maker=true; c.parts=JSON.parse(JSON.stringify(wmParts)); }
+  }else{
+    a.push({id:Date.now().toString(36), title:title||"Widget", html:b.html, js:b.js, maker:true, parts:JSON.parse(JSON.stringify(wmParts))});
+  }
+  saveCustomWidgets(a);
+  toast(T("保存"), T("保存しました"));
+  closeWidgetMaker();
+}
+function wmDelete(){
+  if(!wmId || !confirm(T("削除しますか？"))) return;
+  saveCustomWidgets(customWidgets().filter(c=>c.id!==wmId));
+  closeWidgetMaker();
+}
+// メーカー製ウィジェットはメーカーで、コード製はコードエディタで開く
+const _editCustomWidget = editCustomWidget;
+editCustomWidget = function(id){
+  const c = customWidgets().find(x=>x.id===id);
+  if(c && c.maker) openWidgetMaker(id); else openCwEditor(id);
+};
+
 // 初回描画（カスタムウィジェット含む）
 try{ renderWidgets(); }catch(e){}
 </script>
